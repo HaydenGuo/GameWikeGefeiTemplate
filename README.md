@@ -1,83 +1,73 @@
-# GameWikiSoleTemplate
+# GameWikeGefeiTemplate
 
-这是一个基于 Astro 的游戏 Wiki 与攻略站 starter。游戏身份、文章、图片、多语言内容和部署配置维护在本仓库中；通用运行时代码、站点配置、示例内容和开发工具都在本仓库中。
+将 GameWikiSoleTemplate 原样迁移到哥飞引擎的游戏站模板。后续游戏站直接以这个仓库为样式基准开发。
 
-## 单仓库源码
+原 Astro 组件、DOM、CSS、图片、字体、导航和浏览器交互作为迁移源。构建后自动导出引擎页面数据，哥飞引擎承载页面和 SEO，配套静态 Worker 承载原始脚本、样式、图片及 Pagefind 搜索资源。
 
-本 starter 将通用运行时代码与站点模板维护在同一仓库。
+![原模板迁移预览](gefeisites/preview/home.webp)
 
-```text
-GameWikiSoleTemplate
-├── 通用运行时：src/components、src/pages、src/lib、src/i18n、src/styles
-├── Starter 配置：src/config、src/locales、.env.example
-└── 示例内容：src/content、src/assets、public
-```
+[文章页预览](gefeisites/preview/article.webp)
 
-所有代码均为本仓库内的普通源码文件。目录说明见 [docs/starter-boundary.md](docs/starter-boundary.md)。
+## 本地开发
 
-## 本地运行
-
-需要 Node.js 22 或更高版本，以及 pnpm。
+使用 Node.js 22+ 和 pnpm 11.25.0。
 
 ```powershell
-pnpm install
+git clone https://github.com/HaydenGuo/GameWikeGefeiTemplate.git
+Set-Location GameWikeGefeiTemplate
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm dev` runs Astro's development server for layout and content work. Use `pnpm dev:vercel` to exercise root `api/` Functions alongside the pages without linking a Vercel project. Do not copy production secrets into the repository.
+沿原模板的配置与内容入口换游戏，保留原版布局。
 
-要用具体游戏配置替换演示内容，请运行：
+| 入口 | 用途 |
+| --- | --- |
+| `src/config/site.ts` | 游戏身份、域名、官方链接 |
+| `src/config/navigation.ts` | 原版导航结构与分类 |
+| `src/locales/en.json` | 首页区块及界面文案 |
+| `src/content/wiki/` | 游戏文章及来源 |
+| `src/assets/`、`public/` | 原版素材和品牌图 |
+| [gefeisites/README.md](gefeisites/README.md) | 迁移、导入及资源 Worker |
+| [AGENTS.md](AGENTS.md) | 迁移复刻与后续开发约定 |
+| [问题记录.md](问题记录.md) | 问题、修复和验证 |
 
-```powershell
-pnpm apply-template
-```
-
-GitHub → Vercel 部署说明见 [docs/deployment.md](docs/deployment.md)；模板初始化说明见 [docs/apply-template.md](docs/apply-template.md)；撰写文章前请阅读 [docs/content-format.md](docs/content-format.md)。仓库文档索引见 [docs/README.md](docs/README.md)。
-
-可按游戏气质选择四种全站标题字样式，见 [docs/art-typography.md](docs/art-typography.md)。
-
-## 参与开发
-
-修改模板代码前，请阅读 [AGENTS.md](AGENTS.md) 和 [docs/development.md](docs/development.md)，并按项目说明运行适用的验证命令。
-
-## 许可
-
-MIT，详见 [LICENSE](LICENSE)。
-
----
-
-# GameWikiSoleTemplate
-
-A single-repository Astro starter for game wiki and guide sites. Runtime code, site configuration, example content, and development tooling live together here.
-
-## Single-source codebase
-
-This starter keeps its reusable runtime and site template in one repository.
-
-```text
-GameWikiSoleTemplate
-├── Reusable runtime: src/components, src/pages, src/lib, src/i18n, src/styles
-├── Starter configuration: src/config, src/locales, .env.example
-└── Example content: src/content, src/assets, public
-```
-
-All source directories are ordinary tracked files in this repository. See [docs/starter-boundary.md](docs/starter-boundary.md) for the source layout.
-
-## Local setup
-
-Requirements: Node.js 22 or later and pnpm.
+## 构建与对照
 
 ```powershell
-pnpm install
-pnpm dev
+pnpm build
+pnpm gefei:check
+node gefeisites/cli.mjs preview --original --port 4337
 ```
 
-Run `pnpm apply-template` to replace the demo site with a game's configuration. See [docs/deployment.md](docs/deployment.md) for GitHub → Vercel setup, [docs/apply-template.md](docs/apply-template.md) for the initializer, and [docs/content-format.md](docs/content-format.md) for article authoring. The documentation index is [docs/README.md](docs/README.md).
+迁移预览另开进程运行。
 
-## Contributing
+```powershell
+pnpm gefei:check
+pnpm gefei:test
+pnpm gefei:preview
+```
 
-Read [AGENTS.md](AGENTS.md) and [docs/development.md](docs/development.md) before changing template code. Follow their relevant verification guidance.
+原版预览在 `http://127.0.0.1:4337`，迁移预览在 `http://127.0.0.1:4336`。页面数据和主题导出到 `gefeisites/export/`，原版静态资源在 `dist/`。
 
-## License
+## 接入哥飞引擎
 
-MIT. See [LICENSE](LICENSE).
+先准备目标引擎站点，通过自己的凭据管理工具注入 `GEFEISITES_MCP_URL` 和 `GEFEISITES_MCP_TOKEN`，再查看导入清单和写入草稿。
+
+```powershell
+node gefeisites/cli.mjs import --site your-game.example
+node gefeisites/cli.mjs import --site your-game.example --write
+```
+
+静态资源 Worker 的配置入口为 `gefeisites/wrangler.jsonc`。它将原 `_astro`、图片及 Pagefind 请求交给静态资源，页面与 SEO 请求交给哥飞引擎服务绑定。具体站点的 Worker 名称、域名路由、数据接口和发布在建站时配置并验收。
+
+## 后续开发启动语
+
+> 使用 HaydenGuo/GameWikeGefeiTemplate 为【游戏名称】开发【域名】。按原模板迁移复刻，沿用组件、布局、字体、尺寸、图片展示和交互方式，替换游戏身份、素材与内容。按 README 构建、对照并导入哥飞引擎，完成预览与体检后按我的发布要求继续。
+
+## 来源与验收
+
+- 来源为 GameWikiSoleTemplate，下载提交 `87b18c91c3ae5948f24e787890976cf69c45cd4d`。许可沿用 MIT。 [来源仓库](https://github.com/HaydenGuo/GameWikiSoleTemplate)、[LICENSE](LICENSE)
+- 26 个页面和 404 的正文、样式头、根节点属性及尾部脚本按原构建结果逐项核对。原始 CSS 和资源文件直接复用。
+- 首页、分类页和文章页各检查桌面与移动端，共 6 组截图对照。测试记录保留原始像素差及 pixelmatch 感知差，阈值为 0.1，用于处理图片解码和抗锯齿噪声。
+- 本轮交付为 GitHub 模板、迁移导出器、草稿导入器和静态资源 Worker。真实站点的引擎草稿、域名、统计和原数据接口在具体游戏项目中验收。

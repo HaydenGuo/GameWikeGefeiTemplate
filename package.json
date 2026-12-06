@@ -1,16 +1,16 @@
 {
-  "name": "gamewiki-sole-template",
-  "version": "2.0.9",
+  "name": "gamewike-gefei-template",
+  "version": "1.0.0",
   "type": "module",
-  "description": "Open-source game wiki site template. Astro + Vercel. Static-first, fast, beginner-friendly.",
+  "description": "GeFeiSites game wiki theme, content starter, local preview and MCP draft importer based on GameWikiSoleTemplate.",
   "license": "MIT",
-  "homepage": "https://github.com/HaydenGuo/GameWikiSoleTemplate",
+  "homepage": "https://github.com/HaydenGuo/GameWikeGefeiTemplate",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HaydenGuo/GameWikiSoleTemplate.git"
+    "url": "https://github.com/HaydenGuo/GameWikeGefeiTemplate.git"
   },
   "bugs": {
-    "url": "https://github.com/HaydenGuo/GameWikiSoleTemplate/issues"
+    "url": "https://github.com/HaydenGuo/GameWikeGefeiTemplate/issues"
   },
   "keywords": [
     "astro",
@@ -29,14 +29,14 @@
   "engines": {
     "node": ">=22.0.0"
   },
-  "packageManager": "pnpm@11.1.1",
+  "packageManager": "pnpm@11.25.0",
   "scripts": {
     "preinstall": "node scripts/check-package-manager.mjs",
     "dev": "astro dev",
     "dev:vercel": "vercel dev --local",
     "prebuild": "tsx scripts/generate-popular-slug-manifest.ts",
     "build": "astro build",
-    "postbuild": "pagefind --site dist",
+    "postbuild": "pagefind --site dist && node gefeisites/export.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "typecheck": "astro check",
@@ -44,6 +44,11 @@
     "lint:fix": "eslint . --ext .js,.ts,.astro --fix",
     "format": "prettier --write .",
     "test": "vitest run",
+    "gefei:check": "node gefeisites/cli.mjs check",
+    "gefei:import": "node gefeisites/cli.mjs import",
+    "gefei:preview": "node gefeisites/cli.mjs preview",
+    "gefei:export": "node gefeisites/export.mjs",
+    "gefei:test": "node --test gefeisites/tests/*.test.mjs",
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e-apply-template.mjs",
     "check-sitemap": "tsx scripts/check-sitemap.ts",

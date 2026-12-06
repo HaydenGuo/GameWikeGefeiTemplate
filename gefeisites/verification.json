@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-06",
+  "source_repository": "HaydenGuo/GameWikiSoleTemplate",
+  "source_commit": "87b18c91c3ae5948f24e787890976cf69c45cd4d",
+  "source_documents": 27,
+  "engine_pages": 26,
+  "static_assets": 96,
+  "source_dom_css_and_tail": "identical",
+  "adapter_tests_passed": 7,
+  "visual_comparison": {
+    "passed": true,
+    "cases": [
+      {
+        "route": "/",
+        "width": 1440,
+        "rawChangedPixels": 0,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 8101440
+      },
+      {
+        "route": "/guides/",
+        "width": 1440,
+        "rawChangedPixels": 0,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 1956960
+      },
+      {
+        "route": "/guides/beginner-guide/",
+        "width": 1440,
+        "rawChangedPixels": 0,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 9192960
+      },
+      {
+        "route": "/",
+        "width": 390,
+        "rawChangedPixels": 0,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 3005340
+      },
+      {
+        "route": "/guides/",
+        "width": 390,
+        "rawChangedPixels": 13871,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 772200
+      },
+      {
+        "route": "/guides/beginner-guide/",
+        "width": 390,
+        "rawChangedPixels": 16961,
+        "visibleDifferences": 0,
+        "threshold": 0.1,
+        "totalPixels": 4142970
+      }
+    ]
+  },
+  "production_site_deployment": "not_run"
+}

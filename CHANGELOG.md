@@ -1,5 +1,15 @@
 # Changelog
 
+## GameWikeGefeiTemplate 1.0.0 — 2026-12-06
+
+- Export the original Astro build into GeFeiSites page slots, preserving DOM, CSS, source images, module scripts and document-tail scripts.
+- Retain the original homepage, categories, article presentation, navigation, three theme modes and full Pagefind search.
+- Route original static assets through a companion Worker and page/SEO requests through the engine service binding.
+- Add source-to-migration comparison, desktop/mobile screenshot parity and MCP draft import tests.
+- Record source commit `87b18c91c3ae5948f24e787890976cf69c45cd4d` and engine contract `2026-12-04 / 1b383a8`.
+
+Earlier entries below describe the upstream Astro source retained in this repository.
+
 ## [2.0.9](https://github.com/HaydenGuo/GameWikiSoleTemplate/compare/v2.0.8...v2.0.9) - 2026-11-08
 
 - Finish the Deals page's initial loading state when its request fails, showing unavailable data and allowing a retry.

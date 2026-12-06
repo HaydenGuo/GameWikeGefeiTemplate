@@ -1,0 +1,13 @@
+{
+  "name": "game-wiki-assets",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-06",
+  "assets": {
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "services": [
+    { "binding": "GEFEISITES", "service": "your-gefeisites-worker" }
+  ]
+}

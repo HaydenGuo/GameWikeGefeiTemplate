@@ -1,0 +1,4 @@
+<!DOCTYPE html>
+<html{{#if content.html_attributes}}{{{ content.html_attributes }}}{{else}}{{{ site.data.migration_fallback.html_attributes }}}{{/if}}>
+<head>{{@head}}{{#if content.source_head}}{{{ content.source_head }}}{{else}}{{{ site.data.migration_fallback.source_head }}}{{/if}}</head>
+<body{{#if content.body_attributes}}{{{ content.body_attributes }}}{{else}}{{{ site.data.migration_fallback.body_attributes }}}{{/if}}>{{@content}}{{@body_end}}</body>{{#if content.document_tail}}{{{ content.document_tail }}}{{else}}{{{ site.data.migration_fallback.document_tail }}}{{/if}}

@@ -1,6 +1,7 @@
 # build output
 dist/
 .astro/
+.gefei/
 
 # dependencies
 node_modules/
@@ -54,3 +55,4 @@ seo-reports/
 
 .env*
 !.env.example
+!.env.gefei.example
