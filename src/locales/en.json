@@ -193,9 +193,11 @@
       "description": "Preview of the GameWikiSoleTemplate guides homepage preset."
     },
     "updates": {
+      "images": ["/images/home/decision-new.webp", "/images/home/decision-progress.webp", "/images/home/decision-endgame.webp", "/images/home/guide-card.svg"],
       "title": "Recent updates"
     },
     "popular": {
+      "images": ["/images/home/boss-card.svg", "/images/home/reference-card.svg"],
       "badge": "Popular",
       "title": "Most read",
       "quickLinks": [

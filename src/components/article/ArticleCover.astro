@@ -20,7 +20,6 @@ interface Props {
 }
 const {
   src,
-  title,
   alt = '',
   class: className = 'mb-3 aspect-video w-full rounded-md object-cover',
   sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
@@ -44,7 +43,4 @@ const {
       class="h-full w-full object-cover"
     />
   )}
-  <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 px-5 text-center">
-    <p class="game-art-cover-title line-clamp-2 text-base font-bold leading-tight text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)] md:text-lg">{title}</p>
-  </div>
 </div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## UI polish — 2026-12-06
+
+- Remove repeated overlay titles from article covers and configure text-free homepage card art.
+- Collapse missing Steam data into one status message, retaining metric cards for successful responses.
+- Soften poster lettering shadows, align shared card surfaces and use a compact split Explore layout.
+- Left-align article copy and shorten TOC display labels while preserving anchors and complete headings.
+- Keep tablet navigation within the viewport and make progression step numbers fit their badges.
+
 ## GameWikeGefeiTemplate 1.0.0 — 2026-12-06
 
 - Export the original Astro build into GeFeiSites page slots, preserving DOM, CSS, source images, module scripts and document-tail scripts.

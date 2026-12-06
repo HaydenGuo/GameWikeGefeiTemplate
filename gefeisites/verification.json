@@ -60,5 +60,40 @@
       }
     ]
   },
-  "production_site_deployment": "not_run"
+  "production_site_deployment": "not_run",
+  "ui_polish": {
+    "date": "2026-12-06",
+    "requested_items": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "build": "passed",
+    "component_eslint": "passed",
+    "adapter_tests": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "browser": {
+      "widths": [
+        1440,
+        768,
+        390
+      ],
+      "dark_mode": "passed",
+      "steam_responses": [
+        "503",
+        "empty",
+        "success"
+      ],
+      "cover_overlay_removed": true,
+      "explore_height_and_layout": "passed",
+      "article_left_alignment_and_short_toc": "passed",
+      "horizontal_overflow": false
+    },
+    "evidence": ".gefei/polish/",
+    "scope": "Localized polish of the migrated template, source layout otherwise retained"
+  }
 }

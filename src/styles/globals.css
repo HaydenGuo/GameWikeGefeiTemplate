@@ -245,8 +245,7 @@
 
   .image-text__copy p,
   .image-text__copy li {
-    text-align: justify !important;
-    text-justify: inter-word;
+    text-align: left !important;
   }
 
   article > .prose p,
@@ -254,8 +253,7 @@
   article > .prose blockquote,
   article > .prose td,
   article > .prose th {
-    text-align: justify !important;
-    text-justify: inter-word;
+    text-align: left !important;
   }
 
   .article-content-surface::before {
@@ -449,3 +447,22 @@
 html:not(.dark) [data-theme-icon='light'],
 html.dark:not(.black) [data-theme-icon='dark'],
 html.black [data-theme-icon='black'] { display: inline-flex; }
+
+/* Shared surfaces and lettering use the site's existing brand tokens. */
+html[data-game-art-style="poster"] .game-art-hero-title,
+html[data-game-art-style="poster"] .game-art-cta-title {
+  text-shadow: 0 2px 8px hsl(222 47% 5% / .32);
+  filter: none;
+  letter-spacing: -.035em;
+}
+html[data-game-art-style="poster"] .game-art-wordmark {
+  text-shadow: none;
+  letter-spacing: -.025em;
+}
+.home-start-card, .home-explore-card {
+  border-color: hsl(var(--border));
+  border-radius: 1rem;
+  box-shadow: 0 6px 20px hsl(222 30% 20% / .05);
+}
+.home-steam-status { margin: 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
+.home-steam-grid[hidden], [data-home-steam-deal-card][hidden] { display: none !important; }

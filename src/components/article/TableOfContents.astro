@@ -28,6 +28,9 @@ interface Props {
 }
 const { headings, heading = 'On this page', desktopAt = 'lg' } = Astro.props;
 const tocItems = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const tocLabel = (text: string) => text
+  .replace(/^Step\s+\d+\s*:\s*/i, '')
+  .replace(/\s*\(\d+:\d+\s*[–−-]\s*\d+:\d+\)\s*$/, '');
 const desktopClass = desktopAt === 'xl' ? 'hidden xl:block' : 'hidden lg:block';
 const mobileClass = desktopAt === 'xl' ? 'xl:hidden' : 'lg:hidden';
 ---
@@ -48,7 +51,7 @@ const mobileClass = desktopAt === 'xl' ? 'xl:hidden' : 'lg:hidden';
               title={h.text}
               class="toc-link block break-words border-l-2 border-transparent pl-2 text-muted-foreground transition-colors hover:text-nav hover:underline"
             >
-              {h.text}
+              {tocLabel(h.text)}
             </a>
           </li>
         ))}
@@ -69,7 +72,7 @@ const mobileClass = desktopAt === 'xl' ? 'xl:hidden' : 'lg:hidden';
               title={h.text}
               class="toc-link block break-words border-l-2 border-transparent pl-2 text-muted-foreground transition-colors hover:text-nav hover:underline"
             >
-              {h.text}
+              {tocLabel(h.text)}
             </a>
           </li>
         ))}

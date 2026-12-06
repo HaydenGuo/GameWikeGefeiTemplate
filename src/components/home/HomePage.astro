@@ -248,11 +248,11 @@ const articleFallbackLinks: QuickLink[] = recent.slice(0, 2).flatMap((entry) => 
     ? [{ label: entry.data.title, href: detailPath(parsed.category, parsed.slug, locale) }]
     : [];
 });
-const recentImageCards = recent.flatMap((entry) => {
+const recentImageCards = recent.flatMap((entry, index) => {
   const parsed = parseEntryId(entry.id);
   if (!parsed) return [];
   const href = detailPath(parsed.category, parsed.slug, locale);
-  return [{ label: entry.data.title, entryId: entry.id, candidates: coversForHref(href) }];
+  return [{ label: entry.data.title, entryId: entry.id, candidates: updates.images?.[index] ? [updates.images[index]] : coversForHref(href) }];
 });
 const recentAndTrendingImageKeys = new Set<string>();
 const recentCardImages = assignDistinctImages(
@@ -269,7 +269,7 @@ const popularCardImages = assignDistinctImages(
   trendingLinks.slice(0, 2).map((link: QuickLink, index: number) => ({
     label: trendingLabel(link),
     candidates: [
-      ...(typeof link === 'string' ? [] : coversForHref(link.href)),
+      ...(popular.images?.[index] ? [popular.images[index]] : typeof link === 'string' ? [] : coversForHref(link.href)),
       popularCardFallbacks[index],
     ],
   })),
@@ -392,7 +392,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 
   <div class="mx-auto w-full max-w-[90rem] px-4 py-6 sm:py-8">
     <div class="game-art-hero-copy text-foreground" data-home-steam-app-id={site.game.steamAppId ?? ''} data-home-steam-copy={JSON.stringify(steamStats)}>
-      <dl class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" aria-live="polite" aria-busy={site.game.steamAppId ? 'true' : 'false'}>
+      <p class="home-steam-status" data-home-steam-status role="status">{site.game.steamAppId ? steamStats.loading : steamStats.configureHint}</p>
+      <dl class="home-steam-grid grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" hidden aria-busy={site.game.steamAppId ? 'true' : 'false'}>
         {[
           ['rank', steamStats.rank],
           ['peak', steamStats.peak],
@@ -400,7 +401,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
           ['steamPrice', steamStats.steamPrice],
           ['deal', steamStats.deal],
         ].map(([key, label]) => (
-          <div class="relative flex min-h-28 flex-col items-center justify-center overflow-hidden rounded-xl border border-nav/35 bg-transparent px-3 py-4 text-center shadow-lg shadow-black/10 transition hover:border-nav/60 hover:shadow-xl sm:px-3.5">
+          <div class="relative flex min-h-28 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-card px-3 py-4 text-center shadow-sm transition hover:border-nav/40 sm:px-3.5">
             <span class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-nav-light to-transparent" aria-hidden="true"></span>
             <dt class="text-xs font-extrabold uppercase tracking-[0.14em] text-nav">{label}</dt>
             <dd class="mt-2 flex w-full items-center justify-center gap-2 text-2xl font-black leading-none tracking-tight text-card-foreground tabular-nums sm:text-3xl lg:text-4xl">
@@ -629,18 +630,26 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       const target = statsRoot.querySelector(`[data-home-steam-value="${key}"]`);
       if (target) target.textContent = text;
     };
+    const grid = statsRoot.querySelector('dl');
+    const status = statsRoot.querySelector('[data-home-steam-status]');
     const dealLink = statsRoot.querySelector('[data-home-steam-deal-link]');
     const dealCard = statsRoot.querySelector('[data-home-steam-deal-card]');
     const unavailable = () => {
-      for (const key of ['rank', 'peak', 'players', 'steamPrice', 'deal']) value(key, labels.unavailable);
+      if (grid) grid.hidden = true;
+      if (dealCard) dealCard.hidden = true;
+      if (status) { status.hidden = false; status.textContent = labels.unavailableHint; }
       statsRoot.querySelector('dl')?.setAttribute('aria-busy', 'false');
     };
     if (appId) {
-      fetch(`/api/game-deals?appid=${encodeURIComponent(appId)}`, { headers: { accept: 'application/json' } })
+      fetch(`/api/game-deals?appid=${encodeURIComponent(appId)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) })
         .then((response) => { if (!response.ok) throw new Error('Steam data unavailable'); return response.json(); })
         .then((data) => {
           const steam = data.steam;
           const best = data.offers?.[0];
+          const hasData = steam && [steam.rank, steam.dailyPeak, steam.currentPlayers, steam.formattedPrice, steam.price].some((value) => value != null && value !== '');
+          if (!hasData) { unavailable(); return; }
+          if (grid) grid.hidden = false;
+          if (status) status.hidden = true;
           value('rank', steam?.rank ? Number(steam.rank).toLocaleString() : labels.unavailable);
           value('peak', steam?.dailyPeak == null ? labels.unavailable : Number(steam.dailyPeak).toLocaleString());
           value('players', steam?.currentPlayers == null ? labels.unavailable : Number(steam.currentPlayers).toLocaleString());

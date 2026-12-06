@@ -50,7 +50,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 
     {/* Desktop nav */}
     <nav
-      class="hidden flex-1 items-center gap-1 md:flex"
+      class="hidden flex-1 items-center gap-1 lg:flex"
       aria-label={nav.primaryNavigation ?? 'Primary navigation'}
     >
       {
@@ -100,7 +100,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
     </nav>
 
     {/* Right actions */}
-    <div class="ml-auto flex items-center gap-1 md:translate-x-3 2xl:translate-x-24">
+    <div class="ml-auto flex items-center gap-1 lg:translate-x-3 2xl:translate-x-24">
       <SearchButton locale={locale} />
       <LanguageSwitcher
         locale={locale}
@@ -110,7 +110,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
       <ThemeToggle />
 
       {/* Mobile menu */}
-      <details class="relative md:hidden">
+      <details class="relative lg:hidden">
         <summary class="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md text-foreground transition hover:bg-muted [&::-webkit-details-marker]:hidden">
           <Icon name="lucide:menu" class="h-5 w-5" />
         </summary>
