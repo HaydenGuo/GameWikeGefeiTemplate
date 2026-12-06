@@ -74,7 +74,7 @@ export async function exportSite() {
     type: 'Game wiki and guides', brief: home.description,
     settings: { data: {
       source_template: 'HaydenGuo/GameWikiSoleTemplate', source_commit: '87b18c91c3ae5948f24e787890976cf69c45cd4d',
-      migration_fallback: { html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
+      migration_fallback: { html: notFound.content.html, html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
     } },
   };
   const field = (name) => `{{#if content.${name}}}{{{ content.${name} }}}{{else}}{{{ site.data.migration_fallback.${name} }}}{{/if}}`;
@@ -82,7 +82,7 @@ export async function exportSite() {
   const theme = {
     'layout.html': layout,
     'page.html': '{{{ content.html }}}',
-    '404.html': notFound.content.html,
+    '404.html': '{{{ site.data.migration_fallback.html }}}',
   };
   const reserved = new Set(['robots.txt', 'rss.xml', 'llms.txt', 'ads.txt', '_headers', 'sitemap-index.xml', 'sitemap-0.xml']);
   const assetPaths = files.filter((name) => !name.endsWith('.html') && !reserved.has(name)).map((name) => `/${name}`);

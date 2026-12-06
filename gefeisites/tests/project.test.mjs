@@ -31,7 +31,10 @@ test('native engine renders the migration slots without changing the source body
     assert.ok(html.includes(page.content.source_head), page.path);
     assert.ok(html.endsWith(page.content.document_tail), page.path);
   }
-  const html404 = engine.render(engine.parse(project.theme['layout.html']), { content: {}, site: { data: project.site.settings.data } }, { slots: { content: project.theme['404.html'] } });
+  const data404 = { content: {}, site: { data: project.site.settings.data } };
+  const content404 = engine.render(engine.parse(project.theme['404.html']), data404);
+  assert.equal(content404, project.notFound.content.html);
+  const html404 = engine.render(engine.parse(project.theme['layout.html']), data404, { slots: { content: content404 } });
   assert.ok(html404.includes(project.notFound.content.source_head));
   assert.ok(html404.includes(`<body${project.notFound.content.body_attributes}>`));
 });
