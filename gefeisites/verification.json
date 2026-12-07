@@ -95,5 +95,85 @@
     },
     "evidence": ".gefei/polish/",
     "scope": "Localized polish of the migrated template, source layout otherwise retained"
+  },
+  "scene_motion": {
+    "date": "2026-12-07",
+    "implementation": "CSS perspective using existing scene and brand images",
+    "build": "passed",
+    "component_eslint": "passed",
+    "adapter_tests": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "source_dom_css_and_tail": "identical",
+    "browser": {
+      "development_and_migrated_preview": "passed",
+      "widths": [
+        1440,
+        768,
+        390
+      ],
+      "scene_tilt": "passed",
+      "card_tilt": "passed",
+      "pointer_reset": "passed",
+      "offscreen_pause": "passed",
+      "reduced_motion": "passed",
+      "touch_fallback": "passed",
+      "horizontal_overflow": false
+    },
+    "visual_comparison": {
+      "passed": true,
+      "cases": [
+        {
+          "route": "/",
+          "width": 1440,
+          "rawChangedPixels": 116,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 7161120
+        },
+        {
+          "route": "/guides/",
+          "width": 1440,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 1956960
+        },
+        {
+          "route": "/guides/beginner-guide/",
+          "width": 1440,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 9192960
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "rawChangedPixels": 133286,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 2894580
+        },
+        {
+          "route": "/guides/",
+          "width": 390,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 772200
+        },
+        {
+          "route": "/guides/beginner-guide/",
+          "width": 390,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 4142970
+        }
+      ]
+    },
+    "evidence": ".gefei/scene/ and .gefei/parity/"
   }
 }

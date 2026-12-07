@@ -20,6 +20,7 @@
 import { Icon } from 'astro-icon/components';
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import LazyYouTube from '~/components/video/LazyYouTube.astro';
+import SceneMotion from './SceneMotion.astro';
 import ArticleCover from '~/components/article/ArticleCover.astro';
 import QuickStart from '~/components/home/QuickStart.astro';
 import PlayerDecisionGuide from '~/components/home/PlayerDecisionGuide.astro';
@@ -313,8 +314,9 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   jsonLd={jsonLd}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
-  <section class="relative flex min-h-[52vh] items-center overflow-hidden border-b border-border md:min-h-[68vh]">
+  <section data-scene-hero={hero.scene?.enabled || undefined} style={hero.scene?.enabled ? `--hero-scene-image: url('${hero.scene.image}')` : undefined} class="relative flex min-h-[52vh] items-center overflow-hidden border-b border-border md:min-h-[68vh]">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
+    {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
     {/* Subtle theme-color wash gives the hero a visual anchor while the global
         game scene remains calm behind the hero copy. */}
     <div
@@ -361,7 +363,9 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         }
       </div>
       </div>
-      {hero.coverImage ? (
+      {hero.scene?.enabled ? (
+        <SceneMotion image={hero.scene.image} emblem={hero.scene.emblem} />
+      ) : hero.coverImage ? (
         <div class="overflow-hidden rounded-2xl border border-border bg-card/70 p-2 shadow-xl shadow-black/10">
           <a
             href={heroCoverHref}

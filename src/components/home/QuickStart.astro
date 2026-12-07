@@ -51,6 +51,7 @@ const open = sharedStrings.open ?? 'Open';
               : 'min-h-[9rem] md:col-span-5 md:min-h-[9.5rem]',
           ]}
           style={index === 0 && cards.length > 1 ? `grid-row: span ${cards.length - 1} / span ${cards.length - 1}` : undefined}
+          data-depth-surface
           data-home-start-card
         >
           {card.image ? (

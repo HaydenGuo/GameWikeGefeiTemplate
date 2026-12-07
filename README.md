@@ -65,6 +65,12 @@ node gefeisites/cli.mjs import --site your-game.example --write
 
 > 使用 HaydenGuo/GameWikeGefeiTemplate 为【游戏名称】开发【域名】。按原模板迁移复刻，沿用组件、布局、字体、尺寸、图片展示和交互方式，替换游戏身份、素材与内容。按 README 构建、对照并导入哥飞引擎，完成预览与体检后按我的发布要求继续。
 
+## 分层场景与立体卡片
+
+首页 `home.hero.scene` 配置开启场景首屏，`image` 指向场景背景，`emblem` 指向透明品牌图。当前复用已有场景素材及品牌徽记，通过 CSS 透视实现前后景、悬浮光圈、粒子与鼠标高光。`enabled: false` 恢复原封面或视频入口。
+
+Quick Start 卡片共享鼠标倾斜和图文错层效果。触屏保留静态层次，减少动态效果模式关闭空间运动，循环动画在离开视口或页面不可见时暂停。验证脚本为 `gefeisites/tests/scene-motion.cjs`。
+
 ## 来源与验收
 
 - 来源为 GameWikiSoleTemplate，下载提交 `87b18c91c3ae5948f24e787890976cf69c45cd4d`。许可沿用 MIT。 [来源仓库](https://github.com/HaydenGuo/GameWikiSoleTemplate)、[LICENSE](LICENSE)

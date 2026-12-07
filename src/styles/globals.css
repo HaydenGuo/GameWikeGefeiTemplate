@@ -466,3 +466,60 @@ html[data-game-art-style="poster"] .game-art-wordmark {
 }
 .home-steam-status { margin: 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
 .home-steam-grid[hidden], [data-home-steam-deal-card][hidden] { display: none !important; }
+
+/* A scene-led hero and depth feedback share the existing theme palette. */
+[data-scene-hero] { isolation: isolate; background: hsl(222 42% 9%); }
+.scene-hero-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, hsl(222 45% 7% / .82), hsl(222 45% 9% / .45) 55%, hsl(222 45% 9% / .12));
+}
+[data-scene-hero] .home-hero-backdrop::before {
+  background-image: var(--hero-scene-image);
+  animation: none;
+  filter: saturate(.8);
+  transform: scale(1.05);
+  will-change: auto;
+}
+[data-scene-hero] .home-hero-backdrop::after {
+  background: linear-gradient(90deg, hsl(222 45% 7% / .95), hsl(222 45% 9% / .78) 44%, hsl(222 45% 9% / .26)), linear-gradient(0deg, hsl(222 45% 7% / .6), transparent);
+}
+[data-scene-hero] .game-art-hero-title { font-size: clamp(2.6rem, 5vw, 4.8rem); max-width: 13ch; }
+[data-scene-hero] .btn-primary { box-shadow: 0 6px 30px hsl(var(--brand) / .35); }
+.home-start-card[data-depth-surface] {
+  --depth-x: 0;
+  --depth-y: 0;
+  --light-x: 50%;
+  --light-y: 50%;
+  transform: perspective(1000px) rotateX(calc(var(--depth-y) * -5deg)) rotateY(calc(var(--depth-x) * 6deg));
+  transition: transform 250ms ease-out, box-shadow 250ms ease-out;
+}
+.home-start-card[data-depth-surface]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--light-x) var(--light-y), hsl(var(--brand-light) / .22), transparent 65%);
+  opacity: 0;
+  transition: opacity 250ms;
+}
+.home-start-card[data-depth-surface]:hover::before,
+.home-start-card[data-depth-surface]:focus-visible::before { opacity: 1; }
+.home-start-card[data-depth-surface] .home-start-art img {
+  transform: scale(1.04) translate(calc(var(--depth-x) * -7px), calc(var(--depth-y) * -7px));
+  transition: transform 300ms ease-out;
+}
+.home-start-card[data-depth-surface] .home-start-copy {
+  transform: translate(calc(var(--depth-x) * 4px), calc(var(--depth-y) * 4px));
+  transition: transform 250ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-start-card[data-depth-surface]:hover { box-shadow: 0 18px 40px hsl(222 35% 12% / .18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-start-card[data-depth-surface], .home-start-card[data-depth-surface] .home-start-copy,
+  .home-start-card[data-depth-surface] .home-start-art img { transform: none; transition: none; }
+}

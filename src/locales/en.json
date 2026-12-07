@@ -223,6 +223,7 @@
       "primaryHref": "/guides/"
     },
     "hero": {
+      "scene": { "enabled": true, "image": "/images/home/decision-progress.webp", "emblem": "/brand-mark-512.png" },
       "badge": "Anvil Quest Preview Guides",
       "title": "Anvil Quest Preview Guides Wiki",
       "description": "Complete Anvil Quest Preview Guides guides — bosses, items, and progression.",

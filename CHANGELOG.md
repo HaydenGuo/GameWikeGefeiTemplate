@@ -1,5 +1,11 @@
 # Changelog
 
+## Scene motion — 2026-12-07
+
+- Add a configurable layered hero with landscape, foreground ridge, floating brand emblem, orbit rings and sparks.
+- Add pointer-responsive perspective, light tracking and separated artwork/copy movement to Quick Start cards.
+- Respect reduced motion and touch input, pause loops offscreen and when the page is hidden, and preserve the original hero media through the scene toggle.
+
 ## UI polish — 2026-12-06
 
 - Remove repeated overlay titles from article covers and configure text-free homepage card art.
