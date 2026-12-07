@@ -71,9 +71,23 @@ node gefeisites/cli.mjs import --site your-game.example --write
 
 Quick Start 卡片共享鼠标倾斜和图文错层效果。触屏保留静态层次，减少动态效果模式关闭空间运动，循环动画在离开视口或页面不可见时暂停。验证脚本为 `gefeisites/tests/scene-motion.cjs`。
 
+## 装备、地图和文章交互
+
+![装备与地图交互预览](gefeisites/preview/interactive.webp)
+
+`src/locales/en.json` 中的 `home.interactiveShowcase` 控制首页装备与地图展示。总开关和 `equipment.enabled`、`map.enabled` 可以分别配置。装备通过 `models` 设置名称、GLB 地址和静态封面，地图通过 `image` 与 `locations` 设置底图、坐标、说明和站内链接。
+
+装备展示采用 Three.js，进入视口附近才加载渲染脚本和模型。支持鼠标与触摸拖动、方向键旋转、缩放、复位、自动旋转和模型切换。离屏、后台、加载及错误状态暂停循环，减少动态效果模式默认关闭自动旋转。模型请求失败可以重试，WebGL 不可用时显示可切换的静态封面。当前渲染模块 gzip 约 164 KB，两件 GLB 各约 52–54 KB。
+
+模板附带原创演示剑、斧、静态封面和示意地形图，按本仓库 MIT 许可复用。模型生成器为 `scripts/generate-demo-models.mjs`。演示地图的地点链接用于展示组件交互，具体游戏开发时更换为核实后的地图和地点。
+
+文章正文图片支持点击放大、缩放、前后切换、方向键和 Escape 退出，关闭后焦点回到原图片。`src/components/mdx/InteractiveFigure.astro` 支持步骤图片与可展开标注。完整用法见演示文章 `src/content/wiki/en/guides/interactive-template-demo.mdx`，预览路径为 `/guides/interactive-template-demo/`。界面标签在 `shared.articleMedia` 维护。
+
+按钮加入短促光效，导航菜单展开采用空间过渡，减少动态效果模式关闭运动。交互验收脚本为 `gefeisites/tests/interactive-showcase.cjs`。迁移截图对照统一使用静态模型封面，并等待浏览器绘制，真实 GLB 与拖动操作由交互脚本单独验证。
+
 ## 来源与验收
 
 - 来源为 GameWikiSoleTemplate，下载提交 `87b18c91c3ae5948f24e787890976cf69c45cd4d`。许可沿用 MIT。 [来源仓库](https://github.com/HaydenGuo/GameWikiSoleTemplate)、[LICENSE](LICENSE)
-- 26 个页面和 404 的正文、样式头、根节点属性及尾部脚本按原构建结果逐项核对。原始 CSS 和资源文件直接复用。
+- 当前 27 个页面和 404 的正文、样式头、根节点属性及尾部脚本按 Astro 构建结果逐项核对，包含一篇交互演示文章。原始 CSS 和资源文件直接复用。
 - 首页、分类页和文章页各检查桌面与移动端，共 6 组截图对照。测试记录保留原始像素差及 pixelmatch 感知差，阈值为 0.1，用于处理图片解码和抗锯齿噪声。
 - 本轮交付为 GitHub 模板、迁移导出器、草稿导入器和静态资源 Worker。真实站点的引擎草稿、域名、统计和原数据接口在具体游戏项目中验收。

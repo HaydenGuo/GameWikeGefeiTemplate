@@ -24,6 +24,7 @@ import BossStatCard from '~/components/article/BossStatCard.astro';
 import CodesTable from '~/components/article/CodesTable.astro';
 import Sources from '~/components/article/Sources.astro';
 import BackToTop from '~/components/article/BackToTop.astro';
+import ArticleMedia from '~/components/interactive/ArticleMedia.astro';
 import DecisionFilter from '~/components/mdx/DecisionFilter.astro';
 import TaskPlanner from '~/components/mdx/TaskPlanner.astro';
 import ArticleFieldNote from '~/components/mdx/ArticleFieldNote.astro';
@@ -487,7 +488,7 @@ const jsonLd = [
 
       {/* EDITABLE REGION: the MDX body is intentionally flexible. */}
       <div
-        class="prose prose-lg mt-8 max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-nav"
+        class="article-body prose prose-lg mt-8 max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-nav"
         data-pagefind-body
       >
         <Content />
@@ -582,6 +583,7 @@ const jsonLd = [
 
   {/* Floating back-to-top (appears after 600px of scroll) */}
   <BackToTop />
+  <ArticleMedia labels={shared.articleMedia} />
 </LocaleLayout>
 
 {popularRuntimeEnabled && (

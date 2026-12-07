@@ -1,0 +1,60 @@
+---
+interface Location { name: string; description: string; x: number; y: number; href: string; }
+interface Props {
+  title: string;
+  description: string;
+  image: string;
+  locations: Location[];
+  labels: Record<string, string>;
+}
+const { title, description, image, locations, labels } = Astro.props;
+---
+<section class="world-map" data-world-map aria-label={title}>
+  <header><h3>{title}</h3><p>{description}</p></header>
+  <div class="map-viewport">
+    <div class="map-camera" data-map-camera>
+      <div class="map-terrain" style={`background-image:url('${image}')`}>
+        <div class="map-grid" aria-hidden="true"></div>
+        {locations.map((location, index) => (
+          <button type="button" class="map-pin" data-map-pin data-x={location.x} data-y={location.y}
+            style={`left:${location.x}%;top:${location.y}%`} aria-pressed={index === 0} aria-label={location.name}>
+            <span class="map-pin-beacon" aria-hidden="true"></span><span>{location.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <button type="button" class="map-reset" data-map-reset>{labels.reset}</button>
+  </div>
+  <div class="map-location-list" role="group" aria-label={labels.select}>
+    {locations.map((location, index) => <button type="button" data-map-location={index} aria-pressed={index === 0}>{location.name}</button>)}
+  </div>
+  <div class="map-details" aria-live="polite">
+    {locations.map((location, index) => <div data-map-detail hidden={index !== 0}>
+      <h4>{location.name}</h4><p>{location.description}</p><a href={location.href}>{labels.open} <span aria-hidden="true">↗</span></a>
+    </div>)}
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-world-map]').forEach((root) => {
+    let visible = false;
+    const updateVisible = () => root.toggleAttribute('data-map-visible', visible && !document.hidden);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; updateVisible(); }).observe(root);
+    document.addEventListener('visibilitychange', updateVisible);
+    const camera = root.querySelector<HTMLElement>('[data-map-camera]')!;
+    const pins = [...root.querySelectorAll<HTMLButtonElement>('[data-map-pin]')];
+    const options = [...root.querySelectorAll<HTMLButtonElement>('[data-map-location]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-map-detail]')];
+    function select(index: number, zoom: boolean) {
+      pins.forEach((pin, position) => pin.setAttribute('aria-pressed', String(position === index)));
+      options.forEach((option, position) => option.setAttribute('aria-pressed', String(position === index)));
+      panels.forEach((panel, position) => { panel.hidden = position !== index; });
+      camera.style.setProperty('--map-x', zoom ? `${(50 - Number(pins[index].dataset.x)) * .65}%` : '0%');
+      camera.style.setProperty('--map-y', zoom ? `${(50 - Number(pins[index].dataset.y)) * .65}%` : '0%');
+      camera.style.setProperty('--map-zoom', zoom ? '1.32' : '1');
+      root.dataset.selectedLocation = String(index);
+    }
+    pins.forEach((pin, index) => pin.addEventListener('click', () => select(index, true)));
+    options.forEach((option, index) => option.addEventListener('click', () => select(index, true)));
+    root.querySelector('[data-map-reset]')!.addEventListener('click', () => select(0, false));
+  });
+</script>

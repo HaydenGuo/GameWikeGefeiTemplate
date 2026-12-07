@@ -1,0 +1,36 @@
+<script>
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('click', (event) => {
+    if (reduced.matches || !(event.target instanceof Element)) return;
+    const control = event.target.closest<HTMLElement>('.btn-primary, .btn-secondary, header button, header summary, .model-controls button, .model-options button, .map-location-list button');
+    if (!control || control.matches(':disabled')) return;
+    const box = control.getBoundingClientRect();
+    const pulse = document.createElement('span');
+    pulse.className = 'interaction-pulse';
+    pulse.setAttribute('aria-hidden', 'true');
+    pulse.style.left = `${event.detail ? event.clientX - box.left : box.width / 2}px`;
+    pulse.style.top = `${event.detail ? event.clientY - box.top : box.height / 2}px`;
+    control.classList.add('interaction-control');
+    control.append(pulse);
+    pulse.addEventListener('animationend', () => pulse.remove(), { once: true });
+    setTimeout(() => pulse.remove(), 700);
+  });
+</script>
+<style is:global>
+  .interaction-control { position:relative; isolation:isolate; }
+  .interaction-pulse { position:absolute; width:8px; height:8px; border-radius:50%; background:currentColor; opacity:.25; pointer-events:none; animation:control-pulse 500ms ease-out forwards; z-index:3; }
+  .btn-primary,.btn-secondary { transition:box-shadow 200ms ease,filter 200ms ease,translate 200ms ease; }
+  .btn-primary:hover,.btn-primary:focus-visible { box-shadow:0 0 0 1px hsl(var(--brand-light)),0 0 28px hsl(var(--brand) / .35); }
+  .btn-secondary:hover,.btn-secondary:focus-visible { box-shadow:0 0 0 1px hsl(var(--brand-light) / .65),0 0 20px hsl(var(--brand) / .18); }
+  .btn-primary:active,.btn-secondary:active { translate:0 1px; }
+  header nav > a { background-image:linear-gradient(hsl(var(--brand)),hsl(var(--brand))); background-repeat:no-repeat; background-position:50% 100%; background-size:0 2px; transition:background-size 180ms ease,color 180ms ease; }
+  header nav > a:hover,header nav > a:focus-visible { background-size:70% 2px; }
+  header details[open] > div { transform-origin:top center; animation:menu-depth-in 220ms ease-out; }
+  @keyframes control-pulse { to { transform:translate(-50%,-50%) scale(15); opacity:0; } }
+  @keyframes menu-depth-in { from { opacity:0; transform:perspective(700px) rotateX(-10deg) translateY(-6px); } to { opacity:1; transform:perspective(700px) rotateX(0) translateY(0); } }
+  @media(prefers-reduced-motion:reduce) {
+    header details[open] > div { animation:none; }
+    .btn-primary,.btn-secondary,header nav > a { transition:none; }
+    .btn-primary:active,.btn-secondary:active { translate:none; }
+  }
+</style>

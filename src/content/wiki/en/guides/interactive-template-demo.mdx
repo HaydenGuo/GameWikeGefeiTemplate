@@ -1,0 +1,33 @@
+---
+title: 'Interactive Media Template Demo'
+draft: false
+description: 'Try image enlargement, step switching and annotated illustrations in this reusable game wiki template.'
+category: 'guides'
+date: 2026-12-07
+lastModified: 2026-12-07
+author: 'Template Team'
+tags: ['template', 'demo']
+summary: 'This page demonstrates reusable image controls. Select an illustration to enlarge it, switch between steps, and open markers for details. The scenery and map illustrate template behavior.'
+---
+
+import ArticleImage from '~/components/mdx/ArticleImage.astro';
+import InteractiveFigure from '~/components/mdx/InteractiveFigure.astro';
+import demoImage from '~/assets/articles/en-guides-forging-guide.png';
+
+<ArticleImage src={demoImage} alt="Template illustration used to demonstrate image enlargement" />
+
+## Inspect an illustration
+
+Select an article image to open the full-screen viewer. Use the zoom button to inspect details, the arrow keys to move between images, and Escape to return to the article. Keyboard focus returns to the image you opened.
+
+## Follow steps and open annotations
+
+These two panels demonstrate how authors can connect an overview to a detailed illustration. The map is an original template diagram. Its markers demonstrate controls and carry no game-location data.
+
+<InteractiveFigure
+  title="Annotated illustration demo"
+  steps={[
+    { label:'1 · Overview', image:'/images/home/template-map.webp', alt:'Original schematic terrain for the template', description:'Select a marker to reveal its note. Select the image to enlarge it.', annotations:[{x:30,y:40,label:'A',text:'An annotation can explain a point in a map, route or screenshot.'},{x:70,y:60,label:'B',text:'Replace the coordinates and text with verified information for your game.'}] },
+    { label:'2 · Detail', image:'/images/home/decision-progress.webp', alt:'Scenic illustration for the second step', description:'Each step accepts its own image, description and annotations.', annotations:[{x:50,y:45,label:'C',text:'Use this panel for the next action or a closer view.'}] }
+  ]}
+/>

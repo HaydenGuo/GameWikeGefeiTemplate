@@ -1,0 +1,36 @@
+---
+interface Annotation { x: number; y: number; label: string; text: string; }
+interface Step { label: string; image: string; alt: string; description: string; annotations?: Annotation[]; }
+interface Props { title: string; steps: Step[]; }
+const { title, steps } = Astro.props;
+---
+<figure class="interactive-figure not-prose" data-figure-steps>
+  <figcaption>{title}</figcaption>
+  <div class="figure-step-buttons" role="group" aria-label={title}>
+    {steps.map((step, index) => <button type="button" data-figure-step aria-pressed={index === 0}>{step.label}</button>)}
+  </div>
+  {steps.map((step, index) => <div data-figure-panel hidden={index !== 0}>
+    <div class="figure-image">
+      <img src={step.image} alt={step.alt} loading="lazy" width="1000" height="700" />
+      {step.annotations?.map((annotation) => <details class="figure-annotation" style={`left:${annotation.x}%;top:${annotation.y}%`}>
+        <summary aria-label={annotation.text}>{annotation.label}</summary><p>{annotation.text}</p>
+      </details>)}
+    </div>
+    <p class="figure-step-description">{step.description}</p>
+  </div>)}
+</figure>
+<style>
+  .interactive-figure { margin-block:2rem; padding:1rem; border:1px solid hsl(var(--border)); border-radius:1rem; background:hsl(var(--card)); }
+  figcaption { font-weight:600; }
+  .figure-step-buttons { display:flex; flex-wrap:wrap; gap:.5rem; margin-block:1rem; }
+  .figure-step-buttons button { border:1px solid hsl(var(--border)); border-radius:.5rem; padding:.5rem .8rem; min-height:2.75rem; font-size:.875rem; }
+  .figure-step-buttons button[aria-pressed="true"] { background:hsl(var(--brand) / .12); border-color:hsl(var(--brand)); }
+  .figure-image { position:relative; }
+  .figure-image img { width:100%; max-height:32rem; object-fit:cover; border-radius:.6rem; }
+  .figure-annotation { position:absolute; transform:translate(-50%,-50%); }
+  .figure-annotation[open] { z-index:2; }
+  .figure-annotation summary { display:grid; place-items:center; width:2.75rem; height:2.75rem; list-style:none; border-radius:50%; border:2px solid white; background:hsl(222 60% 32%); color:white; box-shadow:0 0 0 5px hsl(222 80% 65% / .25); cursor:pointer; }
+  .figure-annotation summary::-webkit-details-marker { display:none; }
+  .figure-annotation p { position:absolute; left:50%; top:3rem; transform:translateX(-50%); width:clamp(8rem,25vw,12rem); padding:.75rem; background:hsl(var(--card)); color:hsl(var(--foreground)); border:1px solid hsl(var(--border)); border-radius:.5rem; box-shadow:0 8px 24px #0003; font-size:.8rem; }
+  .figure-step-description { margin-top:1rem; color:hsl(var(--muted-foreground)); font-size:.875rem; }
+</style>

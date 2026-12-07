@@ -6,6 +6,7 @@ export const allowedArticleSlugs = new Set<string>([
   "/codes/all-codes/",
   "/guides/beginner-guide/",
   "/guides/forging-guide/",
+  "/guides/interactive-template-demo/",
   "/guides/weapon-tier-list/",
   "/items/emberforged-armor-set/",
   "/items/forging-materials-guide/"

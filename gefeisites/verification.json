@@ -175,5 +175,126 @@
       ]
     },
     "evidence": ".gefei/scene/ and .gefei/parity/"
+  },
+  "interactive_expansion": {
+    "date": "2026-12-07",
+    "scope": [
+      "equipment_glb_viewer",
+      "schematic_map",
+      "navigation_and_button_feedback",
+      "article_media_and_annotations"
+    ],
+    "build": "passed",
+    "component_eslint": "passed",
+    "astro_check": {
+      "errors": 0,
+      "warnings": 0,
+      "hints": 3
+    },
+    "frozen_lockfile_install": "passed",
+    "engine_pages": 27,
+    "source_documents": 28,
+    "static_assets": 105,
+    "adapter_tests": {
+      "passed": 7,
+      "skipped": 0
+    },
+    "source_body_presentation_and_tail": "identical",
+    "browser": {
+      "preview": "migrated",
+      "widths": [
+        1440,
+        768,
+        390
+      ],
+      "glb_load": "passed",
+      "keyboard_rotation": "passed",
+      "pointer_drag": "passed",
+      "touch_drag": "passed",
+      "zoom_and_reset": "passed",
+      "model_switching": "passed",
+      "lazy_loading": "passed",
+      "offscreen_pause": "passed",
+      "reduced_motion": "passed",
+      "map_focus_and_links": "passed",
+      "article_lightbox_zoom_gallery_and_focus_restore": "passed",
+      "step_switching_and_annotations": "passed",
+      "navigation_and_button_feedback": "passed",
+      "load_failure_and_retry": "passed",
+      "webgl_static_fallback_and_poster_switch": "passed",
+      "dark_mode": "passed",
+      "horizontal_overflow": false
+    },
+    "visual_comparison": {
+      "passed": true,
+      "cases": [
+        {
+          "route": "/",
+          "width": 1440,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 8625600
+        },
+        {
+          "route": "/guides/",
+          "width": 1440,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 2047680
+        },
+        {
+          "route": "/guides/beginner-guide/",
+          "width": 1440,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 9262080
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 3556800
+        },
+        {
+          "route": "/guides/",
+          "width": 390,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 907920
+        },
+        {
+          "route": "/guides/beginner-guide/",
+          "width": 390,
+          "rawChangedPixels": 0,
+          "visibleDifferences": 0,
+          "threshold": 0.1,
+          "totalPixels": 4161690
+        }
+      ]
+    },
+    "comparison_inputs": {
+      "reduced_motion": true,
+      "webgl": "static fallback",
+      "rasterization": "software",
+      "color_profile": "srgb",
+      "fixed_clock_paint_advance_ms": 200
+    },
+    "assets": {
+      "provenance": "Original MIT-licensed template demonstration models, schematic terrain and rendered posters",
+      "models": [
+        "/models/template-sword.glb",
+        "/models/template-axe.glb"
+      ],
+      "game_specific_locations": false
+    },
+    "renderer_bundle_gzip_kb": 163.58,
+    "renderer_load_policy": "dynamic import near viewport",
+    "evidence": ".gefei/interactive/, .gefei/parity/, .gefei/interactive-build.log, .gefei/interactive-types.log"
   }
 }

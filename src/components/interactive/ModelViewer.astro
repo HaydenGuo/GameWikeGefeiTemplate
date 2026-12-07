@@ -1,0 +1,56 @@
+---
+export interface ModelItem { name: string; src: string; poster: string; }
+interface Props {
+  title: string;
+  description: string;
+  models: ModelItem[];
+  labels: Record<string, string>;
+}
+const { title, description, models, labels } = Astro.props;
+---
+<section class="model-viewer" data-model-viewer data-models={JSON.stringify(models)} data-labels={JSON.stringify(labels)} aria-label={title}>
+  <header><h3>{title}</h3><p>{description}</p></header>
+  <div class="model-stage" data-model-stage>
+    <img data-model-poster src={models[0].poster} alt={models[0].name} loading="lazy" width="900" height="700" />
+    <canvas data-model-canvas tabindex="0" aria-label={labels.interact} aria-describedby="model-instructions"></canvas>
+    <p class="model-status" data-model-status role="status">{labels.loading}</p>
+  </div>
+  <p id="model-instructions" class="interactive-hint">{labels.interact}</p>
+  <div class="model-options" role="group" aria-label={labels.select}>
+    {models.map((model, index) => <button type="button" data-model-option={index} aria-pressed={index === 0}>{model.name}</button>)}
+  </div>
+  <div class="model-controls" role="group" aria-label={labels.controls}>
+    <button type="button" data-model-spin aria-pressed="false">{labels.rotate}</button>
+    <button type="button" data-model-zoom="in" aria-label={labels.zoomIn}>+</button>
+    <button type="button" data-model-zoom="out" aria-label={labels.zoomOut}>−</button>
+    <button type="button" data-model-reset>{labels.reset}</button>
+    <button type="button" data-model-retry hidden>{labels.retry}</button>
+  </div>
+</section>
+<script>
+  document.querySelectorAll<HTMLElement>('[data-model-viewer]').forEach((root) => {
+    const models = JSON.parse(root.dataset.models || '[]');
+    root.querySelectorAll<HTMLButtonElement>('[data-model-option]').forEach((button, index) => {
+      button.addEventListener('click', () => {
+        const poster = root.querySelector<HTMLImageElement>('[data-model-poster]')!;
+        poster.src = models[index].poster;
+        poster.alt = models[index].name;
+        root.querySelectorAll('[data-model-option]').forEach((option, position) => option.setAttribute('aria-pressed', String(position === index)));
+      });
+    });
+    const observer = new IntersectionObserver(async (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      try {
+        const { initializeModelViewer } = await import('./model-viewer');
+        await initializeModelViewer(root);
+      } catch {
+        const labels = JSON.parse(root.dataset.labels || '{}');
+        root.querySelector('[data-model-status]')!.textContent = labels.unavailable;
+        root.dataset.modelState = 'unavailable';
+        root.querySelectorAll<HTMLButtonElement>('.model-controls button').forEach((button) => { button.disabled = true; });
+      }
+    }, { rootMargin: '150px' });
+    observer.observe(root);
+  });
+</script>

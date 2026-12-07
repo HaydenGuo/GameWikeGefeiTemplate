@@ -7,7 +7,7 @@ async function main() {
   const { PNG } = require(process.env.PNG_MODULE || 'pngjs');
   const pixelmatchModule = require(process.env.PIXELMATCH_MODULE || 'pixelmatch');
   const pixelmatch = pixelmatchModule.default || pixelmatchModule;
-  const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--force-color-profile=srgb'], ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
   const output = path.resolve('.gefei/parity');
   await fs.mkdir(output, { recursive: true });
   const cases = [];
@@ -23,6 +23,15 @@ async function main() {
             await page.clock.install({ time: fixedTime });
             await page.clock.pauseAt(fixedTime);
             await page.addInitScript(() => { localStorage.setItem('theme', 'light'); });
+            // Compare the same static fallback for GPU content. The separate
+            // interactive-showcase test covers real GLB rendering and controls.
+            await page.addInitScript(() => {
+              const original = HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+                if (kind.includes('webgl')) return null;
+                return original.call(this, kind, ...args);
+              };
+            });
             await page.route('https://i.ytimg.com/**', async (route) => {
               const url = route.request().url();
               if (!thumbnails.has(url)) {
@@ -37,6 +46,7 @@ async function main() {
             await page.evaluate(() => document.fonts.ready);
             await page.waitForLoadState('networkidle');
             await page.waitForFunction(() => document.querySelector('[data-home-steam-app-id] dl')?.getAttribute('aria-busy') !== 'true');
+            await page.clock.runFor(200);
             const filename = `${route.replaceAll('/', '_')}-${width}-${label}.png`;
             const bytes = await page.screenshot({ path: path.join(output, filename), fullPage: true, animations: 'disabled' });
             shots.push(PNG.sync.read(bytes));

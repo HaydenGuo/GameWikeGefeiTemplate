@@ -21,6 +21,7 @@ import { Icon } from 'astro-icon/components';
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import LazyYouTube from '~/components/video/LazyYouTube.astro';
 import SceneMotion from './SceneMotion.astro';
+import InteractiveShowcase from './InteractiveShowcase.astro';
 import ArticleCover from '~/components/article/ArticleCover.astro';
 import QuickStart from '~/components/home/QuickStart.astro';
 import PlayerDecisionGuide from '~/components/home/PlayerDecisionGuide.astro';
@@ -451,6 +452,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   />
 
   {/* ───────────────────── Recent Updates + Trending ───────────────────── */}
+  <InteractiveShowcase config={home.interactiveShowcase} locale={locale} />
+
   <section class="section border-t border-border">
     <div class="grid gap-8 lg:grid-cols-3">
       {/* Recent updates — 2/3 width on desktop. */}

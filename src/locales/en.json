@@ -29,6 +29,7 @@
     "noResults": "No matches found"
   },
   "shared": {
+    "articleMedia": {"title": "Image viewer", "open": "Enlarge image", "previous": "Previous image", "next": "Next image", "zoom": "Toggle zoom", "close": "Close"},
     "lastUpdated": "Last updated",
     "publishedOn": "Published",
     "noArticles": "No articles yet. Check back soon!",
@@ -188,6 +189,76 @@
     }
   },
   "home": {
+    "interactiveShowcase": {
+      "enabled": true,
+      "eyebrow": "Interactive preview",
+      "title": "Explore in another dimension",
+      "description": "Original template demos. Rotate the equipment, explore the schematic terrain, or try the annotated illustration guide.",
+      "equipment": {
+        "enabled": true,
+        "title": "Equipment inspection",
+        "description": "Original demonstration models with real-time lighting. Replace these GLB assets with your game equipment.",
+        "models": [
+          {
+            "name": "Demo sword",
+            "src": "/models/template-sword.glb",
+            "poster": "/images/home/template-sword.webp"
+          },
+          {
+            "name": "Demo axe",
+            "src": "/models/template-axe.glb",
+            "poster": "/images/home/template-axe.webp"
+          }
+        ],
+        "labels": {
+          "interact": "Drag to rotate. Arrow keys rotate, + / − zoom, Home resets.",
+          "loading": "Loading 3D equipment…",
+          "select": "Select equipment",
+          "controls": "Model controls",
+          "rotate": "Auto rotate",
+          "zoomIn": "Zoom in",
+          "zoomOut": "Zoom out",
+          "reset": "Reset view",
+          "retry": "Retry",
+          "unavailable": "3D is unavailable in this browser. A static equipment preview is shown.",
+          "error": "The model could not load. Retry to load it again."
+        }
+      },
+      "map": {
+        "enabled": true,
+        "title": "World exploration",
+        "description": "Schematic terrain for the template. Select a marker to move closer and open its linked guide.",
+        "image": "/images/home/template-map.webp",
+        "labels": {
+          "reset": "Overview",
+          "select": "Choose a region",
+          "open": "Open guide"
+        },
+        "locations": [
+          {
+            "name": "Equipment",
+            "description": "Explore the equipment articles linked to this demo marker.",
+            "x": 28,
+            "y": 37,
+            "href": "/items/"
+          },
+          {
+            "name": "Guides",
+            "description": "Browse walkthroughs and progression guides.",
+            "x": 69,
+            "y": 30,
+            "href": "/guides/"
+          },
+          {
+            "name": "Media demo",
+            "description": "Try step switching, image enlargement and interactive annotations.",
+            "x": 57,
+            "y": 72,
+            "href": "/guides/interactive-template-demo/"
+          }
+        ]
+      }
+    },
     "meta": {
       "title": "Anvil Quest Preview Guides Wiki — Guides, Bosses & Progression",
       "description": "Preview of the GameWikiSoleTemplate guides homepage preset."

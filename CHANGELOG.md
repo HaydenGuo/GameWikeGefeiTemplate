@@ -1,5 +1,13 @@
 # Changelog
 
+## Interactive equipment, map and article media — 2026-12-07
+
+- Add lazy-loaded Three.js GLB equipment inspection with pointer, touch and keyboard rotation, zoom, reset, model switching and static fallback.
+- Include two original demonstration weapon models, rendered posters and schematic terrain with configurable locations and camera focus.
+- Add navigation depth transitions and button light feedback respecting reduced motion.
+- Add article image enlargement, gallery navigation, zoom, focus restoration and reusable stepped illustrations with annotations, plus a demonstration article.
+- Verify loading failures, retries, WebGL fallback, reduced motion and responsive layouts. Stabilize migration screenshot inputs for asynchronous image painting and GPU fallback.
+
 ## Scene motion — 2026-12-07
 
 - Add a configurable layered hero with landscape, foreground ridge, floating brand emblem, orbit rings and sparks.
