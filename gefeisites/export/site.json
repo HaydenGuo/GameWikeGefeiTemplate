@@ -4,6 +4,7 @@
   "type": "Game wiki and guides",
   "brief": "Preview of the GameWikiSoleTemplate guides homepage preset.",
   "settings": {
+    "trailing_slash": true,
     "data": {
       "source_template": "HaydenGuo/GameWikiSoleTemplate",
       "source_commit": "87b18c91c3ae5948f24e787890976cf69c45cd4d",

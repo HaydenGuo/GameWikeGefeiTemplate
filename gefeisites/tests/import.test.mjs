@@ -12,6 +12,7 @@ async function mockEngine() {
   const calls = [];
   const theme = {};
   const pages = {};
+  const site = { id: 's_fixture', domain: 'fixture.example', settings: { data: { existing: true }, head_html: '<meta name="existing">' } };
   let clock = 100;
   const server = createServer(async (request, response) => {
     let body = '';
@@ -29,7 +30,8 @@ async function mockEngine() {
     const fail = (code) => reply({ content: [{ type: 'text', text: `${code}: fixture error` }], isError: true });
     const success = (value) => reply({ content: [{ type: 'text', text: JSON.stringify(value) }] });
     switch (name) {
-      case 'get_site': success({ site: { id: 's_fixture', domain: 'fixture.example', settings: { data: { existing: true }, head_html: '<meta name="existing">' } } }); break;
+      case 'get_site': success({ site }); break;
+      case 'update_site': Object.assign(site, args, { settings: { ...site.settings, ...args.settings } }); success({ saved: true }); break;
       case 'theme_read': theme[args.path] ? success(theme[args.path]) : fail('not_found'); break;
       case 'page_read': pages[args.path] ? success({ page: pages[args.path] }) : fail('not_found'); break;
       case 'asset_upload_url': success({ upload_url: `http://127.0.0.1:${server.address().port}/upload` }); break;
@@ -84,12 +86,69 @@ test('full import uploads and rewrites assets, writes drafts, resumes and detect
     assert.equal(engine.calls.find((call) => call.name === 'update_site').args.settings.data.existing, true);
     assert.equal(engine.calls.filter((call) => call.name === 'publish').length, 0);
     const uploadCalls = engine.calls.filter((call) => call.name === 'asset_upload_url').length;
+    const writesBefore = engine.calls.filter((call) => ['page_upsert', 'theme_put', 'update_site', 'brand_set'].includes(call.name)).length;
     await importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
     assert.equal(engine.calls.filter((call) => call.name === 'asset_upload_url').length, uploadCalls);
+    assert.equal(engine.calls.filter((call) => ['page_upsert', 'theme_put', 'update_site', 'brand_set'].includes(call.name)).length, writesBefore);
+    engine.pages['/'].status = 'ready';
+    engine.pages['/'].content.published = '2026-01-01';
+    engine.pages['/'].updated_at += 1000;
+    await importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    const changed = structuredClone(project);
+    changed.pages.find((page) => page.path === '/').description += ' Updated.';
+    const pageWritesBefore = engine.calls.filter((call) => call.name === 'page_upsert').length;
+    await importProject(changed, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    assert.equal(engine.calls.filter((call) => call.name === 'page_upsert').length, pageWritesBefore + 1);
+    assert.equal(engine.pages['/'].status, 'ready');
+    assert.equal(engine.pages['/'].content.published, '2026-01-01');
     engine.theme['layout.html'].sha = 'manual-change';
+    engine.theme['layout.html'].content += '<!-- owner change -->';
     const callsBefore = engine.calls.length;
     await assert.rejects(importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory }), /Remote theme changed/);
     assert.ok(engine.calls.slice(callsBefore).every((call) => ['get_site', 'theme_read'].includes(call.name)));
+  } finally { await engine.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('import resumes a page write whose successful response was lost', async () => {
+  const engine = await mockEngine();
+  const directory = await mkdtemp(path.join(tmpdir(), 'gefei-resume-'));
+  try {
+    const project = await loadProject();
+    await importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    const changed = structuredClone(project);
+    changed.pages[0].description += ' Revised.';
+    const call = engine.client.call.bind(engine.client);
+    let loseResponse = true;
+    engine.client.call = async (name, args) => {
+      const result = await call(name, args);
+      if (name === 'page_upsert' && loseResponse) {
+        loseResponse = false;
+        throw new Error('Connection lost after saving');
+      }
+      return result;
+    };
+    await assert.rejects(importProject(changed, engine.client, 'fixture.example', { write: true, stateDirectory: directory }), /Connection lost/);
+    const count = engine.calls.filter((entry) => entry.name === 'page_upsert').length;
+    await importProject(changed, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    assert.equal(engine.calls.filter((entry) => entry.name === 'page_upsert').length, count);
+    engine.pages[changed.pages[0].path].description = 'Owner edited this remotely';
+    engine.pages[changed.pages[0].path].updated_at += 100;
+    await assert.rejects(importProject(changed, engine.client, 'fixture.example', { write: true, stateDirectory: directory }), /Remote page changed/);
+  } finally { await engine.close(); await rm(directory, { recursive: true, force: true }); }
+});
+
+test('explicit import readiness is validated and applied without changing page content', async () => {
+  const engine = await mockEngine();
+  const directory = await mkdtemp(path.join(tmpdir(), 'gefei-status-'));
+  try {
+    const project = await loadProject();
+    await assert.rejects(importProject(project, engine.client, 'fixture.example', { status: 'published' }), /Import status/);
+    await importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    await importProject(project, engine.client, 'fixture.example', { write: true, status: 'ready', stateDirectory: directory });
+    assert.ok(Object.values(engine.pages).every((page) => page.status === 'ready'));
+    const count = engine.calls.filter((entry) => entry.name === 'page_upsert').length;
+    await importProject(project, engine.client, 'fixture.example', { write: true, status: 'ready', stateDirectory: directory });
+    assert.equal(engine.calls.filter((entry) => entry.name === 'page_upsert').length, count);
   } finally { await engine.close(); await rm(directory, { recursive: true, force: true }); }
 });
 

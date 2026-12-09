@@ -7,6 +7,8 @@ import { routeRequest } from '../worker.mjs';
 const project = await loadProject();
 
 test('all migrated documents preserve the source body, presentation head and root attributes', async () => {
+  assert.equal(project.site.settings.trailing_slash, true);
+  for (const page of project.pages.filter((page) => /^\/(?:privacy-policy|terms-of-service|copyright)\/$/.test(page.path))) assert.equal(page.kind, 'legal', page.path);
   assert.deepEqual(await auditProject(project), { pages: project.pages.length, sourceDocuments: project.pages.length + 1, bodyAndPresentationHead: 'identical' });
   for (const page of project.pages) {
     const html = renderPage(project, page);

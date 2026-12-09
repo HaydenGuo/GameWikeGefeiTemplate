@@ -47,9 +47,10 @@ CLI 从进程环境读取 `GEFEISITES_MCP_URL` 与 `GEFEISITES_MCP_TOKEN`。Hub 
 ```powershell
 node gefeisites/cli.mjs import --site your-game.example
 node gefeisites/cli.mjs import --site your-game.example --write
+node gefeisites/cli.mjs import --site your-game.example --write --status ready
 ```
 
-先解析固定站点 ID，读取主题 SHA 和页面 updated_at。写入时上传原品牌源、更新站名与共享配置，按版本写主题，再写 draft 页面并读回。状态保存在 `.gefei/state/`，重跑会复用素材哈希；与上次写入版本冲突时先读回合并。
+先解析固定站点 ID，读取主题 SHA 和页面 updated_at。写入时上传原品牌源、更新站名与共享配置，按版本写主题，再写页面并读回。新页面使用 draft，已有页面保留当前发布状态。状态保存在 `.gefei/state/`，重跑复用素材哈希并跳过相同内容；远端已存入本次目标内容时允许续办，其他版本冲突先读回合并。
 
 首页使用 `kind: page`，指定 `page.html`。文章沿原页面类型使用 `post`。原 HTML 通过 `content.html` 输出，样式头与尾部分别放在 `content.source_head` 和 `content.document_tail`。
 
@@ -59,10 +60,12 @@ node gefeisites/cli.mjs import --site your-game.example --write
 
 1. 修改 `wrangler.jsonc` 的 Worker 名称，并把 `GEFEISITES` service 设为实际引擎 Worker 名。
 2. 从仓库根目录构建。用已有 Wrangler 工具部署该配置，ASSETS 指向 `dist/`。
-3. 将目标域名路由接到此 Worker，域名与引擎站点使用同一目标。静态清单命中的请求走 ASSETS，其余请求经服务绑定交给引擎。
+3. 运行 `pnpm gefei:routes --site your-game.example`，生成 `.gefei/wrangler-assets.json`。用已有 Wrangler 部署该配置。生成的路由仅覆盖实际静态资源目录和根目录文件，主域名与 www 的 HTML、robots、sitemap 等继续交给引擎自定义域。Cloudflare 区域名默认与站点主机名相同；子域名建站使用 `--zone example.com` 指定实际父区域。引擎将接管整个主机名的 Worker 路由视为域名未就绪，正式接管前须核对旧路由与新资源配置。
 4. 引擎 `preview`、`check` 后按站长交办发布。从正式域名核对页面、图片、搜索、目录、深浅色与 AMOLED 切换。
 
 原 Vercel 数据接口代码保留在 `api/`，Steam、优惠和 Popular 等动态数据仍须在具体站点接入对应后端。模板的原始加载、失败及重试界面一并保留。配套 Worker 在本轮完成路由测试，正式域名、服务绑定和后端数据由具体建站任务验收。
+
+导出器为隐私、条款、版权及退款页生成 legal 类型，并设置 trailing_slash=true，沿用 Astro 目录式 URL。旧站 sitemap 地址的 301 在具体迁移时按旧入口清单配置。引擎原生渲染测试需要 `GEFEISITES_RENDERER` 指向当前获许可的 `src/core/template.ts`；本地对照输出与真实站点发布分别保留验证结果。
 
 ## 来源
 

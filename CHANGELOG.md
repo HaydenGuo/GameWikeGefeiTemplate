@@ -1,5 +1,13 @@
 # Changelog
 
+## GameWikeGefeiTemplate 1.0.1 — 2026-12-09
+
+- Export legal page kinds and preserve trailing-slash URL conventions.
+- Skip unchanged themes, pages, settings and cached brand writes during imports.
+- Preserve existing page readiness and recover completed writes after a lost response while retaining remote edit conflict detection.
+- Generate asset-only Cloudflare route configuration for scripts, images, models and search resources.
+- Verify current native template rendering and add import recovery and route regression tests.
+
 ## Interactive equipment, map and article media — 2026-12-07
 
 - Add lazy-loaded Three.js GLB equipment inspection with pointer, touch and keyboard rotation, zoom, reset, model switching and static fallback.

@@ -58,7 +58,7 @@ export async function exportSite() {
     } catch { /* Relative source image paths already use the target site. */ }
     const page = {
       path: name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`,
-      kind: source.article ? 'post' : 'page', template: 'page.html', title: source.title,
+      kind: /^(?:privacy(?:-policy)?|terms(?:-of-service)?|copyright|refund(?:-policy)?)\/index\.html$/.test(name) ? 'legal' : source.article ? 'post' : 'page', template: 'page.html', title: source.title,
       description: source.description, noindex: source.noindex,
       content: { html: source.body, source_head: source.presentationHead, document_tail: source.documentTail, html_attributes: source.htmlAttributes, body_attributes: source.bodyAttributes, image },
       source: { file: name, document_sha256: hash(html), body_sha256: hash(source.body), head_sha256: hash(source.presentationHead), tail_sha256: hash(source.documentTail) },
@@ -72,7 +72,7 @@ export async function exportSite() {
   const site = {
     name: decodeText(siteName) || home.title, locale: /lang="([^"]*)"/.exec(home.content.html_attributes)?.[1] || 'en',
     type: 'Game wiki and guides', brief: home.description,
-    settings: { data: {
+    settings: { trailing_slash: true, data: {
       source_template: 'HaydenGuo/GameWikiSoleTemplate', source_commit: '87b18c91c3ae5948f24e787890976cf69c45cd4d',
       migration_fallback: { html: notFound.content.html, html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
     } },

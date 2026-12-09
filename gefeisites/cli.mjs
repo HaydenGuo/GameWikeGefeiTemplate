@@ -1,15 +1,26 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadProject, auditProject, renderPage, projectRoot } from './lib/project.mjs';
 import { McpClient } from './lib/mcp.mjs';
 import { importProject } from './lib/import.mjs';
+import { assetRoutes } from './lib/routes.mjs';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: 'string', default: '4336' }, site: { type: 'string' }, write: { type: 'boolean', default: false }, original: { type: 'boolean', default: false } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: 'string', default: '4336' }, site: { type: 'string' }, zone: { type: 'string' }, status: { type: 'string' }, write: { type: 'boolean', default: false }, original: { type: 'boolean', default: false } } });
 async function main() {
   const project = await loadProject();
   const command = positionals[0];
+  if (command === 'routes') {
+    const assetPaths = JSON.parse(await readFile(path.join(project.source, 'asset-paths.json'), 'utf8'));
+    const config = JSON.parse(await readFile(path.join(projectRoot, 'gefeisites/wrangler.jsonc'), 'utf8'));
+    const routes = assetRoutes(assetPaths, values.site, values.zone);
+    await mkdir(path.join(projectRoot, '.gefei'), { recursive: true });
+    const output = path.join(projectRoot, '.gefei/wrangler-assets.json');
+    await writeFile(output, JSON.stringify({ ...config, main: '../gefeisites/worker.mjs', assets: { ...config.assets, directory: '../dist' }, routes }, null, 2) + '\n');
+    console.log(JSON.stringify({ output, routes }, null, 2));
+    return;
+  }
   if (command === 'check') { console.log(JSON.stringify(await auditProject(project), null, 2)); return; }
   if (command === 'import') {
     if (!values.site) throw new Error('Use --site <site-id-or-domain>');
@@ -17,9 +28,9 @@ async function main() {
     const client = new McpClient(process.env.GEFEISITES_MCP_URL, process.env.GEFEISITES_MCP_TOKEN);
     await client.initialize();
     await client.call('get_guide', { part: 'toc' });
-    console.log(JSON.stringify(await importProject(project, client, values.site, { write: values.write }), null, 2)); return;
+    console.log(JSON.stringify(await importProject(project, client, values.site, { write: values.write, status: values.status }), null, 2)); return;
   }
-  if (command !== 'preview') throw new Error('Use check, preview [--original] [--port 4336], or import --site <id> [--write]');
+  if (command !== 'preview') throw new Error('Use check, routes --site <hostname>, preview [--original] [--port 4336], or import --site <id> [--write]');
   const dist = path.join(projectRoot, 'dist');
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.pf_fragment': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_meta': 'application/octet-stream' };
   const server = createServer(async (request, response) => {

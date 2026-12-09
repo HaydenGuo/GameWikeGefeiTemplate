@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { projectRoot, sha256 } from './project.mjs';
 
 function substitute(value, mapping) {
@@ -20,9 +21,16 @@ async function readOptional(client, tool, args) {
   }
 }
 
+function matchesPage(current, desired) {
+  return current && Object.entries(desired).every(([key, value]) => key === 'content'
+    ? Object.entries(value).every(([field, expected]) => isDeepStrictEqual(current.content?.[field], expected))
+    : isDeepStrictEqual(current[key], value));
+}
+
 export async function importProject(project, client, site, {
-  write = false, stateDirectory = path.join(projectRoot, '.gefei/state'), onProgress = () => {},
+  write = false, status, stateDirectory = path.join(projectRoot, '.gefei/state'), onProgress = () => {},
 } = {}) {
+  if (status !== undefined && !['draft', 'ready', 'off'].includes(status)) throw new Error('Import status must be draft, ready or off');
   const current = await client.call('get_site', { site });
   const remote = current.site || current;
   const siteId = remote.id;
@@ -41,19 +49,28 @@ export async function importProject(project, client, site, {
   };
   const themeVersions = {};
   const pageVersions = {};
+  const remoteThemes = {};
+  const remotePages = {};
+  const savedMapping = Object.fromEntries(project.assets
+    .filter((asset) => state.assets[asset.path]?.sha256 === asset.sha256)
+    .map((asset) => [asset.path, state.assets[asset.path].url]));
   for (const name of Object.keys(project.theme)) {
     const latest = await readOptional(client, 'theme_read', { site, path: name });
     const file = latest?.file || latest;
     const sha = file?.sha;
+    remoteThemes[name] = file;
     if (latest && !sha) throw new Error(`theme_read returned no revision for ${name}`);
-    if (state.theme[name] && state.theme[name] !== sha) throw new Error(`Remote theme changed since the last import ${name}. Read and merge that version before importing again.`);
+    if (state.theme[name] && state.theme[name] !== sha && file?.content !== substitute(project.theme[name], savedMapping)) throw new Error(`Remote theme changed since the last import ${name}. Read and merge that version before importing again.`);
     themeVersions[name] = sha || 'new';
   }
   for (const page of project.pages) {
     const latest = await readOptional(client, 'page_read', { site, path: page.path });
+    remotePages[page.path] = latest?.page || latest;
     const revision = (latest?.page || latest)?.updated_at;
     if (latest && !Number.isFinite(revision)) throw new Error(`page_read returned no revision for ${page.path}`);
-    if (state.pages[page.path] && state.pages[page.path] !== revision) throw new Error(`Remote page changed since the last import ${page.path}. Read and merge that version before importing again.`);
+    const { source, ...expected } = substitute(page, savedMapping);
+    const sameContent = matchesPage(remotePages[page.path], expected);
+    if (state.pages[page.path] && state.pages[page.path] !== revision && !sameContent) throw new Error(`Remote page changed since the last import ${page.path}. Read and merge that version before importing again.`);
     pageVersions[page.path] = revision || 0;
   }
   const plan = { target: { id: siteId, domain: remote.domain }, write, theme: Object.keys(project.theme), pages: project.pages.map((page) => page.path), assets: project.assets.length };
@@ -79,19 +96,32 @@ export async function importProject(project, client, site, {
     await saveState();
   }
   const brand = project.assets.find((asset) => asset.brand);
-  if (brand) await client.call('brand_set', { site, icon_asset: mapping[brand.path] });
+  if (brand && state.brand !== mapping[brand.path]) {
+    await client.call('brand_set', { site, icon_asset: mapping[brand.path] });
+    state.brand = mapping[brand.path];
+    await saveState();
+  }
 
   const settings = substitute(project.site.settings, mapping);
   // data is an entire top-level value in the engine settings merge contract.
   const latestSite = await client.call('get_site', { site });
   const latestSettings = (latestSite.site || latestSite).settings || {};
   settings.data = { ...latestSettings.data, ...settings.data };
-  await client.call('update_site', {
+  const siteUpdate = {
     site, name: project.site.name, locale: project.site.locale, type: project.site.type, brief: project.site.brief, settings,
-  });
+  };
+  const latestRemote = latestSite.site || latestSite;
+  const settingsChanged = Object.entries(settings).some(([key, value]) => !isDeepStrictEqual(latestSettings[key], value));
+  if (settingsChanged || ['name', 'locale', 'type', 'brief'].some((key) => latestRemote[key] !== siteUpdate[key])) await client.call('update_site', siteUpdate);
   onProgress('Writing theme files');
   for (const [name, content] of Object.entries(project.theme)) {
-    const result = await client.call('theme_put', { site, path: name, content: substitute(content, mapping), base_sha: themeVersions[name] });
+    const desired = substitute(content, mapping);
+    if (remoteThemes[name]?.content === desired) {
+      state.theme[name] = themeVersions[name];
+      await saveState();
+      continue;
+    }
+    const result = await client.call('theme_put', { site, path: name, content: desired, base_sha: themeVersions[name] });
     const latest = result.sha ? result : await client.call('theme_read', { site, path: name });
     state.theme[name] = (latest.file || latest).sha;
     if (!state.theme[name]) throw new Error(`Theme revision missing after writing ${name}`);
@@ -100,7 +130,16 @@ export async function importProject(project, client, site, {
   onProgress('Writing draft pages');
   for (const page of project.pages) {
     const { source, ...pageData } = substitute(page, mapping);
-    const args = { ...pageData, site, status: 'draft', base_updated_at: pageVersions[page.path] };
+    const currentPage = remotePages[page.path];
+    // Content imports preserve the owner's readiness and scheduling decisions.
+    const content = { ...currentPage?.content, ...pageData.content };
+    const args = { ...pageData, content, site, status: status || currentPage?.status || 'draft', base_updated_at: pageVersions[page.path] };
+    const samePage = matchesPage(currentPage, pageData);
+    if (samePage && (!status || status === currentPage.status)) {
+      state.pages[page.path] = pageVersions[page.path];
+      await saveState();
+      continue;
+    }
     await client.call('page_upsert', args);
     const latest = await client.call('page_read', { site, path: page.path });
     state.pages[page.path] = (latest.page || latest).updated_at;

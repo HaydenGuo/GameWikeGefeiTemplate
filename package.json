@@ -1,6 +1,6 @@
 {
   "name": "gamewike-gefei-template",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "GeFeiSites game wiki theme, content starter, local preview and MCP draft importer based on GameWikiSoleTemplate.",
   "license": "MIT",
@@ -46,6 +46,7 @@
     "test": "vitest run",
     "gefei:check": "node gefeisites/cli.mjs check",
     "gefei:import": "node gefeisites/cli.mjs import",
+    "gefei:routes": "node gefeisites/cli.mjs routes",
     "gefei:preview": "node gefeisites/cli.mjs preview",
     "gefei:export": "node gefeisites/export.mjs",
     "gefei:test": "node --test gefeisites/tests/*.test.mjs",
