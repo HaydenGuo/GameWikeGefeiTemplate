@@ -767,7 +767,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     import { trackHomepageClick } from '~/lib/homepage-analytics';
 
     document.querySelectorAll<HTMLAnchorElement>('[data-home-slot]').forEach((element) => {
-      element.addEventListener('click', () => {
+      element.addEventListener('click', (event) => {
+        (event as Event & { __gfPvuvTracked?: boolean }).__gfPvuvTracked = true;
         const target = new URL(element.href, window.location.origin);
 
         trackHomepageClick(window, {

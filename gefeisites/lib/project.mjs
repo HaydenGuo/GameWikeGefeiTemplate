@@ -8,23 +8,219 @@ export const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const defaultSource = path.join(projectRoot, 'gefeisites/export');
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
+function escapeXml(value = '') {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function wrapLines(text, maxChars = 34, maxLines = 2) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines.slice(0, maxLines).map((line) => (line.length > maxChars + 4 ? `${line.slice(0, maxChars + 1)}...` : line));
+}
+
+export function defaultShareSvg(site = {}) {
+  const titleLines = wrapLines(site.name || 'Game Wiki & Guides', 26, 2);
+  const briefLines = wrapLines(site.brief || 'Player guides, builds, maps, and verified references.', 52, 2);
+  const titleText = titleLines
+    .map((line, index) => `<tspan x="84" dy="${index === 0 ? 0 : 68}">${escapeXml(line)}</tspan>`)
+    .join('');
+  const briefY = titleLines.length > 1 ? 378 : 326;
+  const briefText = briefLines
+    .map((line, index) => `<tspan x="84" dy="${index === 0 ? 0 : 40}">${escapeXml(line)}</tspan>`)
+    .join('');
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img">',
+    '  <defs>',
+    '    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '      <stop offset="0%" stop-color="#0f172a"/>',
+    '      <stop offset="60%" stop-color="#1e293b"/>',
+    '      <stop offset="100%" stop-color="#0f2942"/>',
+    '    </linearGradient>',
+    '    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">',
+    '      <stop offset="0%" stop-color="#38bdf8"/>',
+    '      <stop offset="100%" stop-color="#22d3ee"/>',
+    '    </linearGradient>',
+    '  </defs>',
+    '  <rect width="1200" height="630" fill="url(#bg)"/>',
+    '  <rect x="84" y="88" width="120" height="6" rx="3" fill="url(#accent)"/>',
+    '  <text x="84" y="148" fill="#38bdf8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="700" letter-spacing="3">GAME WIKI &amp; GUIDES</text>',
+    `  <text x="84" y="236" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="56" font-weight="800">${titleText}</text>`,
+    briefText ? `  <text x="84" y="${briefY}" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="28" font-weight="400">${briefText}</text>` : '',
+    '  <rect x="84" y="528" width="1032" height="1" fill="#334155"/>',
+    `  <text x="84" y="566" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22">${escapeXml(site.locale || 'en')} · Verified Knowledge Base</text>`,
+    '</svg>',
+  ].filter(Boolean).join('\n');
+}
+
 export async function loadProject(source = defaultSource) {
   const json = async (name) => JSON.parse(await readFile(path.join(source, name), 'utf8'));
+  const optionalJson = async (name, fallback) => {
+    try { return await json(name); } catch (error) {
+      if (error.code === 'ENOENT') return fallback;
+      throw error;
+    }
+  };
   const site = await json('site.json');
   const pages = await json('pages.json');
   const notFound = await json('404.json');
+  const searchIndex = await optionalJson('search-index.json', []);
+  const assetPathsRaw = await optionalJson('asset-paths.json', []);
+  const assetsSha256 = sha256(JSON.stringify(assetPathsRaw));
   const theme = {};
   for (const name of ['layout.html', 'page.html', '404.html']) theme[name] = await readFile(path.join(source, 'theme', name), 'utf8');
   const icon = path.join(projectRoot, 'public/brand-mark-512.png');
   const bytes = await readFile(icon);
-  return { site, pages, notFound, theme, source, assets: [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }] };
+  const assets = [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }];
+  for (const rel of ['og-default.png', 'images/og-default.png', 'og-default.jpg']) {
+    const sharePath = path.join(projectRoot, 'public', rel);
+    try {
+      const shareBytes = await readFile(sharePath);
+      assets.push({ path: `/${rel}`, file: `public/${rel}`, absoluteFile: sharePath, share: true, bytes: shareBytes.length, sha256: sha256(shareBytes), note: 'Default social share image' });
+      break;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  const shareSvg = defaultShareSvg(site);
+  const shareAlt = `${site.name} — ${site.brief || 'Game Wiki & Guides'}`.slice(0, 420);
+  return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt, searchIndex, assetsSha256 };
 }
+
+export async function collectPureEngineResources(project, distDir = path.join(projectRoot, 'dist')) {
+  const MAX_ASSET_BYTES = 5 * 1024 * 1024;
+  const stylesheetHrefs = [];
+  const stylesheetSet = new Set();
+  const scriptHrefs = [];
+  const scriptSet = new Set();
+  const inlinedScripts = {};
+  const imagePaths = new Set();
+  const unsupportedAssets = new Set();
+  const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
+
+  const scanText = (text = '') => {
+    for (const match of String(text).matchAll(/\/(?:_astro|images)\/[^"')\s<>]+\.(?:webp|png|jpe?g|gif|svg|avif)/gi)) {
+      imagePaths.add(match[0]);
+    }
+    for (const match of String(text).matchAll(/\/(?:models|_astro|pagefind)\/[^"')\s<>]+\.(?:glb|wasm)/gi)) {
+      unsupportedAssets.add(match[0]);
+    }
+  };
+
+  const scanScripts = (text = '') => {
+    for (const match of String(text).matchAll(/<script\b[^>]*src=["'](\/_astro\/[^"']+\.js)["'][^>]*><\/script>/gi)) {
+      const href = match[1];
+      if (href && !scriptSet.has(href)) {
+        scriptSet.add(href);
+        scriptHrefs.push(href);
+      }
+    }
+  };
+
+  for (const page of allDocs) {
+    const head = String(page.content?.source_head || '');
+    for (const match of head.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](\/_astro\/[^"']+\.css)["'][^>]*>|<link\b[^>]*href=["'](\/_astro\/[^"']+\.css)["'][^>]*rel=["']stylesheet["'][^>]*>/gi)) {
+      const href = match[1] || match[2];
+      if (href && !stylesheetSet.has(href)) {
+        stylesheetSet.add(href);
+        stylesheetHrefs.push(href);
+      }
+    }
+    scanText(head);
+    scanText(page.content?.html);
+    scanScripts(head);
+    scanScripts(page.content?.html);
+    scanScripts(page.content?.document_tail);
+    if (typeof page.content?.image === 'string' && page.content.image.startsWith('/')) {
+      scanText(page.content.image);
+    }
+  }
+
+  for (const href of scriptHrefs) {
+    const jsPath = path.resolve(distDir, `.${href}`);
+    try {
+      const js = await readFile(jsPath, 'utf8');
+      if (/\bimport\s+[\s\S]*?\bfrom\b|\bimport\s*['"]/.test(js)) {
+        unsupportedAssets.add(href);
+      } else {
+        inlinedScripts[href] = js.replace(/<\/script/gi, '<\\/script');
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  const cssChunks = [];
+  for (const href of stylesheetHrefs) {
+    const cssPath = path.resolve(distDir, `.${href}`);
+    try {
+      const css = await readFile(cssPath, 'utf8');
+      cssChunks.push(`/* ${href} */\n${css}`);
+      scanText(css);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  const existingPaths = new Set((project.assets || []).map((asset) => asset.path));
+  const imageAssets = [];
+  for (const assetPath of [...imagePaths].sort()) {
+    if (existingPaths.has(assetPath)) continue;
+    const diskPath = path.resolve(distDir, `.${assetPath}`);
+    try {
+      const bytes = await readFile(diskPath);
+      if (bytes.length <= MAX_ASSET_BYTES) {
+        imageAssets.push({
+          path: assetPath,
+          file: `dist${assetPath}`,
+          absoluteFile: diskPath,
+          bytes: bytes.length,
+          sha256: sha256(bytes),
+          note: 'Pure-engine static asset',
+        });
+      } else {
+        unsupportedAssets.add(assetPath);
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  return {
+    styleCss: cssChunks.join('\n'),
+    strippedStylesheets: stylesheetHrefs,
+    inlinedScripts,
+    imageAssets,
+    unsupportedAssets: [...unsupportedAssets].sort(),
+  };
+}
+
+const AB_RUNNER = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
 
 export function renderPage(project, page) {
   const escape = (text = '') => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(page.title)}</title><meta name="description" content="${escape(page.description)}">`;
   const content = page.content;
-  return `<!DOCTYPE html>\n<html${content.html_attributes}>\n<head>${head}${content.source_head}</head>\n<body${content.body_attributes}>${content.html}</body>${content.document_tail}`;
+  const abHead = content.ab_css ? `<style data-gf-ab-css>${content.ab_css}</style>` : '';
+  const abBody = content.ab_patch ? `<script type="application/json" id="gf-ab-patch">${content.ab_patch}</script>${AB_RUNNER}` : '';
+  return `<!DOCTYPE html>\n<html${content.html_attributes}>\n<head>${head}${content.source_head}${abHead}</head>\n<body${content.body_attributes}>${content.html}${abBody}</body>${content.document_tail}`;
 }
 
 export async function auditProject(project) {

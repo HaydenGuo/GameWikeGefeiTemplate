@@ -37,14 +37,27 @@ const year = new Date().getFullYear();
       </p>
       <h2>Contact</h2>
       <p>
-        Reach us via our{' '}
-        <a href={site.social.discord} target="_blank" rel="noopener noreferrer">
-          Discord server
-        </a>{' '}
-        or{' '}
-        <a href={site.social.official} target="_blank" rel="noopener noreferrer">
-          the game's official channels
-        </a>
+        Reach us via{' '}
+        {site.contactEmail && (
+          <>
+            email at <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+            {(site.social.discord || site.social.official) && ', or '}
+          </>
+        )}
+        {site.social.discord && (
+          <>
+            our{' '}
+            <a href={site.social.discord} target="_blank" rel="noopener noreferrer">
+              Discord server
+            </a>
+            {site.social.official && ' or '}
+          </>
+        )}
+        {site.social.official && (
+          <a href={site.social.official} target="_blank" rel="noopener noreferrer">
+            the game's official channels
+          </a>
+        )}
         .
       </p>
     </>
@@ -79,8 +92,8 @@ const year = new Date().getFullYear();
           the consent banner.
         </li>
         <li>
-          <strong>Vercel</strong> — our hosting provider, which may process basic request data for
-          security and performance.
+          <strong>Hosting &amp; CDN provider (e.g. Cloudflare / Vercel)</strong> — may process basic
+          request data for security and performance.
         </li>
         <li>
           <strong>Comments</strong> (giscus, opt-in) — when the comment section is enabled,
@@ -113,6 +126,15 @@ const year = new Date().getFullYear();
       </p>
       <h2>Changes to This Policy</h2>
       <p>We may update this policy from time to time. Changes will be posted on this page.</p>
+      {site.contactEmail && (
+        <>
+          <h2>Contact</h2>
+          <p>
+            Questions about this privacy policy can be sent to{' '}
+            <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>.
+          </p>
+        </>
+      )}
     </>
   )
 }
@@ -154,6 +176,15 @@ const year = new Date().getFullYear();
         We may revise these terms at any time. Continued use of the site after changes constitutes
         acceptance of the updated terms.
       </p>
+      {site.contactEmail && (
+        <>
+          <h2>Contact</h2>
+          <p>
+            Questions regarding these terms can be sent to{' '}
+            <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>.
+          </p>
+        </>
+      )}
     </>
   )
 }
@@ -175,10 +206,19 @@ const year = new Date().getFullYear();
       </p>
       <h2>DMCA / Takedown</h2>
       <p>
-        If you believe any content on this site infringes your copyright, please contact us via our{' '}
-        <a href={site.social.discord} target="_blank" rel="noopener noreferrer">
-          Discord server
-        </a>{' '}
+        If you believe any content on this site infringes your copyright, please contact us
+        {site.contactEmail ? (
+          <>
+            {' '}at <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+          </>
+        ) : site.social.discord ? (
+          <>
+            {' '}via our{' '}
+            <a href={site.social.discord} target="_blank" rel="noopener noreferrer">
+              Discord server
+            </a>
+          </>
+        ) : null}{' '}
         with a detailed description of the allegedly infringing material. We will review and respond
         to valid requests promptly.
       </p>

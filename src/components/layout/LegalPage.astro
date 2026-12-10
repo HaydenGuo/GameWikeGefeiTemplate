@@ -16,10 +16,13 @@ interface Props {
   /** ISO date string for "last updated". */
   lastUpdated?: string;
 }
-const { locale, title, description = `${title} for ${site.name}.`, lastUpdated } = Astro.props;
+const { locale, title, description, lastUpdated } = Astro.props;
+const resolvedDescription =
+  description ??
+  `Read the ${title.toLowerCase()} page for ${site.name}, an unofficial community guide and reference for ${site.game.name}.`;
 ---
 
-<LocaleLayout locale={locale} title={title} description={description}>
+<LocaleLayout locale={locale} title={title} description={resolvedDescription}>
   <article class="mx-auto max-w-3xl">
     <h1 class="text-3xl font-extrabold tracking-tight md:text-4xl">{title}</h1>
     {lastUpdated && <p class="mt-2 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>}

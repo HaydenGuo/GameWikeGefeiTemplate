@@ -58,6 +58,40 @@ describe('homepage analytics', () => {
     expect(calls).toEqual([]);
   });
 
+  it('forwards navigation events to pvuv even without GA consent', () => {
+    const pvuvCalls: unknown[][] = [];
+    const gtagCalls: unknown[][] = [];
+    const analytics = {
+      __awAnalyticsReady: false,
+      gtag: (...args: unknown[]) => gtagCalls.push(args),
+      pvuv: (...args: unknown[]) => pvuvCalls.push(args),
+    };
+
+    const sent = trackHomepageClick(analytics, {
+      slot: 'hero_primary',
+      item: 'browse_guides',
+      targetPath: '/guides/',
+      variant: 'home-v1',
+      locale: 'en',
+    });
+
+    expect(sent).toBe(true);
+    expect(gtagCalls).toEqual([]);
+    expect(pvuvCalls).toEqual([
+      [
+        'event',
+        HOMEPAGE_CLICK_EVENT,
+        {
+          slot: 'hero_primary',
+          item: 'browse_guides',
+          target_path: '/guides/',
+          variant: 'home-v1',
+          locale: 'en',
+        },
+      ],
+    ]);
+  });
+
   it('keeps the homepage event contract generic and optional', () => {
     for (const slot of [
       'hero_primary',

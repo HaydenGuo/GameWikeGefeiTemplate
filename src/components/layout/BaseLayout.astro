@@ -331,5 +331,94 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         privacyLabel={privacyLabel}
       />
     )}
+    <script is:inline>
+      (() => {
+        const emit = (name, props) => {
+          if (typeof window.pvuv === 'function') {
+            window.pvuv('event', name, props);
+          }
+        };
+
+        document.addEventListener('click', (event) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+
+          const homeSlot = target.closest('[data-home-slot]');
+          if (homeSlot && !event.__gfPvuvTracked) {
+            event.__gfPvuvTracked = true;
+            const href = homeSlot.getAttribute('href') || homeSlot.getAttribute('data-home-target') || '';
+            let targetPath = href;
+            try {
+              targetPath = new URL(href, window.location.origin).pathname;
+            } catch {
+              /* keep raw target attribute */
+            }
+            emit('homepage_nav_click', {
+              slot: homeSlot.getAttribute('data-home-slot') || 'unknown',
+              item: homeSlot.getAttribute('data-home-item') || '',
+              target_path: targetPath,
+              variant: 'home-v1',
+              locale: document.documentElement.lang || 'en',
+            });
+          }
+
+          const searchResult = target.closest('.pagefind-ui__result-link');
+          if (searchResult) {
+            emit('wiki_search_use', {
+              target_path: searchResult.getAttribute('href') || '',
+            });
+          }
+
+          const tocLink = target.closest('[data-toc-link]');
+          if (tocLink) {
+            emit('wiki_toc_click', {
+              target_hash: tocLink.getAttribute('href') || '',
+              path: window.location.pathname,
+            });
+          }
+        });
+
+        const isArticle = Boolean(
+          document.querySelector('article[data-pagefind-body]') || document.querySelector('[data-toc-link]'),
+        );
+        if (isArticle) {
+          let deepReadSent = false;
+          let timerId = null;
+          const sendDeepRead = (trigger) => {
+            if (deepReadSent) return;
+            deepReadSent = true;
+            if (timerId !== null) clearTimeout(timerId);
+            window.removeEventListener('scroll', onScroll);
+            document.removeEventListener('visibilitychange', onVisibility);
+            emit('wiki_deep_read', {
+              trigger,
+              path: window.location.pathname,
+            });
+          };
+          const onScroll = () => {
+            const total = document.documentElement.scrollHeight;
+            if (total > 0 && (window.scrollY + window.innerHeight) / total >= 0.6) {
+              sendDeepRead('scroll');
+            }
+          };
+          const scheduleTimer = () => {
+            if (deepReadSent || timerId !== null || document.visibilityState !== 'visible') return;
+            timerId = window.setTimeout(() => sendDeepRead('time'), 30000);
+          };
+          const onVisibility = () => {
+            if (document.visibilityState === 'visible') {
+              scheduleTimer();
+            } else if (timerId !== null) {
+              clearTimeout(timerId);
+              timerId = null;
+            }
+          };
+          window.addEventListener('scroll', onScroll, { passive: true });
+          document.addEventListener('visibilitychange', onVisibility);
+          scheduleTimer();
+          onScroll();
+        }
+      })();
+    </script>
   </body>
 </html>

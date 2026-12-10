@@ -50,6 +50,7 @@ import {
   orderCategories,
   type SkinInput,
 } from './lib/apply-rewrites';
+import { applyBriefExtras, briefToAnswers, type SiteBrief } from './lib/site-brief';
 
 const ROOT = process.cwd();
 const ARGS = process.argv.slice(2);
@@ -79,7 +80,15 @@ const FIXED_NAVIGATION = [
 const answersIdx = ARGS.indexOf('--answers');
 const ANSWERS_FILE =
   answersIdx >= 0 ? ARGS[answersIdx + 1] : ARGS.find((a) => a.startsWith('--answers='))?.split('=').slice(1).join('=');
+const configIdx = ARGS.indexOf('--config');
+const CONFIG_FILE =
+  configIdx >= 0 ? ARGS[configIdx + 1] : ARGS.find((a) => a.startsWith('--config='))?.split('=').slice(1).join('=');
+if (ANSWERS_FILE && CONFIG_FILE) {
+  console.error('❌ Pass either --answers or --config, not both.');
+  process.exit(1);
+}
 let scripted: string[] | null = null;
+let siteBrief: SiteBrief | null = null;
 if (ANSWERS_FILE) {
   const parsed: unknown = JSON.parse(fs.readFileSync(path.resolve(ROOT, ANSWERS_FILE), 'utf8'));
   if (!Array.isArray(parsed) || parsed.some((a) => typeof a !== 'string')) {
@@ -87,6 +96,13 @@ if (ANSWERS_FILE) {
     process.exit(1);
   }
   scripted = parsed as string[];
+} else if (CONFIG_FILE) {
+  siteBrief = JSON.parse(fs.readFileSync(path.resolve(ROOT, CONFIG_FILE), 'utf8')) as SiteBrief;
+  scripted = briefToAnswers(siteBrief, {
+    dryRun: DRY_RUN,
+    keepContent: KEEP_CONTENT,
+    keepLanding: KEEP_LANDING,
+  });
 }
 
 /**
@@ -825,6 +841,12 @@ async function main() {
     if (n > 0) {
       console.log(`   🗑️  Removed ${n} project landing page file${n === 1 ? '' : 's'} (src/components/landing/, src/config/landing.ts, src/pages/landing* incl. the /landing/docs center, public/images/showcase/ + wechat-qr.jpg; docs/handbook markdown stays as repo docs)`);
     }
+  }
+
+  if (siteBrief) {
+    const extras = applyBriefExtras(ROOT, siteBrief, { dryRun: DRY_RUN });
+    if (extras.updatedLocale) console.log(`   ✅ ${extras.updatedLocale} (hero & showcase brief)`);
+    if (extras.updatedPackageJson) console.log('   ✅ package.json (brief identity)');
   }
 
   // --- Next steps --------------------------------------------------------
