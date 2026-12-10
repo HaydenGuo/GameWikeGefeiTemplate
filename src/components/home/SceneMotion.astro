@@ -1,5 +1,5 @@
 ---
-interface Props { image: string; emblem: string; }
+interface Props { image: string; emblem?: string; }
 const { image, emblem } = Astro.props;
 ---
 <div class="scene-art" data-depth-surface aria-hidden="true" style={`--scene-image: url('${image}')`}>
@@ -9,7 +9,7 @@ const { image, emblem } = Astro.props;
     <div class="scene-ridge"></div>
     <div class="scene-orbit scene-orbit--outer"></div>
     <div class="scene-orbit scene-orbit--inner"></div>
-    <div class="scene-emblem"><img src={emblem} alt="" width="512" height="512" decoding="async" /></div>
+    {emblem && <div class="scene-emblem"><img src={emblem} alt="" width="512" height="512" decoding="async" /></div>}
     <div class="scene-plinth"></div>
     <div class="scene-sparks">{Array.from({ length: 12 }, (_, index) => <i style={`--spark-index:${index}`}></i>)}</div>
     <div class="scene-shine"></div>

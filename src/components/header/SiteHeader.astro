@@ -50,7 +50,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 
     {/* Desktop nav */}
     <nav
-      class="hidden flex-1 items-center gap-1 lg:flex"
+      class="site-primary-nav flex-1 items-center gap-1"
       aria-label={nav.primaryNavigation ?? 'Primary navigation'}
     >
       {
@@ -192,3 +192,14 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
     });
   });
 </script>
+
+<style>
+  .site-primary-nav {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .site-primary-nav {
+      display: flex;
+    }
+  }
+</style>

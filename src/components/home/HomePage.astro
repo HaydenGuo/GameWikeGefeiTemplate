@@ -395,7 +395,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     </div>
   </section>
 
-  <div class="mx-auto w-full max-w-[90rem] px-4 py-6 sm:py-8">
+  <div class="mx-auto w-full max-w-[90rem] px-4 py-6 sm:py-8" data-home-steam-section hidden>
     <div class="game-art-hero-copy text-foreground" data-home-steam-app-id={site.game.steamAppId ?? ''} data-home-steam-copy={JSON.stringify(steamStats)}>
       <p class="home-steam-status" data-home-steam-status role="status">{site.game.steamAppId ? steamStats.loading : steamStats.configureHint}</p>
       <dl class="home-steam-grid grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" hidden aria-busy={site.game.steamAppId ? 'true' : 'false'}>
@@ -631,6 +631,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   (() => {
   const statsRoot = document.querySelector('[data-home-steam-app-id]');
   if (statsRoot) {
+    const section = statsRoot.closest('[data-home-steam-section]');
     const labels = JSON.parse(statsRoot.dataset.homeSteamCopy || '{}');
     const appId = statsRoot.dataset.homeSteamAppId || '';
     const value = (key, text) => {
@@ -642,9 +643,10 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     const dealLink = statsRoot.querySelector('[data-home-steam-deal-link]');
     const dealCard = statsRoot.querySelector('[data-home-steam-deal-card]');
     const unavailable = () => {
+      if (section) section.hidden = true;
       if (grid) grid.hidden = true;
       if (dealCard) dealCard.hidden = true;
-      if (status) { status.hidden = false; status.textContent = labels.unavailableHint; }
+      if (status) { status.hidden = true; status.textContent = labels.unavailableHint; }
       statsRoot.querySelector('dl')?.setAttribute('aria-busy', 'false');
     };
     if (appId) {
@@ -655,6 +657,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
           const best = data.offers?.[0];
           const hasData = steam && [steam.rank, steam.dailyPeak, steam.currentPlayers, steam.formattedPrice, steam.price].some((value) => value != null && value !== '');
           if (!hasData) { unavailable(); return; }
+          if (section) section.hidden = false;
           if (grid) grid.hidden = false;
           if (status) status.hidden = true;
           value('rank', steam?.rank ? Number(steam.rank).toLocaleString() : labels.unavailable);
