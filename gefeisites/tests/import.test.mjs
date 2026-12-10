@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { McpClient } from '../lib/mcp.mjs';
@@ -205,4 +205,77 @@ test('McpClient retries transient HTTP 503 responses and succeeds', async () => 
   const client = new McpClient('https://fixture.example/mcp', 'fixture', fetcher, { retries: 3, retryDelayMs: 1 });
   assert.deepEqual(await client.request('ping', {}), { ok: true });
   assert.equal(attempts, 3);
+});
+
+test('fast mode skips page_read for unchanged local document hashes', async () => {
+  const engine = await mockEngine();
+  const directory = await mkdtemp(path.join(tmpdir(), 'gefei-fast-'));
+  try {
+    const project = await loadProject();
+    await importProject(project, engine.client, 'fixture.example', { write: true, stateDirectory: directory });
+    const callsBeforeFast = engine.calls.length;
+    const fastSkip = await importProject(project, engine.client, 'fixture.example', { write: true, fast: true, stateDirectory: directory });
+    assert.equal(fastSkip.stats.skippedFastPages, project.pages.length);
+    assert.equal(engine.calls.slice(callsBeforeFast).filter((c) => c.name === 'page_read').length, 0);
+    assert.equal(engine.calls.slice(callsBeforeFast).filter((c) => c.name === 'page_upsert').length, 0);
+
+    const changed = structuredClone(project);
+    changed.pages[0].description += ' Hotfix.';
+    changed.pages[0].source.document_sha256 = sha256('changed-doc');
+    const callsBeforeOne = engine.calls.length;
+    const fastOne = await importProject(changed, engine.client, 'fixture.example', { write: true, fast: true, stateDirectory: directory });
+    assert.equal(fastOne.stats.skippedFastPages, project.pages.length - 1);
+    assert.equal(fastOne.stats.writtenPages, 1);
+    assert.equal(engine.calls.slice(callsBeforeOne).filter((c) => c.name === 'page_upsert').length, 1);
+  } finally {
+    await engine.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('pureEngine mode bundles style.css, uploads images, strips astro stylesheet links, and saves search index', async () => {
+  const engine = await mockEngine();
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-pure-'));
+  const distDir = path.join(temp, 'dist');
+  const stateDir = path.join(temp, 'state');
+  try {
+    await mkdir(path.join(distDir, '_astro'), { recursive: true });
+    await mkdir(path.join(distDir, 'images'), { recursive: true });
+    await writeFile(path.join(distDir, '_astro/app.css'), 'body{background:url(/images/hero.webp)}');
+    await writeFile(path.join(distDir, 'images/hero.webp'), 'webp-bytes');
+    const base = await loadProject();
+    const homePage = base.pages.find((page) => page.path === '/');
+    const miniProject = {
+      ...base,
+      pages: [
+        {
+          ...homePage,
+          content: {
+            ...homePage.content,
+            source_head: '<link rel="stylesheet" href="/_astro/app.css"><meta name="x" content="1">',
+            html: '<main><img src="/images/hero.webp"></main>',
+          },
+        },
+      ],
+      searchIndex: [{ url: '/', title: 'Home', description: 'Desc', kind: 'page', excerpt: 'Body' }],
+    };
+    const result = await importProject(miniProject, engine.client, 'fixture.example', {
+      write: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(result.pureEngineSummary.enabled, true);
+    assert.equal(result.pureEngineSummary.uploadedImages, 1);
+    assert.equal(result.pureEngineSummary.searchIndexUploaded, true);
+    assert.ok(engine.theme['style.css'].content.includes('/_a/hero.webp'));
+    assert.ok(!engine.pages['/'].content.source_head.includes('/_astro/app.css'));
+    const dataPut = engine.calls.find((c) => c.name === 'data_put');
+    assert.equal(dataPut.args.collection, 'search');
+    assert.equal(dataPut.args.items[0].key, 'index');
+    assert.equal(dataPut.args.items[0].value.length, 1);
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
 });

@@ -1,12 +1,13 @@
 import path from 'node:path';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { projectRoot, sha256 } from './project.mjs';
+import { collectPureEngineResources, projectRoot, sha256 } from './project.mjs';
 
 function substitute(value, mapping) {
   if (typeof value === 'string') {
     let result = value;
-    for (const [from, to] of Object.entries(mapping)) result = result.replaceAll(from, to);
+    const entries = Object.entries(mapping).sort((a, b) => b[0].length - a[0].length);
+    for (const [from, to] of entries) result = result.replaceAll(from, to);
     return result;
   }
   if (Array.isArray(value)) return value.map((item) => substitute(item, mapping));
@@ -71,12 +72,44 @@ function selectPages(pages, paths) {
   return selected;
 }
 
+function stripStylesheets(htmlHead = '', hrefs = []) {
+  let result = String(htmlHead);
+  for (const href of hrefs) {
+    const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(new RegExp(`<link\\b[^>]*href=["']${escaped}["'][^>]*>`, 'gi'), '');
+  }
+  return result;
+}
+
 export async function importProject(project, client, site, {
-  write = false, status, concurrency = 6, paths, stateDirectory = path.join(projectRoot, '.gefei/state'), onProgress = () => {},
+  write = false,
+  status,
+  concurrency = 6,
+  paths,
+  fast = false,
+  pureEngine = false,
+  distDir = path.join(projectRoot, 'dist'),
+  stateDirectory = path.join(projectRoot, '.gefei/state'),
+  onProgress = () => {},
 } = {}) {
   const startedAt = Date.now();
   if (status !== undefined && !['draft', 'ready', 'off'].includes(status)) throw new Error('Import status must be draft, ready or off');
-  const targetPages = selectPages(project.pages, paths);
+  const pureResources = pureEngine ? await collectPureEngineResources(project, distDir) : null;
+  const effectiveAssets = [...project.assets];
+  if (pureResources) {
+    const seenAssetPaths = new Set(effectiveAssets.map((asset) => asset.path));
+    for (const asset of pureResources.imageAssets) {
+      if (!seenAssetPaths.has(asset.path)) {
+        seenAssetPaths.add(asset.path);
+        effectiveAssets.push(asset);
+      }
+    }
+  }
+  const effectiveTheme = {
+    ...project.theme,
+    ...(pureResources?.styleCss ? { 'style.css': pureResources.styleCss } : {}),
+  };
+  const selectedRawPages = selectPages(project.pages, paths);
   const current = await client.call('get_site', { site });
   const remote = current.site || current;
   const siteId = remote.id;
@@ -85,11 +118,13 @@ export async function importProject(project, client, site, {
   site = siteId;
   const identity = sha256(`${client.endpoint.origin}${client.endpoint.pathname}/${siteId}`);
   const stateFile = path.join(stateDirectory, `${identity}.json`);
-  let state = { assets: {}, theme: {}, pages: {} };
+  let state = { assets: {}, theme: {}, pages: {}, pageHashes: {}, pageStatuses: {} };
   try { state = JSON.parse(await readFile(stateFile, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   state.assets ||= {};
   state.theme ||= {};
   state.pages ||= {};
+  state.pageHashes ||= {};
+  state.pageStatuses ||= {};
   let saveQueue = Promise.resolve();
   const saveState = () => {
     const snapshot = JSON.stringify(state, null, 2) + '\n';
@@ -101,20 +136,40 @@ export async function importProject(project, client, site, {
     });
     return saveQueue;
   };
+  let skippedFastPages = 0;
+  let candidatePages = selectedRawPages;
+  if (fast && !paths && Boolean(state.pureEngine) === Boolean(pureEngine)) {
+    candidatePages = selectedRawPages.filter((page) => {
+      const hasRemote = Boolean(state.pages[page.path]);
+      const sameHash = Boolean(page.source?.document_sha256 && state.pageHashes[page.path] === page.source.document_sha256);
+      const sameStatus = !status || state.pageStatuses[page.path] === status;
+      return !(hasRemote && sameHash && sameStatus);
+    });
+    skippedFastPages = selectedRawPages.length - candidatePages.length;
+  }
+  const targetPages = pureResources?.strippedStylesheets?.length
+    ? candidatePages.map((page) => ({
+      ...page,
+      content: {
+        ...page.content,
+        source_head: stripStylesheets(page.content?.source_head, pureResources.strippedStylesheets),
+      },
+    }))
+    : candidatePages;
   const themeVersions = {};
   const pageVersions = {};
   const remoteThemes = {};
   const remotePages = {};
-  const savedMapping = Object.fromEntries(project.assets
+  const savedMapping = Object.fromEntries(effectiveAssets
     .filter((asset) => state.assets[asset.path]?.sha256 === asset.sha256)
     .map((asset) => [asset.path, state.assets[asset.path].url]));
-  await mapPool(Object.keys(project.theme), concurrency, async (name) => {
+  await mapPool(Object.keys(effectiveTheme), concurrency, async (name) => {
     const latest = await readOptional(client, 'theme_read', { site, path: name });
     const file = latest?.file || latest;
     const sha = file?.sha;
     remoteThemes[name] = file;
     if (latest && !sha) throw new Error(`theme_read returned no revision for ${name}`);
-    if (state.theme[name] && state.theme[name] !== sha && file?.content !== substitute(project.theme[name], savedMapping)) throw new Error(`Remote theme changed since the last import ${name}. Read and merge that version before importing again.`);
+    if (state.theme[name] && state.theme[name] !== sha && file?.content !== substitute(effectiveTheme[name], savedMapping)) throw new Error(`Remote theme changed since the last import ${name}. Read and merge that version before importing again.`);
     themeVersions[name] = sha || 'new';
   });
   await mapPool(targetPages, concurrency, async (page) => {
@@ -127,7 +182,16 @@ export async function importProject(project, client, site, {
     if (state.pages[page.path] && state.pages[page.path] !== revision && !sameContent) throw new Error(`Remote page changed since the last import ${page.path}. Read and merge that version before importing again.`);
     pageVersions[page.path] = revision || 0;
   });
-  const plan = { target: { id: siteId, domain: remote.domain }, write, theme: Object.keys(project.theme), pages: targetPages.map((page) => page.path), assets: project.assets.length };
+  const plan = {
+    target: { id: siteId, domain: remote.domain },
+    write,
+    fast: Boolean(fast),
+    pureEngine: Boolean(pureEngine),
+    theme: Object.keys(effectiveTheme),
+    pages: targetPages.map((page) => page.path),
+    assets: effectiveAssets.length,
+    ...(pureResources ? { unsupportedAssets: pureResources.unsupportedAssets } : {}),
+  };
   if (!write) return plan;
 
   onProgress('Uploading assets');
@@ -135,7 +199,7 @@ export async function importProject(project, client, site, {
   let uploadedAssets = 0;
   let skippedAssets = 0;
   const pendingAssets = [];
-  for (const asset of project.assets) {
+  for (const asset of effectiveAssets) {
     const saved = state.assets[asset.path];
     if (saved?.sha256 === asset.sha256) {
       mapping[asset.path] = saved.url;
@@ -162,8 +226,8 @@ export async function importProject(project, client, site, {
       await saveState();
     });
   }
-  const brand = project.assets.find((asset) => asset.brand);
-  const shareAsset = project.assets.find((asset) => asset.share);
+  const brand = effectiveAssets.find((asset) => asset.brand);
+  const shareAsset = effectiveAssets.find((asset) => asset.share);
   const shareKey = shareAsset
     ? mapping[shareAsset.path]
     : (project.shareSvg ? sha256(`${project.shareSvg}\n${project.shareAlt || ''}`) : undefined);
@@ -195,7 +259,7 @@ export async function importProject(project, client, site, {
   onProgress('Writing theme files');
   let writtenThemes = 0;
   let skippedThemes = 0;
-  await mapPool(Object.entries(project.theme), concurrency, async ([name, content]) => {
+  await mapPool(Object.entries(effectiveTheme), concurrency, async ([name, content]) => {
     const desired = substitute(content, mapping);
     if (remoteThemes[name]?.content === desired) {
       state.theme[name] = themeVersions[name];
@@ -218,10 +282,13 @@ export async function importProject(project, client, site, {
     const currentPage = remotePages[page.path];
     // Content imports preserve the owner's readiness and scheduling decisions.
     const content = { ...currentPage?.content, ...pageData.content };
-    const args = { ...pageData, content, site, status: status || currentPage?.status || 'draft', base_updated_at: pageVersions[page.path] };
+    const effectiveStatus = status || currentPage?.status || 'draft';
+    const args = { ...pageData, content, site, status: effectiveStatus, base_updated_at: pageVersions[page.path] };
     const samePage = matchesPage(currentPage, pageData);
     if (samePage && (!status || status === currentPage.status)) {
       state.pages[page.path] = pageVersions[page.path];
+      if (source?.document_sha256) state.pageHashes[page.path] = source.document_sha256;
+      state.pageStatuses[page.path] = effectiveStatus;
       skippedPages++;
       await saveState();
       return;
@@ -230,12 +297,42 @@ export async function importProject(project, client, site, {
     const latest = await client.call('page_read', { site, path: page.path });
     state.pages[page.path] = (latest.page || latest).updated_at;
     if (!Number.isFinite(state.pages[page.path])) throw new Error(`Page revision missing after writing ${page.path}`);
+    if (source?.document_sha256) state.pageHashes[page.path] = source.document_sha256;
+    state.pageStatuses[page.path] = effectiveStatus;
     writtenPages++;
     await saveState();
   });
+
+  let searchIndexUploaded = false;
+  if (pureEngine && Array.isArray(project.searchIndex) && project.searchIndex.length > 0) {
+    const searchSha = sha256(JSON.stringify(project.searchIndex));
+    if (state.searchIndexSha256 !== searchSha) {
+      await client.call('data_put', {
+        site,
+        collection: 'search',
+        items: [{ key: 'index', value: project.searchIndex }],
+      });
+      state.searchIndexSha256 = searchSha;
+      searchIndexUploaded = true;
+      await saveState();
+    }
+  }
+  state.pureEngine = Boolean(pureEngine);
+  await saveState();
+
   return {
     ...plan,
     draftWritten: true,
+    ...(pureResources ? {
+      pureEngineSummary: {
+        enabled: true,
+        uploadedImages: pureResources.imageAssets.length,
+        styleCssBytes: Buffer.byteLength(pureResources.styleCss, 'utf8'),
+        searchIndexCount: project.searchIndex?.length || 0,
+        searchIndexUploaded,
+        unsupportedAssets: pureResources.unsupportedAssets,
+      },
+    } : {}),
     stats: {
       concurrency,
       uploadedAssets,
@@ -244,6 +341,7 @@ export async function importProject(project, client, site, {
       skippedThemes,
       writtenPages,
       skippedPages,
+      skippedFastPages,
       durationMs: Date.now() - startedAt,
     },
   };

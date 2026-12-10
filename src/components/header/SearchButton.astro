@@ -495,7 +495,98 @@ const placeholder = search.placeholder ?? 'Search...';
             console.warn('[search] PagefindUI not found on window after loading pagefind-ui.js');
           }
         } catch (err) {
-          console.warn('[search] Pagefind failed to load — run `pnpm build` first.', err);
+          const target = document.getElementById('search-modal-inner');
+          const noResults = target?.getAttribute('data-no-results') ?? 'No matches found';
+          const placeholder = target?.getAttribute('data-placeholder') ?? 'Search';
+          let fallbackLoaded = false;
+          if (target) {
+            try {
+              const res = await fetch('/_d/search/index', { headers: { Accept: 'application/json' } });
+              if (res.ok) {
+                const payload = await res.json();
+                const items = Array.isArray(payload) ? payload : Array.isArray(payload?.value) ? payload.value : [];
+                if (Array.isArray(items) && items.length > 0) {
+                  fallbackLoaded = true;
+                  target.replaceChildren();
+                  const rootEl = document.createElement('div');
+                  rootEl.className = 'pagefind-ui pagefind-ui--reset';
+                  const formEl = document.createElement('form');
+                  formEl.className = 'pagefind-ui__form';
+                  formEl.addEventListener('submit', (e) => e.preventDefault());
+                  const inputEl = document.createElement('input');
+                  inputEl.type = 'search';
+                  inputEl.className = 'pagefind-ui__search-input';
+                  inputEl.placeholder = placeholder;
+                  inputEl.setAttribute('aria-label', placeholder);
+                  inputEl.autocomplete = 'off';
+                  const clearBtn = document.createElement('button');
+                  clearBtn.type = 'button';
+                  clearBtn.className = 'pagefind-ui__search-clear';
+                  clearBtn.textContent = 'Clear';
+                  clearBtn.hidden = true;
+                  const drawerEl = document.createElement('div');
+                  drawerEl.className = 'pagefind-ui__drawer';
+                  const areaEl = document.createElement('div');
+                  areaEl.className = 'pagefind-ui__results-area';
+                  const msgEl = document.createElement('p');
+                  msgEl.className = 'pagefind-ui__message';
+                  const listEl = document.createElement('ol');
+                  listEl.className = 'pagefind-ui__results';
+                  areaEl.append(msgEl, listEl);
+                  drawerEl.appendChild(areaEl);
+                  formEl.append(inputEl, clearBtn, drawerEl);
+                  rootEl.appendChild(formEl);
+                  target.appendChild(rootEl);
+
+                  const renderMatches = (query) => {
+                    const q = query.trim().toLowerCase();
+                    clearBtn.hidden = !q;
+                    listEl.replaceChildren();
+                    if (!q) {
+                      msgEl.textContent = '';
+                      return;
+                    }
+                    const matches = items.filter((entry) =>
+                      `${entry.title || ''} ${entry.description || ''} ${entry.excerpt || ''}`.toLowerCase().includes(q),
+                    ).slice(0, 20);
+                    msgEl.textContent = matches.length ? `${matches.length} results` : noResults;
+                    for (const entry of matches) {
+                      const li = document.createElement('li');
+                      li.className = 'pagefind-ui__result';
+                      const inner = document.createElement('div');
+                      inner.className = 'pagefind-ui__result-inner';
+                      const titleP = document.createElement('p');
+                      titleP.className = 'pagefind-ui__result-title';
+                      const link = document.createElement('a');
+                      link.className = 'pagefind-ui__result-link';
+                      link.href = entry.url || '/';
+                      link.textContent = entry.title || entry.url || '/';
+                      titleP.appendChild(link);
+                      const excerptP = document.createElement('p');
+                      excerptP.className = 'pagefind-ui__result-excerpt';
+                      excerptP.textContent = entry.excerpt || entry.description || '';
+                      inner.append(titleP, excerptP);
+                      li.appendChild(inner);
+                      listEl.appendChild(li);
+                    }
+                  };
+
+                  inputEl.addEventListener('input', () => renderMatches(inputEl.value));
+                  clearBtn.addEventListener('click', () => {
+                    inputEl.value = '';
+                    renderMatches('');
+                    inputEl.focus();
+                  });
+                  setTimeout(() => inputEl.focus(), 60);
+                }
+              }
+            } catch {
+              /* ignore fallback fetch errors */
+            }
+          }
+          if (!fallbackLoaded) {
+            console.warn('[search] Pagefind failed to load — run `pnpm build` first.', err);
+          }
         }
       } else {
         setTimeout(() => {

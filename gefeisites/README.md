@@ -8,10 +8,13 @@
 | --- | --- |
 | `export.mjs` | 从原 `dist/` 提取页面、日期元数据、样式头和文档尾部 |
 | `export/pages.json` | 27 个页面的 TDH、类型、发布/修改日期、原始 HTML 和来源哈希 |
+| `export/search-index.json` | 纯引擎模式用的轻量全站搜索索引（上传到 `/_d/search/index`） |
 | `export/theme/` | 引擎 layout、页面槽和 404 模板 |
 | `export/asset-paths.json` | 原版静态资源路由清单 |
-| `cli.mjs` | 原版/迁移预览、核对、并发导入、老站迁入、体检、跳转与上线流水线 |
-| `lib/import.mjs` | 并发增量素材上传、默认分享图 SVG、乐观版本检查及草稿/就绪写入 |
+| `cli.mjs` | 预检、迁入、并发/增量导入、路由生成、体检、跳转、一键发版与 A/B 实验 |
+| `lib/import.mjs` | 并发增量素材上传、`--fast` 本地哈希免读、`--pure-engine` 无 Worker 模式 |
+| `lib/preflight.mjs` | T=0 前置排雷（DoH 查 DS/NS、站点冲突、老站 sitemap 自动抓取） |
+| `lib/ship.mjs` | 一键端到端发版（自动建站、导入、按需部署 Worker、sitemap 301 与上线收口） |
 | `lib/migrate.mjs` | 零 LLM 确定性老站迁入（配置、MDX 内容、资源与 locale 深合并） |
 | `lib/launch.mjs` | 全 MCP `check` 翻页体检、`redirect_check`/`redirect_put` 与 `launch` 上线编排 |
 | `worker.mjs`、`wrangler.jsonc` | 原静态资源与引擎页面的同域分流 |
@@ -56,22 +59,25 @@ node gefeisites/cli.mjs import --site your-game.example --write --only /,/guides
 
 先解析固定站点 ID，读取主题 SHA 和页面 updated_at。写入时并发上传原品牌源与默认 1200×630 分享图 SVG、更新站名与共享配置，按版本并发写主题，再并发写页面并读回；`McpClient` 对 429/502/503/504 与瞬时网络错误自动指数退避重试。新页面使用 draft，已有页面保留当前发布状态。状态保存在 `.gefei/state/`，重跑复用素材与品牌哈希并跳过相同内容；Windows 下若未设 `GEFEISITES_MCP_TOKEN`，可通过 `--endpoint`（或 `GEFEISITES_MCP_URL`）配合本机 Infisical 自动读令牌。
 
-## 老站确定性迁入、跳转与全 MCP 上线
+## 老站确定性迁入、预检、跳转与一键上线
 
 ```powershell
-# 1. 从老仓库一步迁入配置、MDX 内容、图片和深合并 locale（加 --dry-run 预览）
+# 0. T=0 前置排雷（查 DNSSEC DS / NS / 冲突站点，迁站时自动抓取旧 sitemap 到 old-urls.txt）
+pnpm gefei:preflight -- --domain your-game.example --migrate --out-urls old-urls.txt
+
+# 1. 从老仓库一步迁入配置、MDX 内容、图片和深合并 locale（或新站用 pnpm apply-template -- --config site-brief.json）
 pnpm gefei:migrate -- --from D:/path/to/legacy-repo --domain your-game.example --name your-game-wiki
 
 # 2. 构建导出并校验
 pnpm build
 pnpm gefei:check
 
-# 3. 核对老站 URL 与批量写入 301 跳转
-pnpm gefei:redirects -- --site your-game.example --urls-file old-urls.txt --redirects-file redirects.json --write
+# 3. 一键发版（自动建站、并发导入、按需部署按域名隔离的 Asset Worker、补 sitemap 301、绑定域名/PVUV/发布/IndexNow）
+#    不含 3D .glb/WASM 的轻量站可加 --pure-engine 彻底跳过独立 Worker 部署
+pnpm gefei:ship -- --site your-game.example --apply --create --migrate --urls-file old-urls.txt --bind-domain --pvuv --email-to you@gmail.com --inbox --publish --indexnow
 
-# 4. 引擎翻页体检、查看或执行全 MCP 上线（不带 --apply 仅只读检查；--pvuv 会自动建立维基默认漏斗）
-pnpm gefei:engine-check -- --site your-game.example
-pnpm gefei:launch -- --site your-game.example --apply --bind-domain --pvuv --email-to you@gmail.com --inbox --media-sync --publish --indexnow
+# 4. 日常小改秒级热更（仅同步本地哈希变化的页面）
+pnpm gefei:import -- --site your-game.example --write --status ready --fast
 
 # 5. PVUV 与 A/B 自适应测试（默认按路径选 homepage_nav_click / wiki_deep_read 为 goal，支持轻量 ab_css / ab_patch 覆盖）
 pnpm gefei:ab -- create --site your-game.example --key hero_cta --path / --hypothesis "更明确的主 CTA 提升导航点击"

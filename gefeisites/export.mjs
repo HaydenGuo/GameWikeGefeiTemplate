@@ -47,6 +47,26 @@ export function splitDocument(html) {
   return { head, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
 }
 
+export function buildSearchIndex(pages) {
+  return pages
+    .filter((page) => !page.noindex)
+    .map((page) => {
+      const plain = decodeText(
+        String(page.content?.html || '')
+          .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' '),
+      ).replace(/\s+/g, ' ').trim();
+      return {
+        url: page.path,
+        title: page.title || page.path,
+        description: page.description || '',
+        kind: page.kind,
+        excerpt: plain.slice(0, 200),
+      };
+    });
+}
+
 export async function exportSite() {
   const files = await walk(dist);
   const pages = [];
@@ -103,12 +123,13 @@ export async function exportSite() {
   };
   const reserved = new Set(['robots.txt', 'rss.xml', 'llms.txt', 'ads.txt', '_headers', 'sitemap-index.xml', 'sitemap-0.xml']);
   const assetPaths = files.filter((name) => !name.endsWith('.html') && !reserved.has(name)).map((name) => `/${name}`);
+  const searchIndex = buildSearchIndex(pages);
   await mkdir(path.join(output, 'theme'), { recursive: true });
   for (const [name, content] of Object.entries(theme)) await writeFile(path.join(output, 'theme', name), content);
-  const documents = { 'site.json': site, 'pages.json': pages, '404.json': notFound, 'asset-paths.json': assetPaths };
+  const documents = { 'site.json': site, 'pages.json': pages, '404.json': notFound, 'asset-paths.json': assetPaths, 'search-index.json': searchIndex };
   for (const [name, value] of Object.entries(documents)) await writeFile(path.join(output, name), JSON.stringify(value, null, 2) + '\n');
-  console.log(JSON.stringify({ pages: pages.length, staticAssets: assetPaths.length, output: 'gefeisites/export', sourceBodyPreserved: true }, null, 2));
-  return { pages, site, assetPaths };
+  console.log(JSON.stringify({ pages: pages.length, staticAssets: assetPaths.length, searchEntries: searchIndex.length, output: 'gefeisites/export', sourceBodyPreserved: true }, null, 2));
+  return { pages, site, assetPaths, searchIndex };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) exportSite().catch((error) => { console.error(error.message); process.exitCode = 1; });

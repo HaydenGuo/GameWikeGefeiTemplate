@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,9 +7,11 @@ import { parseArgs } from 'node:util';
 import { loadProject, auditProject, renderPage, projectRoot } from './lib/project.mjs';
 import { McpClient, resolveMcpCredentials } from './lib/mcp.mjs';
 import { importProject } from './lib/import.mjs';
-import { assetRoutes } from './lib/routes.mjs';
+import { assetRoutes, workerNameForDomain } from './lib/routes.mjs';
 import { migrateLegacySite } from './lib/migrate.mjs';
 import { runEngineCheck, syncRedirects, runLaunchPipeline } from './lib/launch.mjs';
+import { runPreflight } from './lib/preflight.mjs';
+import { shipProject } from './lib/ship.mjs';
 import {
   buildArmPatch,
   createExperiment,
@@ -64,8 +68,57 @@ const { values, positionals } = parseArgs({
     'patch-file': { type: 'string' },
     period: { type: 'string' },
     result: { type: 'string' },
+    fast: { type: 'boolean', default: false },
+    'pure-engine': { type: 'boolean', default: false },
+    'skip-guide': { type: 'boolean', default: false },
+    'worker-name': { type: 'string' },
+    'engine-service': { type: 'string', default: 'gefeisites' },
+    'include-favicons': { type: 'boolean', default: false },
+    create: { type: 'boolean', default: false },
+    migrate: { type: 'boolean', default: false },
+    'new-site-confirmed': { type: 'boolean', default: false },
+    'out-urls': { type: 'string' },
+    'sitemap-redirects': { type: 'boolean', default: false },
+    'skip-assets-deploy': { type: 'boolean', default: false },
   },
 });
+
+async function writeWranglerAssetsConfig(project, siteHost, { zone, workerName, engineService = 'gefeisites', includeFavicons = false } = {}) {
+  const assetPaths = JSON.parse(await readFile(path.join(project.source, 'asset-paths.json'), 'utf8'));
+  const config = JSON.parse(await readFile(path.join(projectRoot, 'gefeisites/wrangler.jsonc'), 'utf8'));
+  const resolvedName = workerName || workerNameForDomain(siteHost);
+  const routes = assetRoutes(assetPaths, siteHost, zone, { excludeEngineOwned: !includeFavicons });
+  await mkdir(path.join(projectRoot, '.gefei'), { recursive: true });
+  const output = path.join(projectRoot, '.gefei/wrangler-assets.json');
+  await writeFile(
+    output,
+    JSON.stringify(
+      {
+        ...config,
+        name: resolvedName,
+        main: '../gefeisites/worker.mjs',
+        assets: { ...config.assets, directory: '../dist' },
+        services: [{ binding: 'GEFEISITES', service: engineService }],
+        routes,
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+  return { output, workerName: resolvedName, engineService, routes };
+}
+
+function deployWranglerAssets(configPath) {
+  const win = process.platform === 'win32';
+  const wranglerBin = win && existsSync('D:/Tools/nodejs/wrangler.cmd') ? 'D:/Tools/nodejs/wrangler.cmd' : 'npx';
+  const args = wranglerBin.endsWith('wrangler.cmd')
+    ? ['deploy', '--config', configPath]
+    : ['wrangler', 'deploy', '--config', configPath];
+  const stdout = win
+    ? execFileSync('cmd.exe', ['/d', '/s', '/c', wranglerBin, ...args], { cwd: projectRoot, encoding: 'utf8', timeout: 180_000 })
+    : execFileSync(wranglerBin, args, { cwd: projectRoot, encoding: 'utf8', timeout: 180_000 });
+  return { configPath, stdout: stdout.trim() };
+}
 
 function parseCsv(value) {
   return value ? value.split(',').map((item) => item.trim()).filter(Boolean) : undefined;
@@ -101,6 +154,18 @@ async function readRedirectsFile(filePath) {
 
 async function main() {
   const command = positionals[0];
+
+  if (command === 'preflight') {
+    const targetDomain = values.domain || values.site;
+    if (!targetDomain) throw new Error('Use --domain <hostname>');
+    const client = await createConnectedClient(values.endpoint);
+    const result = await runPreflight(client, targetDomain, {
+      migrate: values.migrate,
+      outUrlsFile: values['out-urls'],
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
 
   if (command === 'migrate') {
     const result = await migrateLegacySite({
@@ -217,20 +282,22 @@ async function main() {
 
   const project = await loadProject();
   if (command === 'routes') {
-    const assetPaths = JSON.parse(await readFile(path.join(project.source, 'asset-paths.json'), 'utf8'));
-    const config = JSON.parse(await readFile(path.join(projectRoot, 'gefeisites/wrangler.jsonc'), 'utf8'));
-    const routes = assetRoutes(assetPaths, values.site, values.zone);
-    await mkdir(path.join(projectRoot, '.gefei'), { recursive: true });
-    const output = path.join(projectRoot, '.gefei/wrangler-assets.json');
-    await writeFile(output, JSON.stringify({ ...config, main: '../gefeisites/worker.mjs', assets: { ...config.assets, directory: '../dist' }, routes }, null, 2) + '\n');
-    console.log(JSON.stringify({ output, routes }, null, 2));
+    const written = await writeWranglerAssetsConfig(project, values.site, {
+      zone: values.zone,
+      workerName: values['worker-name'],
+      engineService: values['engine-service'],
+      includeFavicons: values['include-favicons'],
+    });
+    console.log(JSON.stringify(written, null, 2));
     return;
   }
   if (command === 'check') { console.log(JSON.stringify(await auditProject(project), null, 2)); return; }
   if (command === 'import') {
     if (!values.site) throw new Error('Use --site <site-id-or-domain>');
     const client = await createConnectedClient(values.endpoint);
-    await client.call('get_guide', { part: 'toc' });
+    if (!values['skip-guide'] && !values.fast) {
+      await client.call('get_guide', { part: 'toc' });
+    }
     const concurrency = Number.parseInt(values.concurrency, 10);
     if (!Number.isFinite(concurrency) || concurrency < 1) throw new Error('Use a positive integer for --concurrency');
     const paths = parseCsv(values.only);
@@ -239,10 +306,60 @@ async function main() {
       status: values.status,
       concurrency,
       paths,
+      fast: values.fast,
+      pureEngine: values['pure-engine'],
     }), null, 2));
     return;
   }
-  if (command !== 'preview') throw new Error('Use check, routes, preview, import, migrate, engine-check, redirects, or launch');
+  if (command === 'ship') {
+    if (!values.site) throw new Error('Use --site <domain-or-id>');
+    const client = await createConnectedClient(values.endpoint);
+    const concurrency = Number.parseInt(values.concurrency, 10);
+    if (!Number.isFinite(concurrency) || concurrency < 1) throw new Error('Use a positive integer for --concurrency');
+    const legacyUrls = await readUrlsFile(values['urls-file']);
+    const redirects = await readRedirectsFile(values['redirects-file']);
+    const acceptedWarnings = parseCsv(values['accept-warning']);
+    const deployAssetsFn = values['skip-assets-deploy'] || values['pure-engine']
+      ? undefined
+      : async ({ domain }) => {
+        const host = values.domain || domain || values.site;
+        const written = await writeWranglerAssetsConfig(project, host, {
+          zone: values.zone,
+          workerName: values['worker-name'],
+          engineService: values['engine-service'],
+          includeFavicons: values['include-favicons'],
+        });
+        return deployWranglerAssets(written.output);
+      };
+    const result = await shipProject(project, client, values.site, {
+      apply: values.apply,
+      create: values.create,
+      migrate: values.migrate,
+      newSiteConfirmed: values['new-site-confirmed'],
+      concurrency,
+      fast: values.fast,
+      pureEngine: values['pure-engine'],
+      legacyUrls,
+      redirects,
+      includeLegacySitemapRedirects: values['sitemap-redirects'] || values.migrate,
+      deployAssetsFn,
+      pointDns: values['point-dns'],
+      bindDomain: values['bind-domain'],
+      pvuv: values.pvuv,
+      skipDefaultFunnel: values['skip-default-funnel'],
+      emailTo: values['email-to'],
+      emailLocal: values['email-local'],
+      inbox: values.inbox,
+      mediaSync: values['media-sync'],
+      publish: values.publish,
+      publishNote: values.note,
+      indexNow: values.indexnow,
+      ...(acceptedWarnings ? { acceptedWarnings } : {}),
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  if (command !== 'preview') throw new Error('Use check, routes, preview, import, migrate, preflight, engine-check, redirects, launch, ship, or ab');
   const dist = path.join(projectRoot, 'dist');
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.pf_fragment': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_meta': 'application/octet-stream' };
   const server = createServer(async (request, response) => {

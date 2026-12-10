@@ -72,9 +72,18 @@ export function defaultShareSvg(site = {}) {
 
 export async function loadProject(source = defaultSource) {
   const json = async (name) => JSON.parse(await readFile(path.join(source, name), 'utf8'));
+  const optionalJson = async (name, fallback) => {
+    try { return await json(name); } catch (error) {
+      if (error.code === 'ENOENT') return fallback;
+      throw error;
+    }
+  };
   const site = await json('site.json');
   const pages = await json('pages.json');
   const notFound = await json('404.json');
+  const searchIndex = await optionalJson('search-index.json', []);
+  const assetPathsRaw = await optionalJson('asset-paths.json', []);
+  const assetsSha256 = sha256(JSON.stringify(assetPathsRaw));
   const theme = {};
   for (const name of ['layout.html', 'page.html', '404.html']) theme[name] = await readFile(path.join(source, 'theme', name), 'utf8');
   const icon = path.join(projectRoot, 'public/brand-mark-512.png');
@@ -92,7 +101,84 @@ export async function loadProject(source = defaultSource) {
   }
   const shareSvg = defaultShareSvg(site);
   const shareAlt = `${site.name} — ${site.brief || 'Game Wiki & Guides'}`.slice(0, 420);
-  return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt };
+  return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt, searchIndex, assetsSha256 };
+}
+
+export async function collectPureEngineResources(project, distDir = path.join(projectRoot, 'dist')) {
+  const MAX_ASSET_BYTES = 5 * 1024 * 1024;
+  const stylesheetHrefs = [];
+  const stylesheetSet = new Set();
+  const imagePaths = new Set();
+  const unsupportedAssets = new Set();
+  const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
+
+  const scanText = (text = '') => {
+    for (const match of String(text).matchAll(/\/(?:_astro|images)\/[^"')\s<>]+\.(?:webp|png|jpe?g|gif|svg|avif)/gi)) {
+      imagePaths.add(match[0]);
+    }
+    for (const match of String(text).matchAll(/\/(?:models|_astro|pagefind)\/[^"')\s<>]+\.(?:glb|wasm)/gi)) {
+      unsupportedAssets.add(match[0]);
+    }
+  };
+
+  for (const page of allDocs) {
+    const head = String(page.content?.source_head || '');
+    for (const match of head.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["'](\/_astro\/[^"']+\.css)["'][^>]*>|<link\b[^>]*href=["'](\/_astro\/[^"']+\.css)["'][^>]*rel=["']stylesheet["'][^>]*>/gi)) {
+      const href = match[1] || match[2];
+      if (href && !stylesheetSet.has(href)) {
+        stylesheetSet.add(href);
+        stylesheetHrefs.push(href);
+      }
+    }
+    scanText(head);
+    scanText(page.content?.html);
+    if (typeof page.content?.image === 'string' && page.content.image.startsWith('/')) {
+      scanText(page.content.image);
+    }
+  }
+
+  const cssChunks = [];
+  for (const href of stylesheetHrefs) {
+    const cssPath = path.resolve(distDir, `.${href}`);
+    try {
+      const css = await readFile(cssPath, 'utf8');
+      cssChunks.push(`/* ${href} */\n${css}`);
+      scanText(css);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  const existingPaths = new Set((project.assets || []).map((asset) => asset.path));
+  const imageAssets = [];
+  for (const assetPath of [...imagePaths].sort()) {
+    if (existingPaths.has(assetPath)) continue;
+    const diskPath = path.resolve(distDir, `.${assetPath}`);
+    try {
+      const bytes = await readFile(diskPath);
+      if (bytes.length <= MAX_ASSET_BYTES) {
+        imageAssets.push({
+          path: assetPath,
+          file: `dist${assetPath}`,
+          absoluteFile: diskPath,
+          bytes: bytes.length,
+          sha256: sha256(bytes),
+          note: 'Pure-engine static asset',
+        });
+      } else {
+        unsupportedAssets.add(assetPath);
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+
+  return {
+    styleCss: cssChunks.join('\n'),
+    strippedStylesheets: stylesheetHrefs,
+    imageAssets,
+    unsupportedAssets: [...unsupportedAssets].sort(),
+  };
 }
 
 const AB_RUNNER = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
