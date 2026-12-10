@@ -1,6 +1,30 @@
 const assert = require('node:assert/strict');
+const fsSync = require('node:fs');
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
+
+function resolveModule(envKey, name) {
+  if (process.env[envKey]) return require(process.env[envKey]);
+  try {
+    return require(name);
+  } catch (error) {
+    if (error?.code !== 'MODULE_NOT_FOUND') throw error;
+  }
+  const fallback = path.join(os.homedir(), '.cache', 'codex-runtimes', 'codex-primary-runtime', 'dependencies', 'node', 'node_modules', name);
+  if (fsSync.existsSync(fallback)) return require(fallback);
+  throw new Error(`Cannot resolve module "${name}". Install it or set ${envKey}.`);
+}
+
+function resolveBrowserExecutable() {
+  if (process.env.BROWSER_EXECUTABLE) return process.env.BROWSER_EXECUTABLE;
+  const candidates = [
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  ].filter(Boolean);
+  return candidates.find((candidate) => fsSync.existsSync(candidate));
+}
 
 async function resolveParityConfig() {
   const originalPort = Number(process.env.PARITY_ORIGINAL_PORT || 4337);
@@ -22,12 +46,13 @@ async function resolveParityConfig() {
 }
 
 async function main() {
-  const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-  const { PNG } = require(process.env.PNG_MODULE || 'pngjs');
-  const pixelmatchModule = require(process.env.PIXELMATCH_MODULE || 'pixelmatch');
+  const { chromium } = resolveModule('PLAYWRIGHT_MODULE', 'playwright');
+  const { PNG } = resolveModule('PNG_MODULE', 'pngjs');
+  const pixelmatchModule = resolveModule('PIXELMATCH_MODULE', 'pixelmatch');
   const pixelmatch = pixelmatchModule.default || pixelmatchModule;
   const { originalPort, migratedPort, routes, firstPostPath, searchTerm } = await resolveParityConfig();
-  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--force-color-profile=srgb'], ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
+  const executablePath = resolveBrowserExecutable();
+  const browser = await chromium.launch({ headless: true, args: ['--disable-gpu', '--force-color-profile=srgb'], ...(executablePath ? { executablePath } : {}) });
   const output = path.resolve('.gefei/parity');
   await fs.mkdir(output, { recursive: true });
   const cases = [];
