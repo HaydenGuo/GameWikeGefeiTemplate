@@ -87,6 +87,30 @@ export async function fetchLegacySitemapUrls(domain, fetcher = fetch, { maxFiles
   return [...collected].slice(0, maxUrls);
 }
 
+async function findSpaceshipDomain(client, normalized) {
+  const PAGE_SIZE = 100;
+  const MAX_PAGES = 5;
+  try {
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const skip = page * PAGE_SIZE;
+      const list = await client.call('spaceship_domains', { take: PAGE_SIZE, ...(skip ? { skip } : {}) });
+      if (list?.configured === false) {
+        return { configured: false, match: null };
+      }
+      const entries = Array.isArray(list?.domains) ? list.domains : Array.isArray(list) ? list : [];
+      const match = entries.find((item) => {
+        const name = String(item?.domain || item?.name || '').toLowerCase();
+        return name === normalized;
+      });
+      if (match) return { configured: true, match };
+      if (entries.length < PAGE_SIZE) break;
+    }
+    return { configured: true, match: null };
+  } catch {
+    return { configured: null, match: null };
+  }
+}
+
 export async function runPreflight(client, domain, {
   migrate = false,
   fetchSitemap = migrate,
@@ -94,48 +118,30 @@ export async function runPreflight(client, domain, {
   fetcher = fetch,
 } = {}) {
   const normalized = normalizeDomain(domain);
-  const [ds, ns, a, cname] = await Promise.all([
+  const [ds, ns, a, cname, domainWhere, spaceshipLookup, migrationAssess, legacyUrls] = await Promise.all([
     queryDnsOverHttps(normalized, 'DS', fetcher),
     queryDnsOverHttps(normalized, 'NS', fetcher),
     queryDnsOverHttps(normalized, 'A', fetcher),
     queryDnsOverHttps(normalized, 'CNAME', fetcher),
+    client.call('domain_where', { domain: normalized }).catch((error) => ({
+      error: error?.message || 'domain_where failed',
+    })),
+    findSpaceshipDomain(client, normalized),
+    migrate
+      ? client.call('migration_assess', { domain: normalized }).catch((error) => ({
+        error: error?.message || 'migration_assess failed',
+      }))
+      : Promise.resolve(null),
+    migrate && fetchSitemap
+      ? fetchLegacySitemapUrls(normalized, fetcher)
+      : Promise.resolve([]),
   ]);
 
-  let domainWhere = null;
-  try {
-    domainWhere = await client.call('domain_where', { domain: normalized });
-  } catch (error) {
-    domainWhere = { error: error?.message || 'domain_where failed' };
-  }
-
-  let spaceshipDomain = null;
-  try {
-    const list = await client.call('spaceship_domains', { take: 100 });
-    const entries = Array.isArray(list?.domains) ? list.domains : Array.isArray(list) ? list : [];
-    spaceshipDomain = entries.find((item) => {
-      const name = String(item?.domain || item?.name || '').toLowerCase();
-      return name === normalized;
-    }) || null;
-  } catch {
-    spaceshipDomain = null;
-  }
-
-  let migrationAssess = null;
-  let legacyUrls = [];
-  if (migrate) {
-    try {
-      migrationAssess = await client.call('migration_assess', { domain: normalized });
-    } catch (error) {
-      migrationAssess = { error: error?.message || 'migration_assess failed' };
-    }
-    if (fetchSitemap) {
-      legacyUrls = await fetchLegacySitemapUrls(normalized, fetcher);
-      if (outUrlsFile && legacyUrls.length > 0) {
-        const target = path.resolve(outUrlsFile);
-        await mkdir(path.dirname(target), { recursive: true });
-        await writeFile(target, legacyUrls.join('\n') + '\n', 'utf8');
-      }
-    }
+  const spaceshipDomain = spaceshipLookup.match;
+  if (outUrlsFile && legacyUrls.length > 0) {
+    const target = path.resolve(outUrlsFile);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, legacyUrls.join('\n') + '\n', 'utf8');
   }
 
   const blockers = [];
@@ -147,13 +153,18 @@ export async function runPreflight(client, domain, {
   }
 
   const nsOnCloudflare = ns.answers.some((item) => item.toLowerCase().includes('cloudflare.com'));
+  const cloudflarePreOnboardingRequired = Boolean(migrate && !domainWhere?.zone && !nsOnCloudflare);
   if ((ns.answers.length > 0 && !nsOnCloudflare) || spaceshipDomain?.on_cloudflare === false) {
     blockers.push({
       code: 'domain_not_on_cloudflare',
       nameservers: ns.answers,
       spaceshipOnCloudflare: spaceshipDomain?.on_cloudflare ?? null,
     });
-    ownerActions.push('Switch domain nameservers to Cloudflare (or run domain_point_to_cloudflare if managed in Spaceship).');
+    ownerActions.push(
+      cloudflarePreOnboardingRequired
+        ? 'Before clicking Switch to Engine (/cutover), add this domain to the same Cloudflare account (preserving existing A/TXT records), disable DNSSEC at your registrar, and switch NS to Cloudflare until Active.'
+        : 'Switch domain nameservers to Cloudflare (or run domain_point_to_cloudflare if managed in Spaceship).',
+    );
   }
 
   const domainNote = String(domainWhere?.site?.domain?.note || domainWhere?.note || '');
@@ -172,7 +183,9 @@ export async function runPreflight(client, domain, {
     domain: normalized,
     dns: { ds, ns, a, cname },
     domainWhere,
+    spaceshipConfigured: spaceshipLookup.configured,
     spaceshipDomain,
+    cloudflarePreOnboardingRequired,
     migrationAssess,
     legacyUrlsCount: legacyUrls.length,
     legacyUrlsSample: legacyUrls.slice(0, 10),

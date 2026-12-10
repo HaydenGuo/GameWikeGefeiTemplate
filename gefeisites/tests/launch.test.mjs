@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { McpClient } from '../lib/mcp.mjs';
 import { DEFAULT_WIKI_FUNNEL, runEngineCheck, syncRedirects, runLaunchPipeline } from '../lib/launch.mjs';
 
-async function mockLaunchEngine({ checkErrors = 0 } = {}) {
+async function mockLaunchEngine({ checkErrors = 0, migrating = false, aiCrawlersNoZone = false } = {}) {
   const calls = [];
   let checkCount = 0;
   const server = createServer(async (request, response) => {
@@ -20,7 +20,21 @@ async function mockLaunchEngine({ checkErrors = 0 } = {}) {
     const success = (value) => reply({ content: [{ type: 'text', text: JSON.stringify(value) }] });
     switch (name) {
       case 'get_site':
-        success({ site: { id: 's_launch', domain: 'wiki.example', domain_ready: true } });
+        success({
+          site: {
+            id: 's_launch',
+            domain: 'wiki.example',
+            domain_ready: !migrating,
+            ...(migrating ? { settings: { migration: { state: 'building' } } } : {}),
+          },
+        });
+        break;
+      case 'ai_crawlers':
+        if (aiCrawlersNoZone) {
+          reply({ content: [{ type: 'text', text: 'no_zone: domain not yet in Cloudflare' }], isError: true });
+        } else {
+          success({ ok: true, tool: name });
+        }
         break;
       case 'check':
         checkCount++;
@@ -148,5 +162,24 @@ test('runLaunchPipeline performs zero writes unless apply=true and blocks publis
     assert.equal(brokenEngine.calls.filter((c) => c.name === 'publish').length, 0);
   } finally {
     await brokenEngine.close();
+  }
+
+  const migratingEngine = await mockLaunchEngine({ migrating: true, aiCrawlersNoZone: true });
+  try {
+    const res = await runLaunchPipeline(migratingEngine.client, 'wiki.example', {
+      apply: true,
+      publish: true,
+      indexNow: true,
+    });
+    assert.equal(res.aiCrawlers.skipped, true);
+    assert.equal(res.aiCrawlers.reason, 'no_zone');
+    assert.ok(res.published);
+    assert.equal(res.indexNow.skipped, true);
+    assert.equal(res.indexNow.reason, 'migration_building');
+    const pubCall = migratingEngine.calls.find((c) => c.name === 'publish');
+    assert.equal(pubCall.args.skip_indexnow, true);
+    assert.equal(migratingEngine.calls.filter((c) => c.name === 'indexnow_submit').length, 0);
+  } finally {
+    await migratingEngine.close();
   }
 });

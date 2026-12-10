@@ -108,6 +108,9 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   const MAX_ASSET_BYTES = 5 * 1024 * 1024;
   const stylesheetHrefs = [];
   const stylesheetSet = new Set();
+  const scriptHrefs = [];
+  const scriptSet = new Set();
+  const inlinedScripts = {};
   const imagePaths = new Set();
   const unsupportedAssets = new Set();
   const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
@@ -118,6 +121,16 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     }
     for (const match of String(text).matchAll(/\/(?:models|_astro|pagefind)\/[^"')\s<>]+\.(?:glb|wasm)/gi)) {
       unsupportedAssets.add(match[0]);
+    }
+  };
+
+  const scanScripts = (text = '') => {
+    for (const match of String(text).matchAll(/<script\b[^>]*src=["'](\/_astro\/[^"']+\.js)["'][^>]*><\/script>/gi)) {
+      const href = match[1];
+      if (href && !scriptSet.has(href)) {
+        scriptSet.add(href);
+        scriptHrefs.push(href);
+      }
     }
   };
 
@@ -132,8 +145,25 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     }
     scanText(head);
     scanText(page.content?.html);
+    scanScripts(head);
+    scanScripts(page.content?.html);
+    scanScripts(page.content?.document_tail);
     if (typeof page.content?.image === 'string' && page.content.image.startsWith('/')) {
       scanText(page.content.image);
+    }
+  }
+
+  for (const href of scriptHrefs) {
+    const jsPath = path.resolve(distDir, `.${href}`);
+    try {
+      const js = await readFile(jsPath, 'utf8');
+      if (/\bimport\s+[\s\S]*?\bfrom\b|\bimport\s*['"]/.test(js)) {
+        unsupportedAssets.add(href);
+      } else {
+        inlinedScripts[href] = js.replace(/<\/script/gi, '<\\/script');
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
     }
   }
 
@@ -176,6 +206,7 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   return {
     styleCss: cssChunks.join('\n'),
     strippedStylesheets: stylesheetHrefs,
+    inlinedScripts,
     imageAssets,
     unsupportedAssets: [...unsupportedAssets].sort(),
   };

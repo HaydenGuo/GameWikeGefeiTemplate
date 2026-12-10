@@ -61,6 +61,8 @@ test('runPreflight collects DoH blockers, Spaceship status, migration_assess, an
       fetcher: mockFetcher,
     });
     assert.equal(report.domain, 'wiki.example');
+    assert.equal(report.cloudflarePreOnboardingRequired, true);
+    assert.equal(report.spaceshipConfigured, true);
     assert.deepEqual(report.blockers.map((b) => b.code), [
       'dnssec_ds_present',
       'domain_not_on_cloudflare',
@@ -68,10 +70,54 @@ test('runPreflight collects DoH blockers, Spaceship status, migration_assess, an
     ]);
     assert.equal(report.legacyUrlsCount, 2);
     assert.ok(report.ownerActions.includes('Confirm contact email'));
+    assert.ok(report.ownerActions.some((a) => a.includes('/cutover')));
     const written = await readFile(outFile, 'utf8');
     assert.ok(written.includes('https://wiki.example/guides/'));
   } finally {
     await new Promise((resolve) => mcpServer.close(resolve));
     await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('runPreflight paginates spaceship_domains and handles configured=false cleanly', async () => {
+  let spaceshipConfigured = true;
+  const page1 = Array.from({ length: 100 }, (_, i) => ({ domain: `other-${i}.example`, on_cloudflare: true }));
+  const mcpServer = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const message = JSON.parse(body);
+    response.setHeader('Content-Type', 'application/json');
+    if (message.method === 'notifications/initialized') { response.writeHead(202); response.end(); return; }
+    const reply = (result) => response.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }));
+    if (message.method === 'initialize') { reply({ protocolVersion: '2024-11-05', capabilities: {}, serverInfo: { name: 'fixture', version: '1' } }); return; }
+    const { name, arguments: args } = message.params;
+    const ok = (v) => reply({ content: [{ type: 'text', text: JSON.stringify(v) }] });
+    if (name === 'spaceship_domains') {
+      if (!spaceshipConfigured) ok({ configured: false, tell_owner: 'not configured' });
+      else if (!args.skip) ok({ domains: page1 });
+      else ok({ domains: [{ domain: 'paged.example', on_cloudflare: false }] });
+    } else if (name === 'domain_where') {
+      ok({ zone: { id: 'z_1' } });
+    } else {
+      ok({});
+    }
+  });
+  await new Promise((resolve) => mcpServer.listen(0, '127.0.0.1', resolve));
+  try {
+    const client = new McpClient(`http://127.0.0.1:${mcpServer.address().port}/mcp`, 'fixture');
+    await client.initialize();
+    const okFetcher = async () => new Response(JSON.stringify({ Status: 0, Answer: [] }));
+
+    const paged = await runPreflight(client, 'paged.example', { migrate: false, fetcher: okFetcher });
+    assert.equal(paged.spaceshipConfigured, true);
+    assert.equal(paged.spaceshipDomain.domain, 'paged.example');
+    assert.equal(paged.cloudflarePreOnboardingRequired, false);
+
+    spaceshipConfigured = false;
+    const unconfigured = await runPreflight(client, 'paged.example', { migrate: false, fetcher: okFetcher });
+    assert.equal(unconfigured.spaceshipConfigured, false);
+    assert.equal(unconfigured.spaceshipDomain, null);
+  } finally {
+    await new Promise((resolve) => mcpServer.close(resolve));
   }
 });

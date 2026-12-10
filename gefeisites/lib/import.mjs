@@ -22,10 +22,22 @@ async function readOptional(client, tool, args) {
   }
 }
 
+function normalizePagePath(value = '') {
+  const raw = String(value || '').trim();
+  if (!raw || raw === '/') return '/';
+  return raw.replace(/\/+$/, '');
+}
+
 function matchesPage(current, desired) {
-  return current && Object.entries(desired).every(([key, value]) => key === 'content'
-    ? Object.entries(value).every(([field, expected]) => isDeepStrictEqual(current.content?.[field], expected))
-    : isDeepStrictEqual(current[key], value));
+  return current && Object.entries(desired).every(([key, value]) => {
+    if (key === 'content') {
+      return Object.entries(value).every(([field, expected]) => isDeepStrictEqual(current.content?.[field], expected));
+    }
+    if (key === 'path') {
+      return normalizePagePath(current.path) === normalizePagePath(value);
+    }
+    return isDeepStrictEqual(current[key], value);
+  });
 }
 
 async function mapPool(items, concurrency, worker) {
@@ -77,6 +89,18 @@ function stripStylesheets(htmlHead = '', hrefs = []) {
   for (const href of hrefs) {
     const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     result = result.replace(new RegExp(`<link\\b[^>]*href=["']${escaped}["'][^>]*>`, 'gi'), '');
+  }
+  return result;
+}
+
+function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
+  let result = String(html);
+  for (const [href, code] of Object.entries(inlinedScripts)) {
+    const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(
+      new RegExp(`<script\\b[^>]*src=["']${escaped}["'][^>]*><\\/script>`, 'gi'),
+      () => `<script type="module">\n${code}\n</script>`,
+    );
   }
   return result;
 }
@@ -147,12 +171,20 @@ export async function importProject(project, client, site, {
     });
     skippedFastPages = selectedRawPages.length - candidatePages.length;
   }
-  const targetPages = pureResources?.strippedStylesheets?.length
+  const hasPurePageTransforms = Boolean(
+    pureResources && (pureResources.strippedStylesheets?.length || Object.keys(pureResources.inlinedScripts || {}).length),
+  );
+  const targetPages = hasPurePageTransforms
     ? candidatePages.map((page) => ({
       ...page,
       content: {
         ...page.content,
-        source_head: stripStylesheets(page.content?.source_head, pureResources.strippedStylesheets),
+        source_head: inlinePureEngineScripts(
+          stripStylesheets(page.content?.source_head, pureResources.strippedStylesheets),
+          pureResources.inlinedScripts,
+        ),
+        html: inlinePureEngineScripts(page.content?.html, pureResources.inlinedScripts),
+        document_tail: inlinePureEngineScripts(page.content?.document_tail, pureResources.inlinedScripts),
       },
     }))
     : candidatePages;
@@ -246,6 +278,27 @@ export async function importProject(project, client, site, {
   }
 
   const settings = substitute(project.site.settings, mapping);
+  if (hasPurePageTransforms && settings?.data?.migration_fallback) {
+    const fb = settings.data.migration_fallback;
+    settings.data = {
+      ...settings.data,
+      migration_fallback: {
+        ...fb,
+        ...(fb.source_head !== undefined
+          ? {
+            source_head: inlinePureEngineScripts(
+              stripStylesheets(fb.source_head, pureResources.strippedStylesheets),
+              pureResources.inlinedScripts,
+            ),
+          }
+          : {}),
+        ...(fb.html !== undefined ? { html: inlinePureEngineScripts(fb.html, pureResources.inlinedScripts) } : {}),
+        ...(fb.document_tail !== undefined
+          ? { document_tail: inlinePureEngineScripts(fb.document_tail, pureResources.inlinedScripts) }
+          : {}),
+      },
+    };
+  }
   // data is an entire top-level value in the engine settings merge contract.
   const latestSite = await client.call('get_site', { site });
   const latestSettings = (latestSite.site || latestSite).settings || {};

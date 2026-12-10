@@ -86,3 +86,70 @@ test('migrateLegacySite supports dry-run and deterministic full copy + locale me
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('migrateLegacySite syncs custom components, validates MDX imports, prunes unused demo assets, and links node_modules', async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-migrate-ext-'));
+  const legacyDir = path.join(temp, 'legacy');
+  const targetDir = path.join(temp, 'target');
+  const sharedModules = path.join(temp, 'shared_node_modules');
+  try {
+    await mkdir(sharedModules, { recursive: true });
+    await writeFile(path.join(sharedModules, 'marker.txt'), 'ok');
+
+    await mkdir(path.join(legacyDir, 'src/config'), { recursive: true });
+    await mkdir(path.join(legacyDir, 'src/content/wiki/en/guides'), { recursive: true });
+    await mkdir(path.join(legacyDir, 'src/components/mdx'), { recursive: true });
+    await mkdir(path.join(legacyDir, 'src/assets/articles'), { recursive: true });
+    await writeFile(path.join(legacyDir, 'src/config/site.ts'), 'export const site = { name: "Scam Wiki" };\n');
+    await writeFile(path.join(legacyDir, 'src/components/mdx/LiveSteamActivity.astro'), '<div>Live Steam</div>\n');
+    await writeFile(path.join(legacyDir, 'src/assets/articles/scam-cover.png'), 'real-png');
+    await writeFile(
+      path.join(legacyDir, 'src/content/wiki/en/guides/activity.mdx'),
+      "import LiveSteamActivity from '~/components/mdx/LiveSteamActivity.astro';\n\n# Activity\n",
+    );
+
+    await mkdir(path.join(targetDir, 'src/config'), { recursive: true });
+    await mkdir(path.join(targetDir, 'src/components'), { recursive: true });
+    await mkdir(path.join(targetDir, 'src/assets/articles'), { recursive: true });
+    await mkdir(path.join(targetDir, 'public/models'), { recursive: true });
+    await mkdir(path.join(targetDir, 'public/images/showcase'), { recursive: true });
+    await mkdir(path.join(targetDir, 'public/images/home'), { recursive: true });
+    await writeFile(path.join(targetDir, 'src/assets/articles/demo-weapon.png'), 'demo-png');
+    await writeFile(path.join(targetDir, 'public/models/template-axe.glb'), 'glb');
+    await writeFile(path.join(targetDir, 'public/images/showcase/demo-home.webp'), 'demo');
+    await writeFile(path.join(targetDir, 'public/images/home/template-sword.webp'), 'demo');
+    await writeFile(path.join(targetDir, 'public/images/fallback.png'), 'keep');
+
+    const res = await migrateLegacySite({
+      fromDir: legacyDir,
+      targetDir,
+      linkModules: sharedModules,
+    });
+    assert.deepEqual(res.copiedComponents, ['src/components/mdx/LiveSteamActivity.astro']);
+    assert.equal(res.validatedImportsCount, 1);
+    assert.equal(res.linkedModules, true);
+    assert.ok(res.prunedDemoFiles.includes('public/models'));
+    assert.ok(res.prunedDemoFiles.includes('public/images/showcase'));
+    assert.ok(res.prunedDemoFiles.includes('public/images/home/template-sword.webp'));
+    assert.ok(existsSync(path.join(targetDir, 'src/components/mdx/LiveSteamActivity.astro')));
+    assert.ok(!existsSync(path.join(targetDir, 'src/assets/articles/demo-weapon.png')));
+    assert.ok(existsSync(path.join(targetDir, 'src/assets/articles/scam-cover.png')));
+    assert.ok(!existsSync(path.join(targetDir, 'public/models')));
+    assert.ok(!existsSync(path.join(targetDir, 'public/images/showcase')));
+    assert.ok(!existsSync(path.join(targetDir, 'public/images/home/template-sword.webp')));
+    assert.ok(existsSync(path.join(targetDir, 'public/images/fallback.png')));
+    assert.equal(await readFile(path.join(targetDir, 'node_modules/marker.txt'), 'utf8'), 'ok');
+
+    // Missing import inside MDX fails fast without waiting for astro build.
+    await writeFile(
+      path.join(legacyDir, 'src/content/wiki/en/guides/broken.mdx'),
+      "import MissingWidget from '~/components/mdx/MissingWidget.astro';\n\n# Broken\n",
+    );
+    await assert.rejects(
+      migrateLegacySite({ fromDir: legacyDir, targetDir }),
+      /Missing component\/module imports/,
+    );
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});

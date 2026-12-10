@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { projectRoot } from './project.mjs';
 
 function assertInside(rootDir, targetPath) {
@@ -34,6 +34,69 @@ function normalizeHomepageUrl(domain) {
   return /^https?:\/\//i.test(raw) ? raw : `https://${raw.replace(/^www\./i, '')}`;
 }
 
+async function listFilesRecursive(rootDir, baseDir = rootDir) {
+  if (!existsSync(rootDir)) return [];
+  const entries = await readdir(rootDir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const fullPath = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await listFilesRecursive(fullPath, baseDir)));
+    } else if (entry.isFile()) {
+      files.push(path.relative(baseDir, fullPath).replaceAll('\\', '/'));
+    }
+  }
+  return files;
+}
+
+function resolveImportCandidate(basePath, extraExisting = new Set()) {
+  const suffixes = ['', '.astro', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.astro'];
+  for (const suffix of suffixes) {
+    const candidate = path.resolve(basePath + suffix);
+    if (existsSync(candidate) || extraExisting.has(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+async function collectTextUnder(dirPath) {
+  const files = await listFilesRecursive(dirPath);
+  const chunks = [];
+  for (const rel of files) {
+    if (!/\.(?:mdx?|astro|ts|tsx|js|jsx|json)$/i.test(rel)) continue;
+    chunks.push(await readFile(path.join(dirPath, rel), 'utf8'));
+  }
+  return chunks.join('\n');
+}
+
+async function validateMigratedImports({ contentDir, srcDir, extraExisting = new Set() }) {
+  const files = (await listFilesRecursive(contentDir)).filter((rel) => /\.(?:md|mdx)$/i.test(rel));
+  const missing = [];
+  let validatedImportsCount = 0;
+
+  for (const rel of files) {
+    const filePath = path.join(contentDir, rel);
+    const body = await readFile(filePath, 'utf8');
+    for (const match of body.matchAll(/(?:^|\n)\s*import\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g)) {
+      const spec = match[1];
+      if (!spec.startsWith('~/') && !spec.startsWith('./') && !spec.startsWith('../')) continue;
+      validatedImportsCount++;
+      const base = spec.startsWith('~/')
+        ? path.join(srcDir, spec.slice(2))
+        : path.resolve(path.dirname(filePath), spec);
+      if (!resolveImportCandidate(base, extraExisting)) {
+        missing.push(`${rel} -> ${spec}`);
+      }
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(`Missing component/module imports referenced by migrated content: ${missing.join('; ')}`);
+  }
+  return validatedImportsCount;
+}
+
 export async function migrateLegacySite({
   fromDir,
   targetDir = projectRoot,
@@ -42,6 +105,8 @@ export async function migrateLegacySite({
   repoUrl,
   dryRun = false,
   keepInteractiveShowcase = false,
+  pruneDemo = true,
+  linkModules,
 } = {}) {
   if (!fromDir) throw new Error('Pass --from <legacy-repo-dir>');
   const legacyRoot = path.resolve(fromDir);
@@ -66,9 +131,28 @@ export async function migrateLegacySite({
     copiedConfigs.push(`src/config/${filename}`);
   }
 
+  // Sync legacy components that do not exist in the target template (e.g. custom MDX widgets).
+  const copiedComponents = [];
+  const virtualTargetFiles = new Set();
+  const legacyComponentsDir = path.join(legacyRoot, 'src/components');
+  if (existsSync(legacyComponentsDir)) {
+    const legacyComponentFiles = await listFilesRecursive(legacyComponentsDir);
+    for (const rel of legacyComponentFiles) {
+      const destFile = assertInside(targetRoot, path.join(targetRoot, 'src/components', rel));
+      if (existsSync(destFile)) continue;
+      if (!dryRun) {
+        await mkdir(path.dirname(destFile), { recursive: true });
+        await cp(path.join(legacyComponentsDir, rel), destFile, { force: true });
+      } else {
+        virtualTargetFiles.add(path.resolve(destFile));
+      }
+      copiedComponents.push(`src/components/${rel}`);
+    }
+  }
+
   let replacedContent = false;
+  const destWiki = assertInside(targetRoot, path.join(targetRoot, 'src/content/wiki'));
   if (existsSync(legacyWiki)) {
-    const destWiki = assertInside(targetRoot, path.join(targetRoot, 'src/content/wiki'));
     if (!dryRun) {
       await rm(destWiki, { recursive: true, force: true });
       await mkdir(path.dirname(destWiki), { recursive: true });
@@ -78,18 +162,28 @@ export async function migrateLegacySite({
   }
 
   const copiedAssets = [];
-  for (const rel of ['src/assets/articles', 'public']) {
-    const srcAssetDir = path.join(legacyRoot, rel);
-    if (!existsSync(srcAssetDir)) continue;
-    const destAssetDir = assertInside(targetRoot, path.join(targetRoot, rel));
+  const legacyArticleAssets = path.join(legacyRoot, 'src/assets/articles');
+  if (existsSync(legacyArticleAssets)) {
+    const destArticleAssets = assertInside(targetRoot, path.join(targetRoot, 'src/assets/articles'));
     if (!dryRun) {
-      await mkdir(destAssetDir, { recursive: true });
-      await cp(srcAssetDir, destAssetDir, { recursive: true, force: true });
+      await rm(destArticleAssets, { recursive: true, force: true });
+      await mkdir(path.dirname(destArticleAssets), { recursive: true });
+      await cp(legacyArticleAssets, destArticleAssets, { recursive: true, force: true });
     }
-    copiedAssets.push(rel);
+    copiedAssets.push('src/assets/articles');
+  }
+  const legacyPublicDir = path.join(legacyRoot, 'public');
+  if (existsSync(legacyPublicDir)) {
+    const destPublicDir = assertInside(targetRoot, path.join(targetRoot, 'public'));
+    if (!dryRun) {
+      await mkdir(destPublicDir, { recursive: true });
+      await cp(legacyPublicDir, destPublicDir, { recursive: true, force: true });
+    }
+    copiedAssets.push('public');
   }
 
   const mergedLocales = [];
+  const mergedLocaleTexts = [];
   const legacyLocalesDir = path.join(legacyRoot, 'src/locales');
   if (existsSync(legacyLocalesDir)) {
     const entries = await readdir(legacyLocalesDir, { withFileTypes: true });
@@ -104,11 +198,76 @@ export async function migrateLegacySite({
       if (!keepInteractiveShowcase && !legacyExplicitShowcase && merged?.home?.interactiveShowcase && typeof merged.home.interactiveShowcase === 'object') {
         merged.home.interactiveShowcase.enabled = false;
       }
+      const serialized = JSON.stringify(merged, null, 2) + '\n';
+      mergedLocaleTexts.push(serialized);
       if (!dryRun) {
         await mkdir(path.dirname(destLocalePath), { recursive: true });
-        await writeFile(destLocalePath, JSON.stringify(merged, null, 2) + '\n', 'utf8');
+        await writeFile(destLocalePath, serialized, 'utf8');
       }
       mergedLocales.push(`src/locales/${entry.name}`);
+    }
+  }
+
+  const prunedDemoFiles = [];
+  if (pruneDemo) {
+    const contentSourceDir = dryRun && existsSync(legacyWiki) ? legacyWiki : destWiki;
+    const configSourceDir = dryRun ? path.join(legacyRoot, 'src/config') : path.join(targetRoot, 'src/config');
+    const corpus = [
+      await collectTextUnder(contentSourceDir),
+      await collectTextUnder(configSourceDir),
+      ...mergedLocaleTexts,
+    ].join('\n');
+
+    const targetModels = assertInside(targetRoot, path.join(targetRoot, 'public/models'));
+    const hasLegacyModels = existsSync(path.join(legacyRoot, 'public/models'));
+    const usesModels = /\/models\/|ModelViewer/.test(corpus);
+    if (existsSync(targetModels) && !hasLegacyModels && !usesModels) {
+      if (!dryRun) await rm(targetModels, { recursive: true, force: true });
+      prunedDemoFiles.push('public/models');
+    }
+
+    const targetShowcase = assertInside(targetRoot, path.join(targetRoot, 'public/images/showcase'));
+    const hasLegacyShowcase = existsSync(path.join(legacyRoot, 'public/images/showcase'));
+    const usesShowcase = /images\/showcase/.test(corpus);
+    if (existsSync(targetShowcase) && !keepInteractiveShowcase && !hasLegacyShowcase && !usesShowcase) {
+      if (!dryRun) await rm(targetShowcase, { recursive: true, force: true });
+      prunedDemoFiles.push('public/images/showcase');
+    }
+
+    const targetHomeImages = assertInside(targetRoot, path.join(targetRoot, 'public/images/home'));
+    if (existsSync(targetHomeImages)) {
+      const homeEntries = await readdir(targetHomeImages, { withFileTypes: true });
+      for (const entry of homeEntries) {
+        if (!entry.isFile() || !/^template-.*\.webp$/i.test(entry.name)) continue;
+        const legacyHomeFile = path.join(legacyRoot, 'public/images/home', entry.name);
+        if (existsSync(legacyHomeFile) || corpus.includes(entry.name)) continue;
+        if (!dryRun) await rm(path.join(targetHomeImages, entry.name), { force: true });
+        prunedDemoFiles.push(`public/images/home/${entry.name}`);
+      }
+    }
+  }
+
+  const validateContentDir = dryRun ? path.join(legacyRoot, 'src/content') : path.join(targetRoot, 'src/content');
+  const validatedImportsCount = existsSync(validateContentDir)
+    ? await validateMigratedImports({
+      contentDir: validateContentDir,
+      srcDir: path.join(targetRoot, 'src'),
+      extraExisting: virtualTargetFiles,
+    })
+    : 0;
+
+  let linkedModules = false;
+  if (linkModules) {
+    const srcModules = path.resolve(linkModules);
+    if (!existsSync(srcModules)) {
+      throw new Error(`node_modules directory to link not found: ${srcModules}`);
+    }
+    const destModules = assertInside(targetRoot, path.join(targetRoot, 'node_modules'));
+    if (!existsSync(destModules)) {
+      if (!dryRun) {
+        await symlink(srcModules, destModules, process.platform === 'win32' ? 'junction' : 'dir');
+      }
+      linkedModules = true;
     }
   }
 
@@ -134,9 +293,13 @@ export async function migrateLegacySite({
     fromDir: legacyRoot,
     targetDir: targetRoot,
     copiedConfigs,
+    copiedComponents,
     replacedContent,
     copiedAssets,
     mergedLocales,
+    prunedDemoFiles,
+    validatedImportsCount,
+    linkedModules,
     updatedPackageJson,
   };
 }

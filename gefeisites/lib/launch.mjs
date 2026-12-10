@@ -100,6 +100,7 @@ export async function runLaunchPipeline(client, site, options = {}) {
   const remote = siteResponse?.site || siteResponse;
   const siteId = remote?.id;
   if (!siteId) throw new Error('get_site returned no site identity');
+  const isMigrating = remote?.settings?.migration?.state === 'building';
 
   const steps = {};
   if (apply) {
@@ -129,7 +130,16 @@ export async function runLaunchPipeline(client, site, options = {}) {
     if (mediaSync) steps.media_sync = await client.call('media_sync', { site: siteId, action: 'sync' });
   }
 
-  const aiCrawlers = await client.call('ai_crawlers', { site: siteId });
+  let aiCrawlers;
+  try {
+    aiCrawlers = await client.call('ai_crawlers', { site: siteId });
+  } catch (error) {
+    if (error?.code === 'no_zone' || isMigrating) {
+      aiCrawlers = { skipped: true, reason: error?.code || 'no_zone', message: error?.message };
+    } else {
+      throw error;
+    }
+  }
   const check = await runEngineCheck(client, siteId, { acceptedWarnings });
   const checklist = await client.call('launch_checklist', { site: siteId });
 
@@ -143,9 +153,14 @@ export async function runLaunchPipeline(client, site, options = {}) {
     published = await client.call('publish', {
       site: siteId,
       ...(publishNote ? { note: publishNote } : {}),
+      ...(isMigrating ? { skip_indexnow: true } : {}),
     });
     if (indexNow) {
-      indexNowResult = await client.call('indexnow_submit', { site: siteId });
+      if (isMigrating) {
+        indexNowResult = { skipped: true, reason: 'migration_building' };
+      } else {
+        indexNowResult = await client.call('indexnow_submit', { site: siteId });
+      }
     }
   }
 

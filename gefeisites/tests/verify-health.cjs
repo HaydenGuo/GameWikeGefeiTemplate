@@ -33,6 +33,7 @@ const { values } = parseArgs({
     routes: { type: 'string' },
     widths: { type: 'string', default: '1440,390' },
     'check-canonical': { type: 'boolean', default: false },
+    'test-search': { type: 'string' },
     output: { type: 'string', default: '.gefei/verify-health.json' },
   },
 });
@@ -61,27 +62,51 @@ async function main() {
   });
   const results = [];
   try {
+    let searchTest = null;
     for (const width of widths) {
       for (const route of routes) {
         const page = await browser.newPage({ viewport: { width, height: 1000 } });
+        const pageErrors = [];
+        page.on('pageerror', (err) => pageErrors.push(err?.message || String(err)));
         try {
-          const response = await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' });
+          const response = await page.goto(`${baseUrl}${route}`, { waitUntil: 'load', timeout: 30_000 });
           assert.ok(response, `No response for ${route}`);
           assert.equal(response.status(), 200, `Unexpected HTTP ${response.status()} for ${route}`);
           await page.evaluate(async () => {
+            for (let y = 0; y <= document.body.scrollHeight; y += 600) {
+              window.scrollTo(0, y);
+              await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+            window.scrollTo(0, 0);
             await Promise.all([...document.images].map((image) => {
               image.loading = 'eager';
               return image.decode().catch(() => {});
             }));
             await document.fonts.ready;
           });
+          await page.waitForLoadState('networkidle').catch(() => {});
           const check = await page.evaluate(() => ({
             overflow: document.documentElement.scrollWidth > window.innerWidth,
-            brokenImages: [...document.images].filter((image) => image.getAttribute('src') && !image.naturalWidth).map((image) => image.getAttribute('src')),
+            brokenImages: [...document.images]
+              .filter((image) => !image.closest('dialog:not([open])') && image.getAttribute('src') && !image.naturalWidth)
+              .map((image) => image.getAttribute('src')),
             title: document.title.trim(),
             h1: document.querySelector('h1')?.textContent?.trim() || '',
             canonical: document.querySelector('link[rel="canonical"]')?.href || '',
           }));
+          if (values['test-search'] && route === '/' && !searchTest) {
+            const trigger = page.locator('#search-trigger').first();
+            await trigger.click();
+            await page.waitForSelector('#search-modal[open]', { timeout: 10_000 });
+            const input = page.locator('#search-modal input.pagefind-ui__search-input').first();
+            await input.waitFor({ state: 'visible', timeout: 15_000 });
+            await input.fill(values['test-search']);
+            await page.waitForSelector('#search-modal .pagefind-ui__result', { timeout: 10_000 });
+            const resultCount = await page.locator('#search-modal .pagefind-ui__result').count();
+            assert.ok(resultCount > 0, `Search for "${values['test-search']}" returned 0 results`);
+            searchTest = { query: values['test-search'], resultCount };
+          }
+          assert.deepEqual(pageErrors, [], `Uncaught pageerror on ${route} at ${width}px: ${pageErrors.join('; ')}`);
           assert.equal(check.overflow, false, `Horizontal overflow on ${route} at ${width}px`);
           assert.deepEqual(check.brokenImages, [], `Broken images on ${route} at ${width}px: ${check.brokenImages.join(', ')}`);
           assert.ok(check.title.length > 0, `Empty title on ${route}`);
@@ -90,7 +115,7 @@ async function main() {
             assert.ok(check.canonical.length > 0, `Missing canonical on ${route}`);
             assert.equal(new URL(check.canonical).pathname, route, `Canonical pathname mismatch on ${route}`);
           }
-          results.push({ route, width, status: response.status(), ...check });
+          results.push({ route, width, status: response.status(), pageErrors, ...check });
         } finally {
           await page.close();
         }
@@ -98,8 +123,8 @@ async function main() {
     }
     const outPath = path.resolve(values.output);
     await fs.mkdir(path.dirname(outPath), { recursive: true });
-    await fs.writeFile(outPath, JSON.stringify({ baseUrl, passed: results.length, results }, null, 2) + '\n');
-    console.log(JSON.stringify({ baseUrl, passed: results.length, routesChecked: routes.length, widths }));
+    await fs.writeFile(outPath, JSON.stringify({ baseUrl, passed: results.length, searchTest, results }, null, 2) + '\n');
+    console.log(JSON.stringify({ baseUrl, passed: results.length, routesChecked: routes.length, widths, searchTest }));
   } finally {
     await browser.close();
   }

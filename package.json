@@ -44,6 +44,7 @@
     "lint:fix": "eslint . --ext .js,.ts,.astro --fix",
     "format": "prettier --write .",
     "test": "vitest run",
+    "gefei:build": "tsx scripts/generate-popular-slug-manifest.ts && astro build && pagefind --site dist && node gefeisites/export.mjs && node gefeisites/cli.mjs check",
     "gefei:check": "node gefeisites/cli.mjs check",
     "gefei:import": "node gefeisites/cli.mjs import",
     "gefei:migrate": "node gefeisites/cli.mjs migrate",

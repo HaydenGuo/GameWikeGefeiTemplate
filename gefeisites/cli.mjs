@@ -39,6 +39,8 @@ const { values, positionals } = parseArgs({
     repo: { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
     'keep-showcase': { type: 'boolean', default: false },
+    'keep-demo': { type: 'boolean', default: false },
+    'link-modules': { type: 'string' },
     'accept-warning': { type: 'string' },
     'urls-file': { type: 'string' },
     'redirects-file': { type: 'string' },
@@ -175,6 +177,8 @@ async function main() {
       repoUrl: values.repo,
       dryRun: values['dry-run'],
       keepInteractiveShowcase: values['keep-showcase'],
+      pruneDemo: !values['keep-demo'],
+      linkModules: values['link-modules'],
     });
     console.log(JSON.stringify(result, null, 2));
     return;

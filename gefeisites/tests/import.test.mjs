@@ -33,7 +33,11 @@ async function mockEngine() {
       case 'get_site': success({ site }); break;
       case 'update_site': Object.assign(site, args, { settings: { ...site.settings, ...args.settings } }); success({ saved: true }); break;
       case 'theme_read': theme[args.path] ? success(theme[args.path]) : fail('not_found'); break;
-      case 'page_read': pages[args.path] ? success({ page: pages[args.path] }) : fail('not_found'); break;
+      case 'page_read': {
+        const key = pages[args.path] ? args.path : `${args.path}/`;
+        pages[key] ? success({ page: pages[key] }) : fail('not_found');
+        break;
+      }
       case 'asset_upload_url': success({ upload_url: `http://127.0.0.1:${server.address().port}/upload` }); break;
       case 'theme_put': {
         const expected = theme[args.path]?.sha || 'new';
@@ -51,7 +55,7 @@ async function mockEngine() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const client = new McpClient(`http://127.0.0.1:${server.address().port}/mcp`, 'fixture');
   await client.initialize();
-  return { client, calls, theme, pages, close: () => new Promise((resolve) => server.close(resolve)) };
+  return { client, calls, theme, pages, site, close: () => new Promise((resolve) => server.close(resolve)) };
 }
 
 test('MCP text errors preserve engine not_found and stale error codes', async () => {
@@ -233,7 +237,7 @@ test('fast mode skips page_read for unchanged local document hashes', async () =
   }
 });
 
-test('pureEngine mode bundles style.css, uploads images, strips astro stylesheet links, and saves search index', async () => {
+test('pureEngine mode bundles style.css, inlines self-contained astro scripts, flags module imports, and skips trailing-slash normalized pages on rerun', async () => {
   const engine = await mockEngine();
   const temp = await mkdtemp(path.join(tmpdir(), 'gefei-pure-'));
   const distDir = path.join(temp, 'dist');
@@ -242,18 +246,43 @@ test('pureEngine mode bundles style.css, uploads images, strips astro stylesheet
     await mkdir(path.join(distDir, '_astro'), { recursive: true });
     await mkdir(path.join(distDir, 'images'), { recursive: true });
     await writeFile(path.join(distDir, '_astro/app.css'), 'body{background:url(/images/hero.webp)}');
+    await writeFile(path.join(distDir, '_astro/inline.js'), 'console.log("price $1");');
+    await writeFile(path.join(distDir, '_astro/ext.js'), 'import { x } from "./dep.js"; console.log(x);');
     await writeFile(path.join(distDir, 'images/hero.webp'), 'webp-bytes');
     const base = await loadProject();
     const homePage = base.pages.find((page) => page.path === '/');
+    const aboutPage = base.pages.find((page) => page.path === '/about/');
     const miniProject = {
       ...base,
+      site: {
+        ...base.site,
+        settings: {
+          ...base.site.settings,
+          data: {
+            ...base.site.settings.data,
+            migration_fallback: {
+              ...base.site.settings.data.migration_fallback,
+              source_head: '<link rel="stylesheet" href="/_astro/app.css"><script type="module" src="/_astro/inline.js"></script>',
+            },
+          },
+        },
+      },
       pages: [
         {
           ...homePage,
           content: {
             ...homePage.content,
-            source_head: '<link rel="stylesheet" href="/_astro/app.css"><meta name="x" content="1">',
+            source_head: '<link rel="stylesheet" href="/_astro/app.css"><script type="module" src="/_astro/inline.js"></script><meta name="x" content="1">',
             html: '<main><img src="/images/hero.webp"></main>',
+            document_tail: '<script type="module" src="/_astro/ext.js"></script></html>',
+          },
+        },
+        {
+          ...aboutPage,
+          content: {
+            ...aboutPage.content,
+            source_head: '<link rel="stylesheet" href="/_astro/app.css">',
+            html: '<main>About body</main>',
           },
         },
       ],
@@ -261,6 +290,7 @@ test('pureEngine mode bundles style.css, uploads images, strips astro stylesheet
     };
     const result = await importProject(miniProject, engine.client, 'fixture.example', {
       write: true,
+      status: 'ready',
       pureEngine: true,
       distDir,
       stateDirectory: stateDir,
@@ -268,12 +298,29 @@ test('pureEngine mode bundles style.css, uploads images, strips astro stylesheet
     assert.equal(result.pureEngineSummary.enabled, true);
     assert.equal(result.pureEngineSummary.uploadedImages, 1);
     assert.equal(result.pureEngineSummary.searchIndexUploaded, true);
+    assert.deepEqual(result.pureEngineSummary.unsupportedAssets, ['/_astro/ext.js']);
     assert.ok(engine.theme['style.css'].content.includes('/_a/hero.webp'));
     assert.ok(!engine.pages['/'].content.source_head.includes('/_astro/app.css'));
+    assert.ok(!engine.pages['/'].content.source_head.includes('/_astro/inline.js'));
+    assert.ok(engine.pages['/'].content.source_head.includes('price $1'));
+    assert.ok(engine.site.settings.data.migration_fallback.source_head.includes('price $1'));
+    assert.ok(!engine.site.settings.data.migration_fallback.source_head.includes('/_astro/app.css'));
     const dataPut = engine.calls.find((c) => c.name === 'data_put');
     assert.equal(dataPut.args.collection, 'search');
     assert.equal(dataPut.args.items[0].key, 'index');
     assert.equal(dataPut.args.items[0].value.length, 1);
+
+    // Simulate engine normalizing trailing slashes on stored page records.
+    engine.pages['/about/'].path = '/about';
+    const rerun = await importProject(miniProject, engine.client, 'fixture.example', {
+      write: true,
+      status: 'ready',
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(rerun.stats.writtenPages, 0);
+    assert.equal(rerun.stats.skippedPages, 2);
   } finally {
     await engine.close();
     await rm(temp, { recursive: true, force: true });
