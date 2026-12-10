@@ -11,7 +11,7 @@ const readJson = <T>(relativePath: string): T =>
 describe('unified GameWikiSoleTemplate package contract', () => {
   it('uses the single-repository package identity', () => {
     const packageJson = readJson<{ name?: string }>('package.json');
-    expect(packageJson.name).toBe('gamewiki-sole-template');
+    expect(packageJson.name).toBe('gamewike-gefei-template');
   });
 
   it('does not depend on a separately installed GameWikiCore package', () => {

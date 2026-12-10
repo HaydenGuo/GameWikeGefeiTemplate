@@ -1,24 +1,7 @@
 /**
- * Workflow contract tests — keep the PR-gated content pipeline honest.
- *
- * The safety contract of the v2.0 pipeline lives in YAML, which no compiler
- * checks. These tests pin the load-bearing parts:
- *   1. The shared gates composite action runs EXACTLY the eight gate
- *      commands as separate ordered steps — no more, no fewer.
- *   2. ci.yml and auto-content.yml share ONE gates definition (composite
- *      action); ci.yml also runs the ops-toolkit gates (tools/ is excluded
- *      from root checks, so without that job ops PRs land untested).
- *   3. auto-content.yml never triggers on push/PR/comment (workflow_dispatch
- *      only — collaborator gate), opens DRAFT PRs only, content-only PRs
- *      (add-paths), fails loudly on zero scaffolds, and has no
- *      write-permission surface beyond contents + pull-requests.
- *   4. Every non-local `uses:` across ALL workflows is 40-hex SHA-pinned,
- *      and each action resolves to exactly one SHA repo-wide.
- *   5. The freshness audit stays upstream-only and issue-only (never a PR).
- *   6. setup.yml proves the fork-initialized tree builds BEFORE opening its
- *      destructive PR (GITHUB_TOKEN PRs don't trigger CI).
+ * Workflow contract tests — verify active GitHub Actions workflows and composite gates.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, describe } from 'vitest';
@@ -30,11 +13,9 @@ const readWorkflow = (rel: string): unknown =>
 
 const GATES = '.github/actions/gates/action.yml';
 const CI = '.github/workflows/ci.yml';
-const AUTO = '.github/workflows/auto-content.yml';
-const AUDIT = '.github/workflows/content-pipeline.yml';
-const RELEASE_OPS = '.github/workflows/release-ops.yml';
-const SETUP = '.github/workflows/setup.yml';
-const ALL_WORKFLOWS = [CI, AUTO, AUDIT, RELEASE_OPS, SETUP];
+const ALL_WORKFLOWS = readdirSync(join(root, '.github/workflows'))
+  .filter((name) => /\.ya?ml$/.test(name))
+  .map((name) => `.github/workflows/${name}`);
 
 const EIGHT_GATES = [
   'pnpm lint',
@@ -55,7 +36,7 @@ interface Step {
   env?: Record<string, string>;
 }
 type Workflow = {
-  on?: Record<string, unknown>;
+  on?: Record<string, { branches?: string[] }>;
   permissions?: Record<string, string>;
   jobs?: Record<string, { steps?: Step[]; timeout?: number; if?: string }>;
 };
@@ -80,71 +61,28 @@ describe('shared gates composite action', () => {
   });
 });
 
-describe('ci.yml uses the shared gates + runs the ops toolkit', () => {
-  test('root gates job runs ./.github/actions/gates', () => {
-    const ci = readWorkflow(CI) as { jobs?: Record<string, { steps?: Step[] }> };
-    const uses = ci.jobs?.check?.steps?.map((s) => s.uses) ?? [];
-    expect(uses).toContain('./.github/actions/gates');
+describe('ci.yml verifies GeFeiSites template export and contracts', () => {
+  const wf = readWorkflow(CI) as Workflow;
+  const steps = wf.jobs?.theme?.steps ?? [];
+  const runs = steps.map((s) => (s.run ?? '').trim()).filter(Boolean);
+
+  test('triggers on push and pull_request targeting main with read-only permissions', () => {
+    expect(wf.on?.push?.branches).toContain('main');
+    expect(wf.on?.pull_request?.branches).toContain('main');
+    expect(wf.permissions).toEqual({ contents: 'read' });
   });
 
-  test('ops-toolkit job runs typecheck + tests + build in tools/anvil-ops', () => {
-    const ci = readWorkflow(CI) as { jobs?: Record<string, { steps?: Step[] }> };
-    const job = ci.jobs?.['ops-toolkit'];
-    expect(job).toBeDefined();
-    const gatesStep = job?.steps?.find((s) => /typecheck/.test(s.run ?? ''));
-    expect(gatesStep?.run).toContain('pnpm typecheck && pnpm test && pnpm build');
-  });
-
-  test('e2e-template job drives apply-template in real mode', () => {
-    const ci = readWorkflow(CI) as { jobs?: Record<string, { steps?: Step[] }> };
-    const job = ci.jobs?.['e2e-template'];
-    expect(job).toBeDefined();
-    const e2e = job?.steps?.find((s) => /test:e2e/.test(s.run ?? ''));
-    expect(e2e?.run).toContain('pnpm test:e2e');
-  });
-});
-
-describe('auto-content pipeline safety contract', () => {
-  const wf = readWorkflow(AUTO) as Workflow;
-  const steps = wf.jobs?.['generate-and-pr']?.steps ?? [];
-
-  test('triggers on workflow_dispatch only (collaborator gate)', () => {
-    expect(Object.keys(wf.on ?? {})).toEqual(['workflow_dispatch']);
-  });
-
-  test('permissions are exactly contents + pull-requests write', () => {
-    expect(wf.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
-  });
-
-  test('runs the shared gates before creating any PR', () => {
-    const gateIdx = steps.findIndex((s) => s.uses === './.github/actions/gates');
-    const prIdx = steps.findIndex((s) => (s.uses ?? '').includes('create-pull-request'));
-    expect(gateIdx).toBeGreaterThan(-1);
-    expect(prIdx).toBeGreaterThan(gateIdx);
-  });
-
-  test('generator fails loudly when it scaffolds zero articles', () => {
-    const gen = steps.find((s) => /bulk-new-posts/.test(s.run ?? ''));
-    expect(gen?.run).toContain('bulk-new-posts --require-output');
-  });
-
-  test('PRs are drafts on a fixed branch and contain ONLY content changes', () => {
-    const pr = steps.find((s) => (s.uses ?? '').includes('create-pull-request'));
-    expect(pr?.with?.draft).toBe(true);
-    expect(pr?.with?.branch).toBe('chore/auto-content');
-    expect(String(pr?.with?.['add-paths'] ?? '')).toContain('src/content/**');
-  });
-
-  test('does not require an external Core or LLM secret', () => {
-    const raw = readFileSync(join(root, AUTO), 'utf8');
-    expect(raw).not.toMatch(/OPENAI|ANTHROPIC|API_KEY/);
-    const secretReferences = raw.match(/secrets\.[A-Z_]+/g) ?? [];
-    expect(secretReferences).toEqual([]);
+  test('builds template, checks GeFei export parity, and runs gefeisites tests', () => {
+    expect(runs).toContain('pnpm install --frozen-lockfile');
+    expect(runs).toContain('pnpm build');
+    expect(runs).toContain('node gefeisites/cli.mjs check');
+    expect(runs).toContain('node --test gefeisites/tests/*.test.mjs');
   });
 });
 
 describe('action pinning consistency', () => {
   test('every non-local uses: is 40-hex SHA-pinned in ALL workflows', () => {
+    expect(ALL_WORKFLOWS.length).toBeGreaterThan(0);
     for (const rel of ALL_WORKFLOWS) {
       const raw = readFileSync(join(root, rel), 'utf8');
       for (const m of raw.matchAll(/uses: (\S+)@(\S+)/g)) {
@@ -168,24 +106,5 @@ describe('action pinning consistency', () => {
     for (const [name, pins] of byAction) {
       expect([...pins], `${name} should be pinned to exactly one SHA everywhere`).toHaveLength(1);
     }
-  });
-});
-
-describe('setup.yml verifies the fork tree before its destructive PR', () => {
-  test('a build step exists and precedes the PR step', () => {
-    const wf = readWorkflow(SETUP) as Workflow;
-    const steps = wf.jobs?.setup?.steps ?? [];
-    const buildIdx = steps.findIndex((s) => /pnpm build/.test(s.run ?? ''));
-    const prIdx = steps.findIndex((s) => /gh pr create/.test(s.run ?? ''));
-    expect(buildIdx, 'setup.yml must run pnpm build before opening the init PR').toBeGreaterThan(-1);
-    expect(prIdx).toBeGreaterThan(buildIdx);
-  });
-});
-
-describe('freshness audit stays read-only', () => {
-  test('upstream-only guard and issues-only permissions unchanged', () => {
-    const wf = readWorkflow(AUDIT) as Workflow;
-    expect(wf.jobs?.audit?.if).toContain('github.repository');
-    expect(wf.permissions).toEqual({ contents: 'read', issues: 'write' });
   });
 });
