@@ -58,7 +58,7 @@ const {
             <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-b from-black/45 via-black/10 to-black/75" />
             <div class="relative z-10 flex items-start justify-end">
               <span class="border border-white/50 bg-black/25 px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-white backdrop-blur-sm">
-                {group.directions.length} {routeLabel}
+                {`${group.directions.length} ${routeLabel}`}
               </span>
             </div>
             <h3 id={`decision-group-${groupIndex}`} class="relative z-10 text-2xl font-bold tracking-tight text-white drop-shadow-sm">{group.label}</h3>

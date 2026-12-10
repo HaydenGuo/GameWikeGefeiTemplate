@@ -157,7 +157,7 @@ function defaultSteamStats() {
   return {
     rank: 'Steam rank', peak: '24H peak players', players: 'Playing now',
     steamPrice: 'Steam price', deal: 'Best discount', viewDeal: 'View deal',
-    loading: 'Loading…', configure: 'Set up Steam ID', configureHint: 'Add this game\'s Steam App ID in site configuration to show live stats and deals.',
+    loading: 'Loading…', configure: 'Unavailable', configureHint: 'Live Steam stats are currently unavailable.',
     unavailable: 'Unavailable', unavailableHint: 'Live Steam data is temporarily unavailable. Please check back shortly.',
     noDeal: 'No offer available', off: 'off',
   };

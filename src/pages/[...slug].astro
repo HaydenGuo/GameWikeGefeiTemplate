@@ -24,8 +24,10 @@ export async function getStaticPaths() {
 
   const paths: Array<{ params: { slug: string } }> = [];
 
-  // Utility pages are fixed product features and do not create empty article lists.
-  paths.push({ params: { slug: 'deals' } });
+  // Utility pages are opt-in (enable via PUBLIC_DEALS_ENABLED=true when Deals API is hosted).
+  if (import.meta.env.PUBLIC_DEALS_ENABLED === 'true') {
+    paths.push({ params: { slug: 'deals' } });
+  }
 
   // List page paths: one per category (English default locale).
   for (const ct of CONTENT_TYPES) {
