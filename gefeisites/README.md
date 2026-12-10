@@ -6,14 +6,17 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `export.mjs` | 从原 `dist/` 提取页面、样式头和文档尾部 |
-| `export/pages.json` | 26 个页面的 TDH、类型、原始 HTML 和来源哈希 |
+| `export.mjs` | 从原 `dist/` 提取页面、日期元数据、样式头和文档尾部 |
+| `export/pages.json` | 27 个页面的 TDH、类型、发布/修改日期、原始 HTML 和来源哈希 |
 | `export/theme/` | 引擎 layout、页面槽和 404 模板 |
 | `export/asset-paths.json` | 原版静态资源路由清单 |
-| `cli.mjs` | 原版/迁移预览、逐项核对和草稿导入 |
-| `lib/import.mjs` | 素材上传、乐观版本检查及草稿写入 |
+| `cli.mjs` | 原版/迁移预览、核对、并发导入、老站迁入、体检、跳转与上线流水线 |
+| `lib/import.mjs` | 并发增量素材上传、默认分享图 SVG、乐观版本检查及草稿/就绪写入 |
+| `lib/migrate.mjs` | 零 LLM 确定性老站迁入（配置、MDX 内容、资源与 locale 深合并） |
+| `lib/launch.mjs` | 全 MCP `check` 翻页体检、`redirect_check`/`redirect_put` 与 `launch` 上线编排 |
 | `worker.mjs`、`wrangler.jsonc` | 原静态资源与引擎页面的同域分流 |
-| `tests/visual-parity.cjs` | 桌面和移动端截图对照及交互检查 |
+| `tests/visual-parity.cjs` | 参数化桌面和移动端截图对照、破图/溢出与交互检查 |
+| `tests/verify-health.cjs` | 参数化无头浏览器全站健康验收（状态码、破图、溢出、标题、canonical） |
 
 原样式、DOM、图片路径、srcset、内联脚本和模块脚本直接复用。导出器移交 title、description、canonical、图标和结构化数据给引擎生成，展示相关的 style、link、script 仍按原顺序保留。
 
@@ -46,11 +49,33 @@ CLI 从进程环境读取 `GEFEISITES_MCP_URL` 与 `GEFEISITES_MCP_TOKEN`。Hub 
 
 ```powershell
 node gefeisites/cli.mjs import --site your-game.example
-node gefeisites/cli.mjs import --site your-game.example --write
+node gefeisites/cli.mjs import --site your-game.example --write --concurrency 6
 node gefeisites/cli.mjs import --site your-game.example --write --status ready
+node gefeisites/cli.mjs import --site your-game.example --write --only /,/guides/beginner-guide/
 ```
 
-先解析固定站点 ID，读取主题 SHA 和页面 updated_at。写入时上传原品牌源、更新站名与共享配置，按版本写主题，再写页面并读回。新页面使用 draft，已有页面保留当前发布状态。状态保存在 `.gefei/state/`，重跑复用素材哈希并跳过相同内容；远端已存入本次目标内容时允许续办，其他版本冲突先读回合并。
+先解析固定站点 ID，读取主题 SHA 和页面 updated_at。写入时并发上传原品牌源与默认 1200×630 分享图 SVG、更新站名与共享配置，按版本并发写主题，再并发写页面并读回；`McpClient` 对 429/502/503/504 与瞬时网络错误自动指数退避重试。新页面使用 draft，已有页面保留当前发布状态。状态保存在 `.gefei/state/`，重跑复用素材与品牌哈希并跳过相同内容；Windows 下若未设 `GEFEISITES_MCP_TOKEN`，可通过 `--endpoint`（或 `GEFEISITES_MCP_URL`）配合本机 Infisical 自动读令牌。
+
+## 老站确定性迁入、跳转与全 MCP 上线
+
+```powershell
+# 1. 从老仓库一步迁入配置、MDX 内容、图片和深合并 locale（加 --dry-run 预览）
+pnpm gefei:migrate -- --from D:/path/to/legacy-repo --domain your-game.example --name your-game-wiki
+
+# 2. 构建导出并校验
+pnpm build
+pnpm gefei:check
+
+# 3. 核对老站 URL 与批量写入 301 跳转
+pnpm gefei:redirects -- --site your-game.example --urls-file old-urls.txt --redirects-file redirects.json --write
+
+# 4. 引擎翻页体检、查看或执行全 MCP 上线（不带 --apply 仅只读检查）
+pnpm gefei:engine-check -- --site your-game.example
+pnpm gefei:launch -- --site your-game.example --apply --bind-domain --pvuv --email-to you@gmail.com --inbox --media-sync --publish --indexnow
+
+# 5. 参数化无头浏览器健康检查
+pnpm gefei:verify -- --base-url http://127.0.0.1:4336 --check-canonical
+```
 
 首页使用 `kind: page`，指定 `page.html`。文章沿原页面类型使用 `post`。原 HTML 通过 `content.html` 输出，样式头与尾部分别放在 `content.source_head` 和 `content.document_tail`。
 

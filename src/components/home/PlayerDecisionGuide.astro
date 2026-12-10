@@ -13,7 +13,7 @@ interface DecisionDirection {
 
 interface DecisionGroup {
   label: string;
-  image?: string;
+  image?: string | import('astro').ImageMetadata;
   directions: DecisionDirection[];
 }
 
@@ -48,7 +48,7 @@ const {
           <div class="relative isolate flex h-44 flex-col justify-between overflow-hidden bg-foreground p-5 sm:h-48">
             {group.image && (
               <img
-                src={group.image}
+                src={typeof group.image === 'string' ? group.image : group.image.src}
                 alt=""
                 loading="lazy"
                 decoding="async"

@@ -164,3 +164,45 @@ test('MCP stream transport selects the matching response and preserves session h
   await client.request('fixture', {});
   assert.equal(requests[1].headers['Mcp-Session-Id'], 'session-fixture');
 });
+
+test('concurrent import sets share SVG, skips unchanged on rerun, and supports partial paths', async () => {
+  const engine = await mockEngine();
+  const directory = await mkdtemp(path.join(tmpdir(), 'gefei-concurrent-'));
+  try {
+    const project = await loadProject();
+    const first = await importProject(project, engine.client, 'fixture.example', { write: true, concurrency: 6, stateDirectory: directory });
+    assert.equal(first.stats.concurrency, 6);
+    assert.equal(first.stats.writtenPages, project.pages.length);
+    const brandCall = engine.calls.find((call) => call.name === 'brand_set');
+    assert.ok(brandCall.args.icon_asset.startsWith('/_a/'));
+    assert.ok(brandCall.args.share_svg.includes('<svg'));
+    assert.ok(brandCall.args.share_alt.length > 0);
+    const callsAfterFirst = engine.calls.length;
+    const second = await importProject(project, engine.client, 'fixture.example', { write: true, concurrency: 6, stateDirectory: directory });
+    assert.equal(second.stats.writtenPages, 0);
+    assert.equal(second.stats.skippedPages, project.pages.length);
+    assert.equal(engine.calls.slice(callsAfterFirst).filter((call) => call.name === 'brand_set').length, 0);
+    const changed = structuredClone(project);
+    changed.pages.find((page) => page.path === '/').description += ' Fast.';
+    const partial = await importProject(changed, engine.client, 'fixture.example', { write: true, paths: ['/'], stateDirectory: directory });
+    assert.deepEqual(partial.pages, ['/']);
+    assert.equal(partial.stats.writtenPages, 1);
+    await assert.rejects(importProject(changed, engine.client, 'fixture.example', { paths: ['/does-not-exist/'], stateDirectory: directory }), /Unknown page path/);
+  } finally {
+    await engine.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('McpClient retries transient HTTP 503 responses and succeeds', async () => {
+  let attempts = 0;
+  const fetcher = async (url, options) => {
+    attempts++;
+    if (attempts < 3) return new Response('Service Unavailable', { status: 503 });
+    const message = JSON.parse(options.body);
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: message.id, result: { ok: true } }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  const client = new McpClient('https://fixture.example/mcp', 'fixture', fetcher, { retries: 3, retryDelayMs: 1 });
+  assert.deepEqual(await client.request('ping', {}), { ok: true });
+  assert.equal(attempts, 3);
+});

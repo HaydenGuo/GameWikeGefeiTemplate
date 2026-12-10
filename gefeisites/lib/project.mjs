@@ -8,6 +8,68 @@ export const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const defaultSource = path.join(projectRoot, 'gefeisites/export');
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
+function escapeXml(value = '') {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function wrapLines(text, maxChars = 34, maxLines = 2) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines.slice(0, maxLines).map((line) => (line.length > maxChars + 4 ? `${line.slice(0, maxChars + 1)}...` : line));
+}
+
+export function defaultShareSvg(site = {}) {
+  const titleLines = wrapLines(site.name || 'Game Wiki & Guides', 26, 2);
+  const briefLines = wrapLines(site.brief || 'Player guides, builds, maps, and verified references.', 52, 2);
+  const titleText = titleLines
+    .map((line, index) => `<tspan x="84" dy="${index === 0 ? 0 : 68}">${escapeXml(line)}</tspan>`)
+    .join('');
+  const briefY = titleLines.length > 1 ? 378 : 326;
+  const briefText = briefLines
+    .map((line, index) => `<tspan x="84" dy="${index === 0 ? 0 : 40}">${escapeXml(line)}</tspan>`)
+    .join('');
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img">',
+    '  <defs>',
+    '    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '      <stop offset="0%" stop-color="#0f172a"/>',
+    '      <stop offset="60%" stop-color="#1e293b"/>',
+    '      <stop offset="100%" stop-color="#0f2942"/>',
+    '    </linearGradient>',
+    '    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">',
+    '      <stop offset="0%" stop-color="#38bdf8"/>',
+    '      <stop offset="100%" stop-color="#22d3ee"/>',
+    '    </linearGradient>',
+    '  </defs>',
+    '  <rect width="1200" height="630" fill="url(#bg)"/>',
+    '  <rect x="84" y="88" width="120" height="6" rx="3" fill="url(#accent)"/>',
+    '  <text x="84" y="148" fill="#38bdf8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22" font-weight="700" letter-spacing="3">GAME WIKI &amp; GUIDES</text>',
+    `  <text x="84" y="236" fill="#f8fafc" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="56" font-weight="800">${titleText}</text>`,
+    briefText ? `  <text x="84" y="${briefY}" fill="#cbd5e1" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="28" font-weight="400">${briefText}</text>` : '',
+    '  <rect x="84" y="528" width="1032" height="1" fill="#334155"/>',
+    `  <text x="84" y="566" fill="#94a3b8" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="22">${escapeXml(site.locale || 'en')} · Verified Knowledge Base</text>`,
+    '</svg>',
+  ].filter(Boolean).join('\n');
+}
+
 export async function loadProject(source = defaultSource) {
   const json = async (name) => JSON.parse(await readFile(path.join(source, name), 'utf8'));
   const site = await json('site.json');
@@ -17,7 +79,20 @@ export async function loadProject(source = defaultSource) {
   for (const name of ['layout.html', 'page.html', '404.html']) theme[name] = await readFile(path.join(source, 'theme', name), 'utf8');
   const icon = path.join(projectRoot, 'public/brand-mark-512.png');
   const bytes = await readFile(icon);
-  return { site, pages, notFound, theme, source, assets: [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }] };
+  const assets = [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }];
+  for (const rel of ['og-default.png', 'images/og-default.png', 'og-default.jpg']) {
+    const sharePath = path.join(projectRoot, 'public', rel);
+    try {
+      const shareBytes = await readFile(sharePath);
+      assets.push({ path: `/${rel}`, file: `public/${rel}`, absoluteFile: sharePath, share: true, bytes: shareBytes.length, sha256: sha256(shareBytes), note: 'Default social share image' });
+      break;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  const shareSvg = defaultShareSvg(site);
+  const shareAlt = `${site.name} — ${site.brief || 'Game Wiki & Guides'}`.slice(0, 420);
+  return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt };
 }
 
 export function renderPage(project, page) {

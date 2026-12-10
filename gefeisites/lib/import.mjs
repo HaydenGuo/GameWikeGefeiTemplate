@@ -27,10 +27,56 @@ function matchesPage(current, desired) {
     : isDeepStrictEqual(current[key], value));
 }
 
+async function mapPool(items, concurrency, worker) {
+  if (!items.length) return [];
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  const results = new Array(items.length);
+  let next = 0;
+  let firstError = null;
+  await Promise.all(Array.from({ length: limit }, async () => {
+    while (!firstError) {
+      const index = next++;
+      if (index >= items.length) break;
+      try {
+        results[index] = await worker(items[index], index);
+      } catch (error) {
+        firstError ||= error;
+        break;
+      }
+    }
+  }));
+  if (firstError) throw firstError;
+  return results;
+}
+
+function selectPages(pages, paths) {
+  if (!paths || !paths.length) return pages;
+  const byPath = new Map(pages.map((page) => [page.path, page]));
+  const selected = [];
+  const seen = new Set();
+  const missing = [];
+  for (const raw of paths) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) continue;
+    const normalized = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    const page = byPath.get(normalized) || (!normalized.endsWith('/') ? byPath.get(`${normalized}/`) : undefined);
+    if (!page) {
+      missing.push(normalized);
+    } else if (!seen.has(page.path)) {
+      seen.add(page.path);
+      selected.push(page);
+    }
+  }
+  if (missing.length) throw new Error(`Unknown page path(s): ${missing.join(', ')}`);
+  return selected;
+}
+
 export async function importProject(project, client, site, {
-  write = false, status, stateDirectory = path.join(projectRoot, '.gefei/state'), onProgress = () => {},
+  write = false, status, concurrency = 6, paths, stateDirectory = path.join(projectRoot, '.gefei/state'), onProgress = () => {},
 } = {}) {
+  const startedAt = Date.now();
   if (status !== undefined && !['draft', 'ready', 'off'].includes(status)) throw new Error('Import status must be draft, ready or off');
+  const targetPages = selectPages(project.pages, paths);
   const current = await client.call('get_site', { site });
   const remote = current.site || current;
   const siteId = remote.id;
@@ -41,11 +87,19 @@ export async function importProject(project, client, site, {
   const stateFile = path.join(stateDirectory, `${identity}.json`);
   let state = { assets: {}, theme: {}, pages: {} };
   try { state = JSON.parse(await readFile(stateFile, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const saveState = async () => {
-    await mkdir(stateDirectory, { recursive: true });
-    const temporary = `${stateFile}.tmp`;
-    await writeFile(temporary, JSON.stringify(state, null, 2) + '\n');
-    await rename(temporary, stateFile);
+  state.assets ||= {};
+  state.theme ||= {};
+  state.pages ||= {};
+  let saveQueue = Promise.resolve();
+  const saveState = () => {
+    const snapshot = JSON.stringify(state, null, 2) + '\n';
+    saveQueue = saveQueue.then(async () => {
+      await mkdir(stateDirectory, { recursive: true });
+      const temporary = `${stateFile}.tmp`;
+      await writeFile(temporary, snapshot);
+      await rename(temporary, stateFile);
+    });
+    return saveQueue;
   };
   const themeVersions = {};
   const pageVersions = {};
@@ -54,7 +108,7 @@ export async function importProject(project, client, site, {
   const savedMapping = Object.fromEntries(project.assets
     .filter((asset) => state.assets[asset.path]?.sha256 === asset.sha256)
     .map((asset) => [asset.path, state.assets[asset.path].url]));
-  for (const name of Object.keys(project.theme)) {
+  await mapPool(Object.keys(project.theme), concurrency, async (name) => {
     const latest = await readOptional(client, 'theme_read', { site, path: name });
     const file = latest?.file || latest;
     const sha = file?.sha;
@@ -62,8 +116,8 @@ export async function importProject(project, client, site, {
     if (latest && !sha) throw new Error(`theme_read returned no revision for ${name}`);
     if (state.theme[name] && state.theme[name] !== sha && file?.content !== substitute(project.theme[name], savedMapping)) throw new Error(`Remote theme changed since the last import ${name}. Read and merge that version before importing again.`);
     themeVersions[name] = sha || 'new';
-  }
-  for (const page of project.pages) {
+  });
+  await mapPool(targetPages, concurrency, async (page) => {
     const latest = await readOptional(client, 'page_read', { site, path: page.path });
     remotePages[page.path] = latest?.page || latest;
     const revision = (latest?.page || latest)?.updated_at;
@@ -72,33 +126,58 @@ export async function importProject(project, client, site, {
     const sameContent = matchesPage(remotePages[page.path], expected);
     if (state.pages[page.path] && state.pages[page.path] !== revision && !sameContent) throw new Error(`Remote page changed since the last import ${page.path}. Read and merge that version before importing again.`);
     pageVersions[page.path] = revision || 0;
-  }
-  const plan = { target: { id: siteId, domain: remote.domain }, write, theme: Object.keys(project.theme), pages: project.pages.map((page) => page.path), assets: project.assets.length };
+  });
+  const plan = { target: { id: siteId, domain: remote.domain }, write, theme: Object.keys(project.theme), pages: targetPages.map((page) => page.path), assets: project.assets.length };
   if (!write) return plan;
 
   onProgress('Uploading assets');
   const mapping = {};
-  let upload;
+  let uploadedAssets = 0;
+  let skippedAssets = 0;
+  const pendingAssets = [];
   for (const asset of project.assets) {
     const saved = state.assets[asset.path];
-    if (saved?.sha256 === asset.sha256) { mapping[asset.path] = saved.url; continue; }
-    upload ||= await client.call('asset_upload_url', { site, note: 'Game wiki template artwork' });
-    const uploadUrl = new URL(upload.upload_url || upload.url);
-    if (uploadUrl.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(uploadUrl.hostname)) throw new Error('Asset upload URL must use HTTPS');
-    uploadUrl.searchParams.set('name', path.basename(asset.path));
-    uploadUrl.searchParams.set('note', asset.note);
-    const response = await fetch(uploadUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60_000), body: await readFile(asset.absoluteFile) });
-    if (!response.ok) throw new Error(`Asset upload failed HTTP ${response.status}`);
-    const result = await response.json();
-    if (result.error || !result.url?.startsWith('/_a/')) throw new Error(`Asset upload returned no asset path for ${asset.file}`);
-    mapping[asset.path] = result.url;
-    state.assets[asset.path] = { sha256: asset.sha256, url: result.url };
-    await saveState();
+    if (saved?.sha256 === asset.sha256) {
+      mapping[asset.path] = saved.url;
+      skippedAssets++;
+    } else {
+      pendingAssets.push(asset);
+    }
+  }
+  if (pendingAssets.length) {
+    const upload = await client.call('asset_upload_url', { site, note: 'Game wiki template artwork' });
+    const baseUploadUrl = new URL(upload.upload_url || upload.url);
+    if (baseUploadUrl.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(baseUploadUrl.hostname)) throw new Error('Asset upload URL must use HTTPS');
+    await mapPool(pendingAssets, concurrency, async (asset) => {
+      const uploadUrl = new URL(baseUploadUrl.href);
+      uploadUrl.searchParams.set('name', path.basename(asset.path));
+      uploadUrl.searchParams.set('note', asset.note);
+      const response = await fetch(uploadUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60_000), body: await readFile(asset.absoluteFile) });
+      if (!response.ok) throw new Error(`Asset upload failed HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.error || !result.url?.startsWith('/_a/')) throw new Error(`Asset upload returned no asset path for ${asset.file}`);
+      mapping[asset.path] = result.url;
+      state.assets[asset.path] = { sha256: asset.sha256, url: result.url };
+      uploadedAssets++;
+      await saveState();
+    });
   }
   const brand = project.assets.find((asset) => asset.brand);
-  if (brand && state.brand !== mapping[brand.path]) {
-    await client.call('brand_set', { site, icon_asset: mapping[brand.path] });
-    state.brand = mapping[brand.path];
+  const shareAsset = project.assets.find((asset) => asset.share);
+  const shareKey = shareAsset
+    ? mapping[shareAsset.path]
+    : (project.shareSvg ? sha256(`${project.shareSvg}\n${project.shareAlt || ''}`) : undefined);
+  const brandChanged = Boolean(brand && state.brand !== mapping[brand.path]);
+  const shareChanged = Boolean(shareKey && state.share !== shareKey);
+  if (brandChanged || shareChanged) {
+    const brandArgs = { site };
+    if (brand) brandArgs.icon_asset = mapping[brand.path];
+    if (shareAsset) brandArgs.share_asset = mapping[shareAsset.path];
+    else if (project.shareSvg) brandArgs.share_svg = project.shareSvg;
+    if (project.shareAlt && (shareAsset || project.shareSvg)) brandArgs.share_alt = project.shareAlt;
+    await client.call('brand_set', brandArgs);
+    if (brand) state.brand = mapping[brand.path];
+    if (shareKey) state.share = shareKey;
     await saveState();
   }
 
@@ -114,21 +193,27 @@ export async function importProject(project, client, site, {
   const settingsChanged = Object.entries(settings).some(([key, value]) => !isDeepStrictEqual(latestSettings[key], value));
   if (settingsChanged || ['name', 'locale', 'type', 'brief'].some((key) => latestRemote[key] !== siteUpdate[key])) await client.call('update_site', siteUpdate);
   onProgress('Writing theme files');
-  for (const [name, content] of Object.entries(project.theme)) {
+  let writtenThemes = 0;
+  let skippedThemes = 0;
+  await mapPool(Object.entries(project.theme), concurrency, async ([name, content]) => {
     const desired = substitute(content, mapping);
     if (remoteThemes[name]?.content === desired) {
       state.theme[name] = themeVersions[name];
+      skippedThemes++;
       await saveState();
-      continue;
+      return;
     }
     const result = await client.call('theme_put', { site, path: name, content: desired, base_sha: themeVersions[name] });
     const latest = result.sha ? result : await client.call('theme_read', { site, path: name });
     state.theme[name] = (latest.file || latest).sha;
     if (!state.theme[name]) throw new Error(`Theme revision missing after writing ${name}`);
+    writtenThemes++;
     await saveState();
-  }
+  });
   onProgress('Writing draft pages');
-  for (const page of project.pages) {
+  let writtenPages = 0;
+  let skippedPages = 0;
+  await mapPool(targetPages, concurrency, async (page) => {
     const { source, ...pageData } = substitute(page, mapping);
     const currentPage = remotePages[page.path];
     // Content imports preserve the owner's readiness and scheduling decisions.
@@ -137,14 +222,29 @@ export async function importProject(project, client, site, {
     const samePage = matchesPage(currentPage, pageData);
     if (samePage && (!status || status === currentPage.status)) {
       state.pages[page.path] = pageVersions[page.path];
+      skippedPages++;
       await saveState();
-      continue;
+      return;
     }
     await client.call('page_upsert', args);
     const latest = await client.call('page_read', { site, path: page.path });
     state.pages[page.path] = (latest.page || latest).updated_at;
     if (!Number.isFinite(state.pages[page.path])) throw new Error(`Page revision missing after writing ${page.path}`);
+    writtenPages++;
     await saveState();
-  }
-  return { ...plan, draftWritten: true };
+  });
+  return {
+    ...plan,
+    draftWritten: true,
+    stats: {
+      concurrency,
+      uploadedAssets,
+      skippedAssets,
+      writtenThemes,
+      skippedThemes,
+      writtenPages,
+      skippedPages,
+      durationMs: Date.now() - startedAt,
+    },
+  };
 }

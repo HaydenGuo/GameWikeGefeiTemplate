@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadProject, auditProject, renderPage } from '../lib/project.mjs';
+import { loadProject, auditProject, renderPage, projectRoot } from '../lib/project.mjs';
 import { routeRequest } from '../worker.mjs';
 
 const project = await loadProject();
@@ -39,4 +41,20 @@ test('native engine renders the migration slots without changing the source body
   const html404 = engine.render(engine.parse(project.theme['layout.html']), data404, { slots: { content: content404 } });
   assert.ok(html404.includes(project.notFound.content.source_head));
   assert.ok(html404.includes(`<body${project.notFound.content.body_attributes}>`));
+});
+
+test('export includes homepage home_type, post dates, share SVG, and normalized ImageMetadata components', async () => {
+  const home = project.pages.find((page) => page.path === '/');
+  assert.equal(home?.content?.home_type, 'index');
+  const posts = project.pages.filter((page) => page.kind === 'post');
+  assert.ok(posts.length > 0);
+  assert.ok(posts.some((post) => /^\d{4}-\d{2}-\d{2}$/.test(post.content?.published || '')));
+  assert.ok(posts.some((post) => /^\d{4}-\d{2}-\d{2}$/.test(post.content?.modified || '')));
+  assert.ok(project.shareSvg.includes('<svg') && project.shareSvg.includes('width="1200"') && project.shareSvg.includes('height="630"'));
+  assert.ok(project.shareAlt.length > 0);
+  for (const rel of ['src/components/home/PlayerDecisionGuide.astro', 'src/components/home/ExploreModules.astro']) {
+    const source = await readFile(path.join(projectRoot, rel), 'utf8');
+    assert.ok(source.includes("import('astro').ImageMetadata"), `${rel} should type ImageMetadata`);
+    assert.ok(source.includes('typeof ') && source.includes('.src'), `${rel} should normalize ImageMetadata to .src`);
+  }
 });

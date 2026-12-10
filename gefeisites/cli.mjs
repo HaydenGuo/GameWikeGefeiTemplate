@@ -3,14 +3,138 @@ import { readFile, stat, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadProject, auditProject, renderPage, projectRoot } from './lib/project.mjs';
-import { McpClient } from './lib/mcp.mjs';
+import { McpClient, resolveMcpCredentials } from './lib/mcp.mjs';
 import { importProject } from './lib/import.mjs';
 import { assetRoutes } from './lib/routes.mjs';
+import { migrateLegacySite } from './lib/migrate.mjs';
+import { runEngineCheck, syncRedirects, runLaunchPipeline } from './lib/launch.mjs';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { port: { type: 'string', default: '4336' }, site: { type: 'string' }, zone: { type: 'string' }, status: { type: 'string' }, write: { type: 'boolean', default: false }, original: { type: 'boolean', default: false } } });
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    port: { type: 'string', default: '4336' },
+    site: { type: 'string' },
+    zone: { type: 'string' },
+    status: { type: 'string' },
+    write: { type: 'boolean', default: false },
+    original: { type: 'boolean', default: false },
+    concurrency: { type: 'string', default: '6' },
+    only: { type: 'string' },
+    endpoint: { type: 'string' },
+    from: { type: 'string' },
+    domain: { type: 'string' },
+    name: { type: 'string' },
+    repo: { type: 'string' },
+    'dry-run': { type: 'boolean', default: false },
+    'keep-showcase': { type: 'boolean', default: false },
+    'accept-warning': { type: 'string' },
+    'urls-file': { type: 'string' },
+    'redirects-file': { type: 'string' },
+    apply: { type: 'boolean', default: false },
+    'point-dns': { type: 'boolean', default: false },
+    'bind-domain': { type: 'boolean', default: false },
+    pvuv: { type: 'boolean', default: false },
+    'email-to': { type: 'string' },
+    'email-local': { type: 'string', default: 'contact' },
+    inbox: { type: 'boolean', default: false },
+    'media-sync': { type: 'boolean', default: false },
+    publish: { type: 'boolean', default: false },
+    note: { type: 'string' },
+    indexnow: { type: 'boolean', default: false },
+  },
+});
+
+function parseCsv(value) {
+  return value ? value.split(',').map((item) => item.trim()).filter(Boolean) : undefined;
+}
+
+async function createConnectedClient(endpointOption) {
+  const { endpoint, token } = resolveMcpCredentials({ endpoint: endpointOption });
+  const client = new McpClient(endpoint, token);
+  await client.initialize();
+  return client;
+}
+
+async function readUrlsFile(filePath) {
+  if (!filePath) return [];
+  const raw = await readFile(path.resolve(filePath), 'utf8');
+  if (filePath.endsWith('.json')) {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('URLs JSON file must contain an array of strings');
+    return parsed.map((item) => String(item).trim()).filter(Boolean);
+  }
+  return raw.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
+}
+
+async function readRedirectsFile(filePath) {
+  if (!filePath) return [];
+  const parsed = JSON.parse(await readFile(path.resolve(filePath), 'utf8'));
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === 'object') {
+    return Object.entries(parsed).map(([from, to]) => ({ from, to: String(to) }));
+  }
+  throw new Error('Redirects JSON file must contain an array of {from, to} or an object map');
+}
+
 async function main() {
-  const project = await loadProject();
   const command = positionals[0];
+
+  if (command === 'migrate') {
+    const result = await migrateLegacySite({
+      fromDir: values.from,
+      domain: values.domain,
+      name: values.name,
+      repoUrl: values.repo,
+      dryRun: values['dry-run'],
+      keepInteractiveShowcase: values['keep-showcase'],
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  if (command === 'engine-check') {
+    if (!values.site) throw new Error('Use --site <site-id-or-domain>');
+    const client = await createConnectedClient(values.endpoint);
+    const acceptedWarnings = parseCsv(values['accept-warning']);
+    const result = await runEngineCheck(client, values.site, acceptedWarnings ? { acceptedWarnings } : {});
+    console.log(JSON.stringify(result, null, 2));
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (command === 'redirects') {
+    if (!values.site) throw new Error('Use --site <site-id-or-domain>');
+    const urls = await readUrlsFile(values['urls-file']);
+    const redirects = await readRedirectsFile(values['redirects-file']);
+    const client = await createConnectedClient(values.endpoint);
+    const result = await syncRedirects(client, values.site, { urls, redirects, write: values.write });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  if (command === 'launch') {
+    if (!values.site) throw new Error('Use --site <site-id-or-domain>');
+    const client = await createConnectedClient(values.endpoint);
+    const acceptedWarnings = parseCsv(values['accept-warning']);
+    const result = await runLaunchPipeline(client, values.site, {
+      apply: values.apply,
+      pointDns: values['point-dns'],
+      bindDomain: values['bind-domain'],
+      pvuv: values.pvuv,
+      emailTo: values['email-to'],
+      emailLocal: values['email-local'],
+      inbox: values.inbox,
+      mediaSync: values['media-sync'],
+      publish: values.publish,
+      publishNote: values.note,
+      indexNow: values.indexnow,
+      ...(acceptedWarnings ? { acceptedWarnings } : {}),
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  const project = await loadProject();
   if (command === 'routes') {
     const assetPaths = JSON.parse(await readFile(path.join(project.source, 'asset-paths.json'), 'utf8'));
     const config = JSON.parse(await readFile(path.join(projectRoot, 'gefeisites/wrangler.jsonc'), 'utf8'));
@@ -24,13 +148,20 @@ async function main() {
   if (command === 'check') { console.log(JSON.stringify(await auditProject(project), null, 2)); return; }
   if (command === 'import') {
     if (!values.site) throw new Error('Use --site <site-id-or-domain>');
-    if (!process.env.GEFEISITES_MCP_URL || !process.env.GEFEISITES_MCP_TOKEN) throw new Error('Set GEFEISITES_MCP_URL and GEFEISITES_MCP_TOKEN in the process environment');
-    const client = new McpClient(process.env.GEFEISITES_MCP_URL, process.env.GEFEISITES_MCP_TOKEN);
-    await client.initialize();
+    const client = await createConnectedClient(values.endpoint);
     await client.call('get_guide', { part: 'toc' });
-    console.log(JSON.stringify(await importProject(project, client, values.site, { write: values.write, status: values.status }), null, 2)); return;
+    const concurrency = Number.parseInt(values.concurrency, 10);
+    if (!Number.isFinite(concurrency) || concurrency < 1) throw new Error('Use a positive integer for --concurrency');
+    const paths = parseCsv(values.only);
+    console.log(JSON.stringify(await importProject(project, client, values.site, {
+      write: values.write,
+      status: values.status,
+      concurrency,
+      paths,
+    }), null, 2));
+    return;
   }
-  if (command !== 'preview') throw new Error('Use check, routes --site <hostname>, preview [--original] [--port 4336], or import --site <id> [--write]');
+  if (command !== 'preview') throw new Error('Use check, routes, preview, import, migrate, engine-check, redirects, or launch');
   const dist = path.join(projectRoot, 'dist');
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.pf_fragment': 'application/octet-stream', '.pf_index': 'application/octet-stream', '.pf_meta': 'application/octet-stream' };
   const server = createServer(async (request, response) => {

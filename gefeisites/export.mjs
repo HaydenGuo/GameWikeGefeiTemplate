@@ -41,7 +41,10 @@ export function splitDocument(html) {
     .replace(/<script\b(?=[^>]*type=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<link\b(?=[^>]*rel=["'](?:canonical|alternate|icon|apple-touch-icon|manifest)["'])[^>]*>/gi, '');
   const documentTail = html.slice(body.index + body[0].length);
-  return { head, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex') };
+  const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
+  const published = normalizeDate(metadata('article:published_time'));
+  const modified = normalizeDate(metadata('article:modified_time'));
+  return { head, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
 }
 
 export async function exportSite() {
@@ -56,11 +59,22 @@ export async function exportSite() {
       const pathname = new URL(image).pathname;
       if (files.includes(pathname.slice(1))) image = pathname;
     } catch { /* Relative source image paths already use the target site. */ }
+    const pagePath = name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`;
     const page = {
-      path: name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`,
+      path: pagePath,
       kind: /^(?:privacy(?:-policy)?|terms(?:-of-service)?|copyright|refund(?:-policy)?)\/index\.html$/.test(name) ? 'legal' : source.article ? 'post' : 'page', template: 'page.html', title: source.title,
       description: source.description, noindex: source.noindex,
-      content: { html: source.body, source_head: source.presentationHead, document_tail: source.documentTail, html_attributes: source.htmlAttributes, body_attributes: source.bodyAttributes, image },
+      content: {
+        html: source.body,
+        source_head: source.presentationHead,
+        document_tail: source.documentTail,
+        html_attributes: source.htmlAttributes,
+        body_attributes: source.bodyAttributes,
+        image,
+        ...(pagePath === '/' ? { home_type: 'index' } : {}),
+        ...(source.published ? { published: source.published } : {}),
+        ...(source.modified ? { modified: source.modified } : {}),
+      },
       source: { file: name, document_sha256: hash(html), body_sha256: hash(source.body), head_sha256: hash(source.presentationHead), tail_sha256: hash(source.documentTail) },
     };
     if (name === '404.html') { notFound = page; continue; }
