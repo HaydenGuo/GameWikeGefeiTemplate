@@ -50,6 +50,7 @@
     "gefei:engine-check": "node gefeisites/cli.mjs engine-check",
     "gefei:redirects": "node gefeisites/cli.mjs redirects",
     "gefei:launch": "node gefeisites/cli.mjs launch",
+    "gefei:ab": "node gefeisites/cli.mjs ab",
     "gefei:routes": "node gefeisites/cli.mjs routes",
     "gefei:preview": "node gefeisites/cli.mjs preview",
     "gefei:export": "node gefeisites/export.mjs",

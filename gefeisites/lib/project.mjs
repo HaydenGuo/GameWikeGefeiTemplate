@@ -95,11 +95,15 @@ export async function loadProject(source = defaultSource) {
   return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt };
 }
 
+const AB_RUNNER = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
+
 export function renderPage(project, page) {
   const escape = (text = '') => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(page.title)}</title><meta name="description" content="${escape(page.description)}">`;
   const content = page.content;
-  return `<!DOCTYPE html>\n<html${content.html_attributes}>\n<head>${head}${content.source_head}</head>\n<body${content.body_attributes}>${content.html}</body>${content.document_tail}`;
+  const abHead = content.ab_css ? `<style data-gf-ab-css>${content.ab_css}</style>` : '';
+  const abBody = content.ab_patch ? `<script type="application/json" id="gf-ab-patch">${content.ab_patch}</script>${AB_RUNNER}` : '';
+  return `<!DOCTYPE html>\n<html${content.html_attributes}>\n<head>${head}${content.source_head}${abHead}</head>\n<body${content.body_attributes}>${content.html}${abBody}</body>${content.document_tail}`;
 }
 
 export async function auditProject(project) {

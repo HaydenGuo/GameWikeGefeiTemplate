@@ -8,6 +8,14 @@ import { importProject } from './lib/import.mjs';
 import { assetRoutes } from './lib/routes.mjs';
 import { migrateLegacySite } from './lib/migrate.mjs';
 import { runEngineCheck, syncRedirects, runLaunchPipeline } from './lib/launch.mjs';
+import {
+  buildArmPatch,
+  createExperiment,
+  putExperimentArm,
+  listExperiments,
+  getExperimentReport,
+  endExperiment,
+} from './lib/experiment.mjs';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -41,6 +49,21 @@ const { values, positionals } = parseArgs({
     publish: { type: 'boolean', default: false },
     note: { type: 'string' },
     indexnow: { type: 'boolean', default: false },
+    'skip-default-funnel': { type: 'boolean', default: false },
+    key: { type: 'string' },
+    path: { type: 'string' },
+    goal: { type: 'string' },
+    hypothesis: { type: 'string' },
+    'min-exposures': { type: 'string' },
+    metric: { type: 'string' },
+    arm: { type: 'string' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    template: { type: 'string' },
+    css: { type: 'string' },
+    'patch-file': { type: 'string' },
+    period: { type: 'string' },
+    result: { type: 'string' },
   },
 });
 
@@ -121,6 +144,7 @@ async function main() {
       pointDns: values['point-dns'],
       bindDomain: values['bind-domain'],
       pvuv: values.pvuv,
+      skipDefaultFunnel: values['skip-default-funnel'],
       emailTo: values['email-to'],
       emailLocal: values['email-local'],
       inbox: values.inbox,
@@ -132,6 +156,63 @@ async function main() {
     });
     console.log(JSON.stringify(result, null, 2));
     return;
+  }
+
+  if (command === 'ab') {
+    const action = positionals[1];
+    if (!values.site) throw new Error('Use --site <site-id-or-domain>');
+    const client = await createConnectedClient(values.endpoint);
+    if (action === 'create') {
+      const minExposures = values['min-exposures'] !== undefined ? Number.parseInt(values['min-exposures'], 10) : undefined;
+      if (minExposures !== undefined && !Number.isFinite(minExposures)) throw new Error('Use an integer for --min-exposures');
+      console.log(JSON.stringify(await createExperiment(client, values.site, {
+        key: values.key,
+        path: values.path,
+        goal: values.goal,
+        hypothesis: values.hypothesis,
+        minExposures,
+        metric: values.metric,
+      }), null, 2));
+      return;
+    }
+    if (action === 'arm') {
+      const fileInput = values['patch-file'] ? JSON.parse(await readFile(path.resolve(values['patch-file']), 'utf8')) : {};
+      const patch = buildArmPatch({
+        ...fileInput,
+        ...(values.title !== undefined ? { title: values.title } : {}),
+        ...(values.description !== undefined ? { description: values.description } : {}),
+        ...(values.template !== undefined ? { template: values.template } : {}),
+        ...(values.css !== undefined ? { css: values.css } : {}),
+      });
+      console.log(JSON.stringify(await putExperimentArm(client, values.site, {
+        key: values.key,
+        arm: values.arm,
+        patch,
+        note: values.note,
+      }), null, 2));
+      return;
+    }
+    if (action === 'list') {
+      console.log(JSON.stringify(await listExperiments(client, values.site), null, 2));
+      return;
+    }
+    if (action === 'report') {
+      console.log(JSON.stringify(await getExperimentReport(client, values.site, {
+        experiment: values.key,
+        period: values.period,
+        goal: values.goal,
+        metric: values.metric,
+      }), null, 2));
+      return;
+    }
+    if (action === 'end') {
+      console.log(JSON.stringify(await endExperiment(client, values.site, {
+        key: values.key,
+        result: values.result,
+      }), null, 2));
+      return;
+    }
+    throw new Error('Use ab create|arm|list|report|end');
   }
 
   const project = await loadProject();

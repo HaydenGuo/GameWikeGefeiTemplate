@@ -69,11 +69,17 @@ pnpm gefei:check
 # 3. 核对老站 URL 与批量写入 301 跳转
 pnpm gefei:redirects -- --site your-game.example --urls-file old-urls.txt --redirects-file redirects.json --write
 
-# 4. 引擎翻页体检、查看或执行全 MCP 上线（不带 --apply 仅只读检查）
+# 4. 引擎翻页体检、查看或执行全 MCP 上线（不带 --apply 仅只读检查；--pvuv 会自动建立维基默认漏斗）
 pnpm gefei:engine-check -- --site your-game.example
 pnpm gefei:launch -- --site your-game.example --apply --bind-domain --pvuv --email-to you@gmail.com --inbox --media-sync --publish --indexnow
 
-# 5. 参数化无头浏览器健康检查
+# 5. PVUV 与 A/B 自适应测试（默认按路径选 homepage_nav_click / wiki_deep_read 为 goal，支持轻量 ab_css / ab_patch 覆盖）
+pnpm gefei:ab -- create --site your-game.example --key hero_cta --path / --hypothesis "更明确的主 CTA 提升导航点击"
+pnpm gefei:ab -- arm --site your-game.example --key hero_cta --arm variant_b --patch-file ab-variant.json --note "调整主按钮文案与配色"
+pnpm gefei:ab -- report --site your-game.example --key hero_cta --period 7d
+pnpm gefei:ab -- end --site your-game.example --key hero_cta --result "variant_b 胜出"
+
+# 6. 参数化无头浏览器健康检查
 pnpm gefei:verify -- --base-url http://127.0.0.1:4336 --check-canonical
 ```
 

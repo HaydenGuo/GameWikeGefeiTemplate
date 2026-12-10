@@ -11,25 +11,35 @@ export interface HomepageClickPayload {
 export interface HomepageAnalyticsTarget {
   __awAnalyticsReady?: boolean;
   gtag?: (...args: unknown[]) => void;
+  pvuv?: (...args: unknown[]) => void;
 }
 
 declare global {
   interface Window extends HomepageAnalyticsTarget {}
 }
 
-/** Send a homepage navigation event only after the consent-gated GA loader is ready. */
+/** Send a homepage navigation event to GA (when consented) and GeFeiSites PVUV (when present). */
 export function trackHomepageClick(
   target: HomepageAnalyticsTarget,
   payload: HomepageClickPayload,
 ): boolean {
-  if (!target.__awAnalyticsReady || typeof target.gtag !== 'function') return false;
-
-  target.gtag('event', HOMEPAGE_CLICK_EVENT, {
+  const data = {
     slot: payload.slot,
     item: payload.item,
     target_path: payload.targetPath,
     variant: payload.variant,
     locale: payload.locale,
-  });
-  return true;
+  };
+  let sent = false;
+
+  if (target.__awAnalyticsReady && typeof target.gtag === 'function') {
+    target.gtag('event', HOMEPAGE_CLICK_EVENT, data);
+    sent = true;
+  }
+  if (typeof target.pvuv === 'function') {
+    target.pvuv('event', HOMEPAGE_CLICK_EVENT, data);
+    sent = true;
+  }
+
+  return sent;
 }

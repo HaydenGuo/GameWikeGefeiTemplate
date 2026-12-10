@@ -41,11 +41,33 @@ test('native engine renders the migration slots without changing the source body
   const html404 = engine.render(engine.parse(project.theme['layout.html']), data404, { slots: { content: content404 } });
   assert.ok(html404.includes(project.notFound.content.source_head));
   assert.ok(html404.includes(`<body${project.notFound.content.body_attributes}>`));
+
+  const home = project.pages[0];
+  const controlHtml = engine.render(engine.parse(project.theme['layout.html']), { content: home.content, site: { data: project.site.settings.data } }, { slots: { head: '', content: home.content.html, body_end: '' } });
+  assert.ok(!controlHtml.includes('data-gf-ab-css') && !controlHtml.includes('id="gf-ab-patch"'));
+  const variantHtml = engine.render(engine.parse(project.theme['layout.html']), {
+    content: { ...home.content, ab_css: 'h1{color:red}', ab_patch: '{"text":{"h1":"Variant"}}' },
+    site: { data: project.site.settings.data },
+  }, { slots: { head: '', content: home.content.html, body_end: '' } });
+  assert.ok(variantHtml.includes('<style data-gf-ab-css>h1{color:red}</style>'));
+  assert.ok(variantHtml.includes('<script type="application/json" id="gf-ab-patch">{"text":{"h1":"Variant"}}</script>'));
+  assert.ok(variantHtml.includes('data-gf-ab-runner'));
+  assert.ok(variantHtml.endsWith(home.content.document_tail));
 });
 
-test('export includes homepage home_type, post dates, share SVG, and normalized ImageMetadata components', async () => {
+test('export includes homepage home_type, post dates, share SVG, PVUV bridge, A/B slot, and normalized ImageMetadata components', async () => {
   const home = project.pages.find((page) => page.path === '/');
   assert.equal(home?.content?.home_type, 'index');
+  for (const eventName of ['homepage_nav_click', 'wiki_search_use', 'wiki_toc_click', 'wiki_deep_read']) {
+    assert.ok(home.content.html.includes(eventName), `Homepage HTML missing PVUV event ${eventName}`);
+  }
+  assert.ok(!renderPage(project, home).includes('gf-ab-patch'));
+  const variantRendered = renderPage(project, {
+    ...home,
+    content: { ...home.content, ab_css: 'body{}', ab_patch: '{"text":{"h1":"B"}}' },
+  });
+  assert.ok(variantRendered.includes('<style data-gf-ab-css>body{}</style>'));
+  assert.ok(variantRendered.includes('id="gf-ab-patch"'));
   const posts = project.pages.filter((page) => page.kind === 'post');
   assert.ok(posts.length > 0);
   assert.ok(posts.some((post) => /^\d{4}-\d{2}-\d{2}$/.test(post.content?.published || '')));

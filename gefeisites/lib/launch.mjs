@@ -1,3 +1,20 @@
+export const DEFAULT_WIKI_FUNNEL = {
+  name: 'Wiki engagement: Home -> Navigation -> Deep Read',
+  steps: [
+    { type: 'page', value: '/', label: 'Homepage' },
+    { type: 'event', value: 'homepage_nav_click', label: 'Homepage Click' },
+    { type: 'event', value: 'wiki_deep_read', label: 'Article Deep Read' },
+  ],
+};
+
+export async function ensureDefaultWikiFunnel(client, site, funnel = DEFAULT_WIKI_FUNNEL) {
+  return client.call('pvuv_funnel_save', {
+    site,
+    name: funnel.name,
+    steps: funnel.steps,
+  });
+}
+
 function chunk(items, size) {
   const batches = [];
   for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
@@ -68,6 +85,7 @@ export async function runLaunchPipeline(client, site, options = {}) {
     pointDns = false,
     bindDomain = false,
     pvuv = false,
+    skipDefaultFunnel = false,
     emailTo,
     emailLocal = 'contact',
     inbox = false,
@@ -87,7 +105,12 @@ export async function runLaunchPipeline(client, site, options = {}) {
   if (apply) {
     if (pointDns) steps.domain_point_to_cloudflare = await client.call('domain_point_to_cloudflare', { site: siteId });
     if (bindDomain) steps.domain_bind = await client.call('domain_bind', { site: siteId });
-    if (pvuv) steps.pvuv_connect = await client.call('pvuv_connect', { site: siteId });
+    if (pvuv) {
+      steps.pvuv_connect = await client.call('pvuv_connect', { site: siteId });
+      if (!skipDefaultFunnel) {
+        steps.pvuv_funnel = await ensureDefaultWikiFunnel(client, siteId);
+      }
+    }
     if (emailTo) {
       steps.email_routing = await client.call('email_routing', {
         site: siteId,

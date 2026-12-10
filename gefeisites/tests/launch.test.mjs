@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { McpClient } from '../lib/mcp.mjs';
-import { runEngineCheck, syncRedirects, runLaunchPipeline } from '../lib/launch.mjs';
+import { DEFAULT_WIKI_FUNNEL, runEngineCheck, syncRedirects, runLaunchPipeline } from '../lib/launch.mjs';
 
 async function mockLaunchEngine({ checkErrors = 0 } = {}) {
   const calls = [];
@@ -117,11 +117,24 @@ test('runLaunchPipeline performs zero writes unless apply=true and blocks publis
     assert.ok(live.steps.domain_point_to_cloudflare);
     assert.ok(live.steps.domain_bind);
     assert.ok(live.steps.pvuv_connect);
+    assert.ok(live.steps.pvuv_funnel);
+    const funnelCall = cleanEngine.calls.find((c) => c.name === 'pvuv_funnel_save');
+    assert.equal(funnelCall.args.name, DEFAULT_WIKI_FUNNEL.name);
+    assert.deepEqual(funnelCall.args.steps, DEFAULT_WIKI_FUNNEL.steps);
     assert.ok(live.steps.email_routing);
     assert.ok(live.steps.inbox_setup);
     assert.ok(live.steps.media_sync);
     assert.ok(live.published);
     assert.ok(live.indexNow);
+
+    const beforeSkip = cleanEngine.calls.filter((c) => c.name === 'pvuv_funnel_save').length;
+    const skippedFunnel = await runLaunchPipeline(cleanEngine.client, 'wiki.example', {
+      apply: true,
+      pvuv: true,
+      skipDefaultFunnel: true,
+    });
+    assert.equal(skippedFunnel.steps.pvuv_funnel, undefined);
+    assert.equal(cleanEngine.calls.filter((c) => c.name === 'pvuv_funnel_save').length, beforeSkip);
   } finally {
     await cleanEngine.close();
   }
