@@ -150,7 +150,7 @@ const jsonLd = [
                       {cover ? (
                         <ArticleCover src={cover} title={entry.data.title} alt={entry.data.title} class="aspect-video w-full transition duration-300 group-hover:scale-[1.02]" />
                       ) : (
-                        <img src={fallbackImage} alt={entry.data.title} class="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
+                        <img src={fallbackImage} alt={entry.data.title} width="400" height="225" class="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
                       )}
                       <div class="p-5">
                         <h2 class="font-semibold leading-snug">{entry.data.title}</h2>

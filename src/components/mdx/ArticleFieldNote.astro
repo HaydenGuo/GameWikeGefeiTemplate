@@ -23,7 +23,7 @@ const mediaClassName = image ? 'article-field-note--has-media' : 'article-field-
   <div class="article-field-note__anchor">
     {image ? (
       <div class={`article-field-note__thumb article-field-note__thumb--${imageOrientation}`}>
-        <img class="article-field-note__image" src={image} alt={imageAlt ?? title} loading="lazy" decoding="async" />
+        <img class="article-field-note__image" src={image} alt={imageAlt ?? title} width="240" height="160" loading="lazy" decoding="async" />
       </div>
     ) : (
       <Icon name={safeIcon} class="article-field-note__icon" aria-hidden="true" />

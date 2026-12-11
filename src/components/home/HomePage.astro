@@ -379,6 +379,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
             <img
               src={hero.coverImage}
               alt={hero.coverAlt ?? `${site.game.name} official game cover`}
+              width="1280"
+              height="720"
               class="block h-auto w-full transition duration-300 group-hover:scale-[1.02]"
               loading="eager"
               decoding="async"
@@ -573,7 +575,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
           >
             {closingCtaFrames.map((src) => (
               <div class="home-closing-cta-slide" style={`flex-basis: ${100 / closingCtaFrames.length}%; min-width: ${100 / closingCtaFrames.length}%;`}>
-                <img src={src} alt="" loading="eager" decoding="async" />
+                <img src={src} alt="" width="1280" height="720" loading="eager" decoding="async" />
               </div>
             ))}
           </div>

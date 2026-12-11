@@ -21,6 +21,7 @@ const { locale, pathFor, availableLocales } = Astro.props;
 const switchLocales = availableLocales ?? locales;
 ---
 
+{switchLocales.length > 1 && (
 <details class="relative">
   <summary
     class="inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium text-foreground transition hover:bg-muted"
@@ -45,3 +46,4 @@ const switchLocales = availableLocales ?? locales;
     }
   </div>
 </details>
+)}

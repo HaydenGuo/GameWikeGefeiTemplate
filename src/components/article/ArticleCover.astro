@@ -28,7 +28,7 @@ const {
 
 <div class:list={['relative overflow-hidden rounded-md', className]}>
   {typeof src === 'string' ? (
-    <img src={src} alt={alt} loading="lazy" decoding="async" class="h-full w-full object-cover" />
+    <img src={src} alt={alt} width="400" height="225" loading="lazy" decoding="async" class="h-full w-full object-cover" />
   ) : (
     <Image
       src={src}

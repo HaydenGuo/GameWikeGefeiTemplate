@@ -60,7 +60,7 @@ const { highlights } = Astro.props;
           {h.badge && (
             <span
               class:list={[
-                'ml-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium',
+                'ml-2 shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium',
                 h.badge.toLowerCase().includes('expire') || h.badge.toLowerCase().includes('ended')
                   ? 'bg-red-500/15 text-red-700 dark:text-red-300'
                   : 'bg-green-500/15 text-green-800 dark:text-green-300',

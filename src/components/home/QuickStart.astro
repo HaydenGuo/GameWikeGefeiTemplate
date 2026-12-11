@@ -57,7 +57,7 @@ const open = sharedStrings.open ?? 'Open';
           {card.image ? (
             <div class:list={['home-start-art', index === 0 ? 'absolute inset-0 -z-20' : 'relative w-[38%] shrink-0 overflow-hidden']}>
               {typeof card.image === 'string' ? (
-                <img src={card.image} alt={card.title} class="h-full w-full object-cover" loading="lazy" />
+                <img src={card.image} alt={card.title} width="400" height="225" class="h-full w-full object-cover" loading="lazy" />
               ) : (
                 <Image src={card.image} alt={card.title} class="h-full w-full object-cover" loading="lazy" />
               )}
