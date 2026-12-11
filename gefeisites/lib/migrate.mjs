@@ -126,7 +126,13 @@ export async function migrateLegacySite({
     const destFile = assertInside(targetRoot, path.join(targetRoot, 'src/config', filename));
     if (!dryRun) {
       await mkdir(path.dirname(destFile), { recursive: true });
-      await cp(srcFile, destFile, { force: true });
+      if (filename === 'navigation.ts') {
+        const navText = await readFile(srcFile, 'utf8');
+        const normalizedNav = navText.replaceAll('@hb-game-wiki/template/lib/navigation-mode', '~/lib/navigation-mode');
+        await writeFile(destFile, normalizedNav, 'utf8');
+      } else {
+        await cp(srcFile, destFile, { force: true });
+      }
     }
     copiedConfigs.push(`src/config/${filename}`);
   }
@@ -134,11 +140,12 @@ export async function migrateLegacySite({
   // Sync legacy components that do not exist in the target template (e.g. custom MDX widgets).
   const copiedComponents = [];
   const virtualTargetFiles = new Set();
-  const legacyComponentsDir = path.join(legacyRoot, 'src/components');
-  if (existsSync(legacyComponentsDir)) {
+  for (const relBase of ['src/components', 'src/content/components']) {
+    const legacyComponentsDir = path.join(legacyRoot, relBase);
+    if (!existsSync(legacyComponentsDir)) continue;
     const legacyComponentFiles = await listFilesRecursive(legacyComponentsDir);
     for (const rel of legacyComponentFiles) {
-      const destFile = assertInside(targetRoot, path.join(targetRoot, 'src/components', rel));
+      const destFile = assertInside(targetRoot, path.join(targetRoot, relBase, rel));
       if (existsSync(destFile)) continue;
       if (!dryRun) {
         await mkdir(path.dirname(destFile), { recursive: true });
@@ -146,7 +153,7 @@ export async function migrateLegacySite({
       } else {
         virtualTargetFiles.add(path.resolve(destFile));
       }
-      copiedComponents.push(`src/components/${rel}`);
+      copiedComponents.push(`${relBase}/${rel}`);
     }
   }
 
@@ -162,15 +169,16 @@ export async function migrateLegacySite({
   }
 
   const copiedAssets = [];
-  const legacyArticleAssets = path.join(legacyRoot, 'src/assets/articles');
-  if (existsSync(legacyArticleAssets)) {
-    const destArticleAssets = assertInside(targetRoot, path.join(targetRoot, 'src/assets/articles'));
+  for (const assetSubdir of ['src/assets/articles', 'src/assets/branding']) {
+    const legacyAssetDir = path.join(legacyRoot, assetSubdir);
+    if (!existsSync(legacyAssetDir)) continue;
+    const destAssetDir = assertInside(targetRoot, path.join(targetRoot, assetSubdir));
     if (!dryRun) {
-      await rm(destArticleAssets, { recursive: true, force: true });
-      await mkdir(path.dirname(destArticleAssets), { recursive: true });
-      await cp(legacyArticleAssets, destArticleAssets, { recursive: true, force: true });
+      await rm(destAssetDir, { recursive: true, force: true });
+      await mkdir(path.dirname(destAssetDir), { recursive: true });
+      await cp(legacyAssetDir, destAssetDir, { recursive: true, force: true });
     }
-    copiedAssets.push('src/assets/articles');
+    copiedAssets.push(assetSubdir);
   }
   const legacyPublicDir = path.join(legacyRoot, 'public');
   if (existsSync(legacyPublicDir)) {

@@ -27,11 +27,26 @@ const ui = getUi(locale);
 const nav = ui.nav as Record<string, string>;
 const shared = ui.shared as unknown as Record<string, any>;
 const overview = (
-  ui.overview as Record<string, { overviewTitle: string; overviewDescription: string }>
+  ui.overview as Record<
+    string,
+    {
+      overviewTitle: string;
+      overviewDescription: string;
+      overviewIntro?: string;
+      overviewSections?: Array<{
+        heading: string;
+        body: string;
+        linkLabel?: string;
+        href?: string;
+      }>;
+    }
+  >
 )[category];
 const navItem = NAVIGATION_CONFIG.find((n) => n.key === category);
 
 const title = overview?.overviewTitle ?? nav[category] ?? category;
+const overviewIntro = overview?.overviewIntro;
+const overviewSections = overview?.overviewSections ?? [];
 // Localized default (locale JSON shared.defaultListDescription) — a hardcoded
 // English sentence here would leak into every locale the moment a fork adds
 // a 5th category without an overview entry.
@@ -127,7 +142,28 @@ const jsonLd = [
         <h1 class="text-3xl font-extrabold tracking-tight">{title}</h1>
       </div>
       <p class="mt-2 max-w-2xl text-muted-foreground">{description}</p>
+      {overviewIntro && (
+        <p class="mt-4 max-w-3xl text-base leading-7 text-foreground/90">{overviewIntro}</p>
+      )}
     </header>
+
+    {
+      overviewSections.length > 0 && (
+        <section class="grid gap-4 sm:grid-cols-2" aria-label={`${title} overview`}>
+          {overviewSections.map((sec) => (
+            <div class="rounded-lg border bg-card p-5">
+              <h2 class="text-lg font-bold tracking-tight text-foreground">{sec.heading}</h2>
+              <p class="mt-2 text-sm leading-6 text-muted-foreground">{sec.body}</p>
+              {sec.href && sec.linkLabel && (
+                <a href={sec.href} class="mt-3 inline-flex text-sm font-medium text-nav hover:underline">
+                  {sec.linkLabel}
+                </a>
+              )}
+            </div>
+          ))}
+        </section>
+      )
+    }
 
     {
       entries.length === 0 ? (

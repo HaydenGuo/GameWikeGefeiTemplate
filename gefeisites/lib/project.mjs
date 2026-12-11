@@ -104,6 +104,170 @@ export async function loadProject(source = defaultSource) {
   return { site, pages, notFound, theme, source, assets, shareSvg, shareAlt, searchIndex, assetsSha256 };
 }
 
+function stripCssComments(css = '') {
+  return String(css).replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+function unescapeCssIdent(ident = '') {
+  return ident.replace(/\\([0-9a-fA-F]{1,6}\s?|.)/g, (_, esc) => {
+    if (/^[0-9a-fA-F]/.test(esc)) {
+      const code = parseInt(esc.trim(), 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : esc;
+    }
+    return esc;
+  });
+}
+
+function splitTopLevelCss(css = '') {
+  const blocks = [];
+  let i = 0;
+  const n = css.length;
+  while (i < n) {
+    while (i < n && /\s/.test(css[i])) i++;
+    if (i >= n) break;
+    const start = i;
+    let inQuote = null;
+    while (i < n) {
+      const ch = css[i];
+      if (inQuote) {
+        if (ch === '\\') i += 2;
+        else {
+          if (ch === inQuote) inQuote = null;
+          i++;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        inQuote = ch;
+        i++;
+        continue;
+      }
+      if (ch === '{' || ch === ';') break;
+      i++;
+    }
+    if (i >= n) break;
+    if (css[i] === ';') {
+      blocks.push({ type: 'at', raw: css.slice(start, i + 1).trim() });
+      i++;
+      continue;
+    }
+    const prelude = css.slice(start, i).trim();
+    i++;
+    const bodyStart = i;
+    let depth = 1;
+    inQuote = null;
+    while (i < n && depth > 0) {
+      const ch = css[i];
+      if (inQuote) {
+        if (ch === '\\') i += 2;
+        else {
+          if (ch === inQuote) inQuote = null;
+          i++;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        inQuote = ch;
+        i++;
+        continue;
+      }
+      if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      i++;
+    }
+    const body = css.slice(bodyStart, Math.max(bodyStart, i - 1));
+    blocks.push({ type: 'block', prelude, body });
+  }
+  return blocks;
+}
+
+function splitSelectors(selectorText = '') {
+  const out = [];
+  let start = 0;
+  let paren = 0;
+  let bracket = 0;
+  let quote = null;
+  for (let i = 0; i < selectorText.length; i++) {
+    const ch = selectorText[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') paren++;
+    else if (ch === ')' && paren > 0) paren--;
+    else if (ch === '[') bracket++;
+    else if (ch === ']' && bracket > 0) bracket--;
+    else if (ch === ',' && paren === 0 && bracket === 0) {
+      out.push(selectorText.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  const tail = selectorText.slice(start).trim();
+  if (tail) out.push(tail);
+  return out;
+}
+
+function isSelectorUsed(selector, usedTokens) {
+  if (/^(:root|html|body|\*|::?before|::?after|::backdrop|@)/.test(selector)) return true;
+  const stripped = selector
+    .replace(/(?<!\\)\[(?:[^\]\\]|\\.)*\]/g, '')
+    .replace(/:(?:where|is|not|has)\([^)]*\)/g, '');
+  const classes = [...stripped.matchAll(/\.((?:\\.|[A-Za-z0-9_-])+)/g)].map((m) => unescapeCssIdent(m[1]));
+  const ids = [...stripped.matchAll(/#((?:\\.|[A-Za-z0-9_-])+)/g)].map((m) => unescapeCssIdent(m[1]));
+  for (const cls of classes) {
+    if (cls === 'dark' || cls === 'black') continue;
+    if (!usedTokens.has(cls)) return false;
+  }
+  for (const id of ids) {
+    if (!usedTokens.has(id)) return false;
+  }
+  return true;
+}
+
+function pruneCssBlock(cssText, usedTokens, seenRules = new Set()) {
+  const rawBlocks = [];
+  for (const item of splitTopLevelCss(cssText)) {
+    if (item.type === 'at') {
+      if (!seenRules.has(item.raw)) {
+        seenRules.add(item.raw);
+        rawBlocks.push(item.raw);
+      }
+      continue;
+    }
+    const { prelude, body } = item;
+    if (/^@(?:keyframes|-webkit-keyframes|font-face|property)\b/i.test(prelude)) {
+      const normalized = `${prelude} {\n  ${body.trim()}\n}`;
+      if (!seenRules.has(normalized)) {
+        seenRules.add(normalized);
+        rawBlocks.push(normalized);
+      }
+    } else if (/^@(?:media|supports|layer|container)\b/i.test(prelude)) {
+      const inner = pruneCssBlock(body, usedTokens, new Set());
+      if (inner.trim()) {
+        const normalized = `${prelude} {\n${inner}\n}`;
+        if (!seenRules.has(normalized)) {
+          seenRules.add(normalized);
+          rawBlocks.push(normalized);
+        }
+      }
+    } else {
+      const keptSelectors = splitSelectors(prelude).filter((sel) => isSelectorUsed(sel, usedTokens));
+      if (keptSelectors.length > 0) {
+        const selectorKey = keptSelectors.join(', ');
+        const normalizedBody = body.trim();
+        const sig = `${selectorKey}::${normalizedBody}`;
+        if (!seenRules.has(sig)) {
+          seenRules.add(sig);
+          rawBlocks.push(`${selectorKey} {\n  ${normalizedBody}\n}`);
+        }
+      }
+    }
+  }
+  return rawBlocks.join('\n');
+}
+
 export async function collectPureEngineResources(project, distDir = path.join(projectRoot, 'dist')) {
   const MAX_ASSET_BYTES = 5 * 1024 * 1024;
   const stylesheetHrefs = [];
@@ -114,8 +278,34 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   const imagePaths = new Set();
   const unsupportedAssets = new Set();
   const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
+  const usedTokens = new Set([
+    'dark', 'black', 'broken', 'copied', 'active', 'open', 'is-open',
+    'pagefind-ui__result-link', 'pagefind-ui__result-title',
+    'pagefind-ui__result-excerpt', 'pagefind-ui__result-nested', 'pagefind-ui__result-tags',
+    'pagefind-ui__result-tag', 'pagefind-ui__loading', 'pagefind-ui__message',
+    'pagefind-ui__button', 'pagefind-ui__search-input', 'pagefind-ui__search-clear',
+    'sr-only', 'prose', 'prose-lg', 'prose-invert',
+  ]);
 
-  const scanText = (text = '') => {
+  const collectTokens = (text = '') => {
+    const str = String(text);
+    for (const match of str.matchAll(/class(?:Name)?\s*=\s*["']([^"']+)["']/gi)) {
+      for (const tok of match[1].split(/\s+/)) {
+        if (tok) usedTokens.add(tok);
+      }
+    }
+    for (const match of str.matchAll(/[A-Za-z0-9_:\/.\[\]-]{2,}/g)) {
+      usedTokens.add(match[0]);
+    }
+  };
+
+  if (project.theme && typeof project.theme === 'object') {
+    for (const tpl of Object.values(project.theme)) {
+      if (typeof tpl === 'string') collectTokens(tpl);
+    }
+  }
+
+  const scanAssets = (text = '') => {
     for (const match of String(text).matchAll(/\/(?:_astro|images)\/[^"')\s<>]+\.(?:webp|png|jpe?g|gif|svg|avif)/gi)) {
       imagePaths.add(match[0]);
     }
@@ -124,8 +314,13 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     }
   };
 
+  const scanText = (text = '') => {
+    collectTokens(text);
+    scanAssets(text);
+  };
+
   const scanScripts = (text = '') => {
-    for (const match of String(text).matchAll(/<script\b[^>]*src=["'](\/_astro\/[^"']+\.js)["'][^>]*><\/script>/gi)) {
+    for (const match of String(text).matchAll(/<script\b[^>]*src=["'](\/(?:_astro|scripts)\/[^"']+\.js(?:\?[^"']*)?)["'][^>]*><\/script>/gi)) {
       const href = match[1];
       if (href && !scriptSet.has(href)) {
         scriptSet.add(href);
@@ -143,24 +338,28 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
         stylesheetHrefs.push(href);
       }
     }
+    scanText(page.content?.html_attributes);
+    scanText(page.content?.body_attributes);
     scanText(head);
     scanText(page.content?.html);
     scanScripts(head);
     scanScripts(page.content?.html);
     scanScripts(page.content?.document_tail);
     if (typeof page.content?.image === 'string' && page.content.image.startsWith('/')) {
-      scanText(page.content.image);
+      scanAssets(page.content.image);
     }
   }
 
   for (const href of scriptHrefs) {
-    const jsPath = path.resolve(distDir, `.${href}`);
+    const cleanHref = href.split('?')[0];
+    const jsPath = path.resolve(distDir, `.${cleanHref}`);
     try {
       const js = await readFile(jsPath, 'utf8');
       if (/\bimport\s+[\s\S]*?\bfrom\b|\bimport\s*['"]/.test(js)) {
         unsupportedAssets.add(href);
       } else {
         inlinedScripts[href] = js.replace(/<\/script/gi, '<\\/script');
+        collectTokens(js);
       }
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
@@ -173,11 +372,13 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     try {
       const css = await readFile(cssPath, 'utf8');
       cssChunks.push(`/* ${href} */\n${css}`);
-      scanText(css);
+      scanAssets(css);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
   }
+
+  const prunedCss = pruneCssBlock(stripCssComments(cssChunks.join('\n')), usedTokens);
 
   const existingPaths = new Set((project.assets || []).map((asset) => asset.path));
   const imageAssets = [];
@@ -204,7 +405,7 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   }
 
   return {
-    styleCss: cssChunks.join('\n'),
+    styleCss: prunedCss,
     strippedStylesheets: stylesheetHrefs,
     inlinedScripts,
     imageAssets,

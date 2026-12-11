@@ -97,12 +97,96 @@ function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
   let result = String(html);
   for (const [href, code] of Object.entries(inlinedScripts)) {
     const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const tag = href.startsWith('/scripts/')
+      ? `<script data-gf-deferred-script>\n${code}\n</script>`
+      : `<script type="module">\n${code}\n</script>`;
     result = result.replace(
       new RegExp(`<script\\b[^>]*src=["']${escaped}["'][^>]*><\\/script>`, 'gi'),
-      () => `<script type="module">\n${code}\n</script>`,
+      () => tag,
     );
   }
   return result;
+}
+
+const CHUNK_LOADER_SCRIPT = `<script>(function(){var el=document.querySelector('[data-gf-chunks]');if(!el)return;var m=location.pathname.match(/^(\\/_preview\\/[^/]+)/);var pfx=m?m[1]:'';var urls=el.getAttribute('data-gf-chunks').split(',').filter(Boolean).map(function(u){return pfx+u;});Promise.all(urls.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});})).then(function(parts){var h=parts.map(function(p){return p.html||'';}).join('');if(pfx)h=h.replace(/([\"'])(\\/_a\\/)/g,'$1'+pfx+'$2');el.outerHTML=h;(window.__gfRunAfterChunks||[]).forEach(function(fn){try{fn();}catch(e){console.error(e);}});}).catch(function(e){console.error(e);el.textContent='Failed to load page sections.';});})();</script>`;
+
+function sliceUtf8Chunks(str, maxBytes = 160_000) {
+  const chunks = [];
+  let start = 0;
+  while (start < str.length) {
+    let end = Math.min(str.length, start + maxBytes);
+    while (end > start && Buffer.byteLength(str.slice(start, end), 'utf8') > maxBytes) {
+      end -= Math.max(1, Math.floor((end - start) * 0.1));
+    }
+    chunks.push(str.slice(start, end));
+    start = end;
+  }
+  return chunks;
+}
+
+function findChunkBoundaries(html = '') {
+  const mainMatch = /<main\b[^>]*>/i.exec(html);
+  const searchFrom = mainMatch ? mainMatch.index + mainMatch[0].length : 0;
+  const keepBudget = 240_000;
+  let extractStart = -1;
+  // Prefer a top-level closing tag boundary after keeping an initial readable slice.
+  for (const tag of ['</section>', '</details>', '</article>', '</div>']) {
+    const idx = html.indexOf(tag, Math.min(html.length, searchFrom + Math.min(keepBudget, Math.floor(html.length * 0.25))));
+    if (idx > searchFrom) {
+      extractStart = idx + tag.length;
+      break;
+    }
+  }
+  if (extractStart < 0) return null;
+
+  let extractEnd = html.length;
+  const tailMarkers = ['<script data-gf-deferred-script>', '</main>', '<footer'];
+  for (const marker of tailMarkers) {
+    const idx = html.indexOf(marker, extractStart);
+    if (idx > extractStart && idx < extractEnd) {
+      extractEnd = idx;
+    }
+  }
+  if (extractEnd - extractStart < 40_000) return null;
+  return { extractStart, extractEnd };
+}
+
+async function offloadOversizedHtml(pagePath, pageData, client, site) {
+  const html = pageData.content?.html;
+  if (!html || Buffer.byteLength(JSON.stringify(pageData.content), 'utf8') <= 460_000) {
+    return pageData;
+  }
+  const bounds = findChunkBoundaries(html);
+  if (!bounds) return pageData;
+  const { extractStart, extractEnd } = bounds;
+  const slugPrefix = (pagePath || 'page').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'home';
+  const extracted = html.slice(extractStart, extractEnd);
+  const slices = sliceUtf8Chunks(extracted, 160_000);
+  const chunkUrls = [];
+  for (let i = 0; i < slices.length; i++) {
+    const key = `${slugPrefix}-${i + 1}`;
+    await client.call('data_put', {
+      site,
+      collection: 'page-chunks',
+      items: [{ key, value: { html: slices[i] } }],
+    });
+    chunkUrls.push(`/_d/page-chunks/${key}`);
+  }
+  let nextHtml = html.slice(0, extractStart)
+    + `<div data-gf-chunks="${chunkUrls.join(',')}" class="my-6 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">Loading remaining page sections…</div>`
+    + html.slice(extractEnd);
+  nextHtml = nextHtml.replace(
+    /<script data-gf-deferred-script>([\s\S]*?)<\/script>/g,
+    (_, code) => `<script>window.__gfRunAfterChunks=window.__gfRunAfterChunks||[];window.__gfRunAfterChunks.push(function(){${code}});</script>`,
+  );
+  nextHtml += CHUNK_LOADER_SCRIPT;
+  return {
+    ...pageData,
+    content: {
+      ...pageData.content,
+      html: nextHtml,
+    },
+  };
 }
 
 export async function importProject(project, client, site, {
@@ -241,22 +325,41 @@ export async function importProject(project, client, site, {
     }
   }
   if (pendingAssets.length) {
-    const upload = await client.call('asset_upload_url', { site, note: 'Game wiki template artwork' });
-    const baseUploadUrl = new URL(upload.upload_url || upload.url);
-    if (baseUploadUrl.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(baseUploadUrl.hostname)) throw new Error('Asset upload URL must use HTTPS');
-    await mapPool(pendingAssets, concurrency, async (asset) => {
-      const uploadUrl = new URL(baseUploadUrl.href);
-      uploadUrl.searchParams.set('name', path.basename(asset.path));
-      uploadUrl.searchParams.set('note', asset.note);
-      const response = await fetch(uploadUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60_000), body: await readFile(asset.absoluteFile) });
-      if (!response.ok) throw new Error(`Asset upload failed HTTP ${response.status}`);
-      const result = await response.json();
-      if (result.error || !result.url?.startsWith('/_a/')) throw new Error(`Asset upload returned no asset path for ${asset.file}`);
-      mapping[asset.path] = result.url;
-      state.assets[asset.path] = { sha256: asset.sha256, url: result.url };
-      uploadedAssets++;
-      await saveState();
-    });
+    const CHUNK_SIZE = 45;
+    for (let offset = 0; offset < pendingAssets.length; offset += CHUNK_SIZE) {
+      const chunk = pendingAssets.slice(offset, offset + CHUNK_SIZE);
+      const upload = await client.call('asset_upload_url', { site, note: 'Game wiki template artwork' });
+      const baseUploadUrl = new URL(upload.upload_url || upload.url);
+      if (baseUploadUrl.protocol !== 'https:' && !['127.0.0.1', 'localhost'].includes(baseUploadUrl.hostname)) throw new Error('Asset upload URL must use HTTPS');
+      await mapPool(chunk, concurrency, async (asset) => {
+        const uploadUrl = new URL(baseUploadUrl.href);
+        uploadUrl.searchParams.set('name', path.basename(asset.path));
+        uploadUrl.searchParams.set('note', asset.note);
+        let response;
+        let lastError;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          try {
+            lastError = null;
+            response = await fetch(uploadUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60_000), body: await readFile(asset.absoluteFile) });
+            if (response.status !== 429 && response.status < 500) break;
+          } catch (err) {
+            lastError = err;
+            response = null;
+          }
+          const retryAfter = Number(response?.headers?.get?.('retry-after')) || 0;
+          const waitMs = Math.min(20_000, Math.max(retryAfter * 1000, 2000 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, waitMs));
+        }
+        if (lastError) throw lastError;
+        if (!response || !response.ok) throw new Error(`Asset upload failed HTTP ${response?.status}`);
+        const result = await response.json();
+        if (result.error || !result.url?.startsWith('/_a/')) throw new Error(`Asset upload returned no asset path for ${asset.file}`);
+        mapping[asset.path] = result.url;
+        state.assets[asset.path] = { sha256: asset.sha256, url: result.url };
+        uploadedAssets++;
+        await saveState();
+      });
+    }
   }
   const brand = effectiveAssets.find((asset) => asset.brand);
   const shareAsset = effectiveAssets.find((asset) => asset.share);
@@ -331,7 +434,9 @@ export async function importProject(project, client, site, {
   let writtenPages = 0;
   let skippedPages = 0;
   await mapPool(targetPages, concurrency, async (page) => {
-    const { source, ...pageData } = substitute(page, mapping);
+    const substituted = substitute(page, mapping);
+    const { source, ...rawPageData } = substituted;
+    const pageData = pureEngine ? await offloadOversizedHtml(page.path, rawPageData, client, site) : rawPageData;
     const currentPage = remotePages[page.path];
     // Content imports preserve the owner's readiness and scheduling decisions.
     const content = { ...currentPage?.content, ...pageData.content };

@@ -7,6 +7,7 @@
  */
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import FaqSection from '~/components/home/FaqSection.astro';
+import JsonLd from '~/components/seo/JsonLd.astro';
 import { defaultLocale, locales } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { faqPageJsonLd, simpleBreadcrumbJsonLd } from '~/lib/seo';
@@ -17,8 +18,9 @@ const ui = getUi(locale);
 const faq = (ui.home as any)?.faq ?? { title: 'FAQ', items: [] };
 const faqPath = localizePath('/faq', locale);
 const alternates = languageAlternates((loc) => localizePath('/faq', loc), locales);
+const faqSchema = faq.items?.length > 0 ? faqPageJsonLd(faq.items) : null;
 const jsonLd = [
-  ...(faq.items?.length > 0 ? [faqPageJsonLd(faq.items)] : []),
+  ...(faqSchema ? [faqSchema] : []),
   simpleBreadcrumbJsonLd({ pageLabel: faq.title, path: faqPath, locale, homeLabel: (ui.nav as Record<string, string>).home }),
 ];
 ---
@@ -30,5 +32,6 @@ const jsonLd = [
   alternates={alternates}
   jsonLd={jsonLd}
 >
+  {faqSchema && <JsonLd data={faqSchema} />}
   <FaqSection title={faq.title} description={faq.description} items={faq.items} />
 </LocaleLayout>

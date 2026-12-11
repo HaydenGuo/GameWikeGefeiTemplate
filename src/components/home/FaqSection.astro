@@ -11,6 +11,10 @@ import { Icon } from 'astro-icon/components';
 interface FaqItem {
   question: string;
   answer: string;
+  link?: {
+    label: string;
+    href: string;
+  };
 }
 
 interface Props {
@@ -35,7 +39,16 @@ const { title, description, items = [] } = Astro.props;
             {item.question}
             <Icon name="lucide:chevron-down" class="h-4 w-4 transition group-open:rotate-180" />
           </summary>
-          <div class="px-4 pb-4 text-sm text-muted-foreground">{item.answer}</div>
+          <div class="space-y-2 px-4 pb-4 text-sm text-muted-foreground">
+            <p>{item.answer}</p>
+            {item.link?.href && item.link?.label && (
+              <p>
+                <a href={item.link.href} class="font-medium text-nav hover:underline">
+                  {item.link.label}
+                </a>
+              </p>
+            )}
+          </div>
         </details>
       ))
     }
