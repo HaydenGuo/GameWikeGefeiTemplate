@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadProject, auditProject, renderPage, projectRoot } from '../lib/project.mjs';
+import { loadProject, auditProject, auditPageQuality, renderPage, projectRoot } from '../lib/project.mjs';
 import { routeRequest } from '../worker.mjs';
 
 const project = await loadProject();
@@ -79,4 +79,28 @@ test('export includes homepage home_type, post dates, share SVG, PVUV bridge, A/
     assert.ok(source.includes("import('astro').ImageMetadata"), `${rel} should type ImageMetadata`);
     assert.ok(source.includes('typeof ') && source.includes('.src'), `${rel} should normalize ImageMetadata to .src`);
   }
+});
+
+test('auditPageQuality flags empty h2 sections, empty tbody, unbalanced parens, and placeholder copy', () => {
+  assert.deepEqual(
+    auditPageQuality({
+      path: '/bad/',
+      description: 'Truncated text (Mixed: 1',
+      content: { html: '<main><h2>Empty Section</h2><h2>Next</h2><p>TODO finish this</p><table><tbody></tbody></table></main>' },
+    }),
+    [
+      '/bad/: unbalanced parentheses in description',
+      '/bad/: empty <h2> section (Empty Section)',
+      '/bad/: empty <tbody></table>',
+      '/bad/: placeholder copy matched ((?<![A-Za-z0-9_])(?:TODO|TBD)(?![A-Za-z0-9_]))',
+    ],
+  );
+  assert.deepEqual(
+    auditPageQuality({
+      path: '/good/',
+      description: 'Verified Planet Zoo 2 guide (clean).',
+      content: { html: '<main><h2>Overview</h2><p>Real facts.</p><table><tbody><tr><td>ok</td></tr></tbody></table></main>' },
+    }),
+    [],
+  );
 });

@@ -223,7 +223,63 @@ export function renderPage(project, page) {
   return `<!DOCTYPE html>\n<html${content.html_attributes}>\n<head>${head}${content.source_head}${abHead}</head>\n<body${content.body_attributes}>${content.html}${abBody}</body>${content.document_tail}`;
 }
 
+const PLACEHOLDER_PATTERNS = [
+  /Check the official Zoopedia page for category-specific/i,
+  /\bLorem ipsum\b/i,
+  /(?<![A-Za-z0-9_])(?:TODO|TBD)(?![A-Za-z0-9_])/,
+];
+
+function stripHtmlText(fragment = '') {
+  return String(fragment).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function auditPageQuality(page) {
+  const issues = [];
+  const pagePath = page?.path || '<unknown>';
+  const desc = String(page?.description || '').trim();
+  const openParens = (desc.match(/\(/g) || []).length;
+  const closeParens = (desc.match(/\)/g) || []).length;
+  if (openParens !== closeParens) {
+    issues.push(`${pagePath}: unbalanced parentheses in description`);
+  }
+
+  const html = String(page?.content?.html || '');
+  const mainMatch = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  const scanHtml = mainMatch ? mainMatch[1] : html;
+
+  const h2Matches = [...scanHtml.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)];
+  for (let i = 0; i < h2Matches.length; i += 1) {
+    const start = h2Matches[i].index + h2Matches[i][0].length;
+    const end = i + 1 < h2Matches.length ? h2Matches[i + 1].index : scanHtml.length;
+    const between = scanHtml.slice(start, end);
+    if (!stripHtmlText(between) && !/<img\b|<svg\b/i.test(between)) {
+      issues.push(`${pagePath}: empty <h2> section (${stripHtmlText(h2Matches[i][1])})`);
+    }
+  }
+
+  for (const tbodyMatch of scanHtml.matchAll(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/gi)) {
+    if (!stripHtmlText(tbodyMatch[1])) {
+      issues.push(`${pagePath}: empty <tbody></table>`);
+    }
+  }
+
+  const plainText = stripHtmlText(scanHtml);
+  for (const pat of PLACEHOLDER_PATTERNS) {
+    if (pat.test(plainText)) {
+      issues.push(`${pagePath}: placeholder copy matched (${pat.source})`);
+    }
+  }
+  return issues;
+}
+
 export async function auditProject(project) {
+  const qualityIssues = [];
+  for (const page of project.pages) {
+    qualityIssues.push(...auditPageQuality(page));
+  }
+  if (qualityIssues.length) {
+    throw new Error(`Page quality gate failed:\n${qualityIssues.join('\n')}`);
+  }
   for (const page of [...project.pages, project.notFound]) {
     const original = splitDocument(await readFile(path.join(projectRoot, 'dist', page.source.file), 'utf8'));
     if (original.body !== page.content.html) throw new Error(`Body differs from source ${page.path}`);
