@@ -206,6 +206,14 @@ export async function migrateLegacySite({
       if (!keepInteractiveShowcase && !legacyExplicitShowcase && merged?.home?.interactiveShowcase && typeof merged.home.interactiveShowcase === 'object') {
         merged.home.interactiveShowcase.enabled = false;
       }
+      const legacyExplicitScene = legacyJson?.home?.hero?.scene?.enabled === true;
+      const hasHeroMedia = Boolean(
+        (typeof merged?.home?.hero?.videoId === 'string' && merged.home.hero.videoId.trim()) ||
+        (typeof merged?.home?.hero?.coverImage === 'string' && merged.home.hero.coverImage.trim()),
+      );
+      if (!legacyExplicitScene && hasHeroMedia && merged?.home?.hero?.scene && typeof merged.home.hero.scene === 'object') {
+        merged.home.hero.scene.enabled = false;
+      }
       const serialized = JSON.stringify(merged, null, 2) + '\n';
       mergedLocaleTexts.push(serialized);
       if (!dryRun) {

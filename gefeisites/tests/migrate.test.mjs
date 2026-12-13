@@ -153,3 +153,44 @@ test('migrateLegacySite syncs custom components, validates MDX imports, prunes u
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('migrateLegacySite disables template hero scene when legacy defines videoId without explicit scene opt-in', async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-migrate-scene-'));
+  const legacyDir = path.join(temp, 'legacy');
+  const targetDir = path.join(temp, 'target');
+  try {
+    await mkdir(path.join(legacyDir, 'src/config'), { recursive: true });
+    await mkdir(path.join(legacyDir, 'src/content/wiki/en/guides'), { recursive: true });
+    await mkdir(path.join(legacyDir, 'src/locales'), { recursive: true });
+    await writeFile(path.join(legacyDir, 'src/config/site.ts'), 'export const site = { name: "Zoo Wiki" };\n');
+    await writeFile(
+      path.join(legacyDir, 'src/locales/en.json'),
+      JSON.stringify({ home: { hero: { title: 'Zoo Wiki', videoId: 'fnw_niw9nzQ' } } }),
+    );
+
+    await mkdir(path.join(targetDir, 'src/config'), { recursive: true });
+    await mkdir(path.join(targetDir, 'src/locales'), { recursive: true });
+    await writeFile(
+      path.join(targetDir, 'src/locales/en.json'),
+      JSON.stringify({ home: { hero: { title: 'Template', scene: { enabled: true, image: '/bg.webp' } } } }),
+    );
+
+    await migrateLegacySite({ fromDir: legacyDir, targetDir });
+    const merged = JSON.parse(await readFile(path.join(targetDir, 'src/locales/en.json'), 'utf8'));
+    assert.equal(merged.home.hero.videoId, 'fnw_niw9nzQ');
+    assert.equal(merged.home.hero.scene.enabled, false);
+
+    // Explicit legacy scene.enabled === true is respected.
+    await writeFile(
+      path.join(legacyDir, 'src/locales/en.json'),
+      JSON.stringify({
+        home: { hero: { title: 'Zoo Wiki', videoId: 'fnw_niw9nzQ', scene: { enabled: true } } },
+      }),
+    );
+    await migrateLegacySite({ fromDir: legacyDir, targetDir });
+    const mergedExplicit = JSON.parse(await readFile(path.join(targetDir, 'src/locales/en.json'), 'utf8'));
+    assert.equal(mergedExplicit.home.hero.scene.enabled, true);
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+});
