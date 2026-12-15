@@ -30,7 +30,7 @@ const resolvedEmptyLabel = emptyLabel ?? labels.empty;
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
       <p class="text-xs font-semibold uppercase tracking-[0.16em] text-nav">{labels.eyebrow}</p>
-      <h3 class="mt-1 text-lg font-bold">{title}</h3>
+      <h2 class="mt-1 text-lg font-bold">{title}</h2>
     </div>
     <label class="flex items-center gap-2 text-sm text-muted-foreground">
       <span>{resolvedPrompt}</span>
@@ -43,7 +43,7 @@ const resolvedEmptyLabel = emptyLabel ?? labels.empty;
   <div class="mt-4 grid gap-3 md:grid-cols-2" data-decision-grid>
     {items.map((item) => (
       <article class="rounded-lg border border-border bg-background/70 p-4" data-decision-card data-match={item.value}>
-        <h4 class="font-semibold">{item.label}</h4>
+        <h3 class="font-semibold">{item.label}</h3>
         <p class="mt-2 text-sm font-medium text-foreground">{item.answer}</p>
         <p class="mt-2 text-sm text-muted-foreground">{item.detail}</p>
       </article>
