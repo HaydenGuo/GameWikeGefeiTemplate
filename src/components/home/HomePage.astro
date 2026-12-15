@@ -33,6 +33,7 @@ import { getUi } from '~/i18n/ui';
 import { extractFirstBodyImage, getArticleIndex, getRecentEntries, parseEntryId } from '~/lib/content';
 import { localizePath, listPath, detailPath } from '~/lib/url';
 import { resolveArticleImage } from '~/lib/article-images';
+import { faqPageJsonLd } from '~/lib/seo';
 
 interface Props {
   locale: Locale;
@@ -45,7 +46,7 @@ const ui = getUi(locale);
 const home = ui.home as any;
 const shared = ui.shared as unknown as Record<string, any>;
 
-const recent = await getRecentEntries(locale, 4);
+const recent = await getRecentEntries(locale, home.updates?.limit ?? 8);
 const articleEntries = await getArticleIndex(locale);
 const articleCountsByCategory = new Map<string, number>();
 for (const entry of articleEntries) {
@@ -100,6 +101,22 @@ if (decisionGuide.groups.some((group: any) => !Array.isArray(group?.directions) 
 const popular = home.popular ?? { quickLinks: [] };
 const explore = home.explore ?? { modules: [] };
 const closingCta = home.closingCta ?? {};
+interface EditorialSection {
+  heading: string;
+  paragraphs: string[];
+  links?: Array<{ label: string; href: string }>;
+}
+interface EditorialFaqItem {
+  question: string;
+  answer: string;
+}
+const editorial = (home.editorial ?? {}) as {
+  title?: string;
+  sections?: EditorialSection[];
+  faq?: EditorialFaqItem[];
+};
+const editorialSections = Array.isArray(editorial.sections) ? editorial.sections : [];
+const editorialFaq = Array.isArray(editorial.faq) ? editorial.faq : [];
 
 // Build category-aware cover candidates. Explicit locale artwork stays first;
 // article covers provide relevant alternatives when a card image is repeated.
@@ -244,7 +261,10 @@ type QuickLink = string | { label: string; href: string };
 // links look like "Most read" articles in a fresh build. Use published article
 // links as the honest local fallback; the optional API replaces these with real
 // seven-day view rankings after hydration.
-const articleFallbackLinks: QuickLink[] = recent.slice(0, 2).flatMap((entry) => {
+const recentEntryIds = new Set(recent.map((entry) => entry.id));
+const nonRecentFallbackEntries = articleEntries.filter((entry) => !recentEntryIds.has(entry.id));
+const fallbackSourceEntries = [...nonRecentFallbackEntries, ...recent];
+const articleFallbackLinks: QuickLink[] = fallbackSourceEntries.slice(0, 3).flatMap((entry) => {
   const parsed = parseEntryId(entry.id);
   return parsed
     ? [{ label: entry.data.title, href: detailPath(parsed.category, parsed.slug, locale) }]
@@ -267,8 +287,9 @@ const recentImageByEntryId = new Map(recentImageCards.map((card, index) => [card
 const configuredPopularLinks: QuickLink[] = Array.isArray(popular.quickLinks) ? popular.quickLinks : [];
 const trendingLinks: QuickLink[] = articleFallbackLinks.length > 0 ? articleFallbackLinks : configuredPopularLinks;
 const popularCardFallbacks = ['/images/home/boss-card.svg', '/images/home/items-card.svg', '/images/home/reference-card.svg'];
+const popularImageKeys = new Set<string>();
 const popularCardImages = assignDistinctImages(
-  trendingLinks.slice(0, 2).map((link: QuickLink, index: number) => ({
+  trendingLinks.slice(0, 3).map((link: QuickLink, index: number) => ({
     label: trendingLabel(link),
     candidates: [
       ...(popular.images?.[index] ? [popular.images[index]] : typeof link === 'string' ? [] : coversForHref(link.href)),
@@ -277,7 +298,7 @@ const popularCardImages = assignDistinctImages(
   })),
   [...allArticleCovers, ...genericHomeImages],
   'Trending cards',
-  recentAndTrendingImageKeys,
+  popularImageKeys,
 );
 function trendingHref(link: QuickLink): string | null {
   return typeof link === 'string' ? null : localizePath(link.href, locale);
@@ -312,7 +333,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   title={meta.title}
   description={meta.description}
   alternates={alternates}
-  jsonLd={jsonLd}
+  jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
   <section data-scene-hero={hero.scene?.enabled || undefined} style={hero.scene?.enabled ? `--hero-scene-image: url('${hero.scene.image}')` : undefined} class="relative flex min-h-[52vh] items-center overflow-hidden border-b border-border md:min-h-[68vh]">
@@ -453,13 +474,66 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     groups={decisionGuideGroups}
   />
 
-  {/* ───────────────────── Recent Updates + Trending ───────────────────── */}
   <InteractiveShowcase config={home.interactiveShowcase} locale={locale} />
 
+  {(editorialSections.length > 0 || editorialFaq.length > 0) && (
+    <section class="section border-t border-border" aria-labelledby={editorial.title ? 'home-editorial-title' : undefined}>
+      <div class="mx-auto max-w-4xl">
+        {editorial.title && (
+          <h2 id="home-editorial-title" class="home-section-title">{editorial.title}</h2>
+        )}
+        {editorialSections.length > 0 && (
+          <div class="mt-6 space-y-8">
+            {editorialSections.map((section, index) => (
+              <section aria-labelledby={`home-editorial-section-${index}`}>
+                <h3 id={`home-editorial-section-${index}`} class="text-xl font-bold tracking-tight">
+                  {section.heading}
+                </h3>
+                <div class="mt-3 space-y-4 text-base leading-7 text-foreground/90">
+                  {section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+                </div>
+                {Array.isArray(section.links) && section.links.length > 0 && (
+                  <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
+                    {section.links.map((link) => (
+                      <li>
+                        <a
+                          class="text-nav hover:underline"
+                          href={/^https?:\/\//i.test(link.href) ? link.href : localizePath(link.href, locale)}
+                          target={/^https?:\/\//i.test(link.href) ? '_blank' : undefined}
+                          rel={/^https?:\/\//i.test(link.href) ? 'noopener noreferrer' : undefined}
+                        >
+                          {link.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+        {editorialFaq.length > 0 && (
+          <div class="mt-8 space-y-2" data-faq-group>
+            {editorialFaq.map((item) => (
+              <details class="group rounded-md border bg-card">
+                <summary class="flex cursor-pointer list-none items-center justify-between p-4 font-medium">
+                  {item.question}
+                  <Icon name="lucide:chevron-down" class="h-4 w-4 transition group-open:rotate-180" />
+                </summary>
+                <div class="px-4 pb-4 text-sm text-muted-foreground">{item.answer}</div>
+              </details>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )}
+
+  {/* ───────────────────── Recent Updates + Trending ───────────────────── */}
   <section class="section border-t border-border">
-    <div class="grid gap-8 lg:grid-cols-3">
-      {/* Recent updates — 2/3 width on desktop. */}
-      <div class="lg:col-span-2">
+    <div class="space-y-12">
+      {/* Recent updates — full-width 4-column grid on desktop (2×4 for 8 cards). */}
+      <div>
         <div class="flex items-end justify-between gap-4 border-b border-border pb-3">
           <h2 class="home-section-title">{updates.title}</h2>
           <a
@@ -470,7 +544,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
             >{shared.browseAll}</a
           >
         </div>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {
             recent.length === 0 ? (
               <p class="text-sm text-muted-foreground">{shared.noArticles}</p>
@@ -504,13 +578,17 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         </div>
       </div>
 
-      {/* Trending — 1/3 width sidebar list. */}
+      {/* Popular — full-width 3-column row below Recent Updates. */}
       {trendingLinks.length > 0 && (
-        <aside>
-          <p class="text-sm font-semibold uppercase tracking-wider text-foreground">{popular.badge}</p>
-          <h2 class="mt-1 text-2xl font-bold">{popular.title}</h2>
-          <ul class="mt-4 space-y-2">
-            {trendingLinks.slice(0, 2).map((link: QuickLink, index: number) => {
+        <div class="border-t border-border pt-8">
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-nav">{popular.badge}</p>
+              <h2 class="mt-1 text-2xl font-bold">{popular.title}</h2>
+            </div>
+          </div>
+          <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {trendingLinks.slice(0, 3).map((link: QuickLink, index: number) => {
               const href = trendingHref(link);
               const label = trendingLabel(link);
               return (
@@ -542,7 +620,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
               );
             })}
           </ul>
-        </aside>
+        </div>
       )}
     </div>
   </section>
@@ -893,7 +971,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 
 {popularRuntimeEnabled && (
   <script is:inline define:vars={{ articleIndex }}>
-    // This request is emitted only when the Vercel Popular API is
+    // This request is emitted only when the Popular API is
     // explicitly enabled. Static deployments keep their build-time links.
     const index = articleIndex;
     const items = Array.from(document.querySelectorAll('[data-popular-item]'));
