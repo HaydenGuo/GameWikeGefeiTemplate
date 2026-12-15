@@ -331,7 +331,7 @@
     content: '';
     position: absolute;
     inset: -8%;
-    background-image: url('/images/hero.webp');
+    background-image: url('/images/hero.webp?v=1.1.1');
     background-position: center;
     background-size: cover;
     filter: blur(2px) saturate(0.95);
@@ -622,7 +622,7 @@ html[data-game-art-style="poster"] .game-art-wordmark {
   box-shadow: 0 6px 20px hsl(222 30% 20% / .05);
 }
 .home-steam-status { margin: 0; font-size: .875rem; color: hsl(var(--muted-foreground)); }
-.home-steam-grid[hidden], [data-home-steam-deal-card][hidden] { display: none !important; }
+.home-steam-grid[hidden], [data-home-steam-card][hidden], [data-home-steam-deal-card][hidden] { display: none !important; }
 
 /* A scene-led hero and depth feedback share the existing theme palette. */
 [data-scene-hero] { isolation: isolate; background: hsl(222 42% 9%); }

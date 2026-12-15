@@ -1414,7 +1414,7 @@ html.dark {
   content: '';
   position: absolute;
   inset: -8%;
-  background-image: url('/images/hero.webp');
+  background-image: url('/images/hero.webp?v=1.1.1');
   background-position: center;
   background-size: cover;
   filter: blur(2px) saturate(0.95);
@@ -1426,11 +1426,10 @@ html.dark {
 }
 
 .home-hero-backdrop::after {
-  display: none;
-}
-
-.dark .home-hero-backdrop::after {
-  display: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, rgb(8 13 24 / 0.9) 0%, rgb(8 13 24 / 0.72) 48%, rgb(8 13 24 / 0.36) 100%), linear-gradient(0deg, rgb(8 13 24 / 0.58) 0%, transparent 56%);
 }
 
 @keyframes home-hero-drift {
