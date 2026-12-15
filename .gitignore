@@ -36,8 +36,8 @@ src/assets/covers/.gen-covers-manifest.json
 # ZCode agent workspace
 .zcode/
 
-# Local Vercel tooling
-.vercel/
+# Local Cloudflare Wrangler tooling
+.wrangler/
 
 # Playwright MCP
 .playwright-mcp/
