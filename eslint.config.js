@@ -11,7 +11,7 @@ import astro from 'eslint-plugin-astro';
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'node_modules.stale-*/**', '.astro/**', '.vercel/**', '*.config.{js,ts,mjs}', 'tools/**'],
+    ignores: ['dist/**', 'node_modules/**', 'node_modules.stale-*/**', '.astro/**', '.wrangler/**', '*.config.{js,ts,mjs}', 'tools/**'],
   },
   // TypeScript files
   {

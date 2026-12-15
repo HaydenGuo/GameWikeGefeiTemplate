@@ -1,4 +1,4 @@
-import { site } from '../src/config/site';
+import { site } from '../../src/config/site';
 
 const REGION = 'US';
 const USER_AGENT = 'GameWikiTemplate/1.0 (https://github.com/HaydenGuo/GameWikiTemplate)';
@@ -14,9 +14,16 @@ const REDIS_POLL_MS = 200;
 
 type SharedPayload = { checkedAt?: string };
 
-function redisConfig(): { url: string; token: string } | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+export interface PagesEnv {
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
+}
+
+function redisConfig(env?: PagesEnv): { url: string; token: string } | null {
+  const rawUrl = env?.UPSTASH_REDIS_REST_URL ?? (typeof process !== 'undefined' ? process.env.UPSTASH_REDIS_REST_URL : undefined);
+  const rawToken = env?.UPSTASH_REDIS_REST_TOKEN ?? (typeof process !== 'undefined' ? process.env.UPSTASH_REDIS_REST_TOKEN : undefined);
+  const url = rawUrl?.trim();
+  const token = rawToken?.trim();
   return url && token ? { url: url.replace(/\/$/, ''), token } : null;
 }
 
@@ -58,14 +65,15 @@ function hasUsableSources(payload: SharedPayload): boolean {
 
 /**
  * Optional Upstash Redis cache provides a cross-instance refresh lock and
- * stale-on-refresh behavior. Without it, Vercel's shared CDN cache remains the
+ * stale-on-refresh behavior. Without it, Cloudflare's edge cache remains the
  * default; browser clients must use the canonical URL so CDN hits are reused.
  */
 export async function withSharedCache<T extends SharedPayload>(
   logicalKey: string,
   producer: () => Promise<T>,
+  env?: PagesEnv,
 ): Promise<T | null> {
-  const config = redisConfig();
+  const config = redisConfig(env);
   if (!config) return producer();
 
   const cacheKey = 'game-deals:v1:' + logicalKey;
@@ -498,7 +506,7 @@ function redirectToCanonical(request: Request, appId?: number): Response {
   });
 }
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(request: Request, env?: PagesEnv): Promise<Response> {
   const url = new URL(request.url);
   const rawAppId = (url.searchParams.get('appid') ?? '').trim();
   const appId = Number(rawAppId);
@@ -517,8 +525,10 @@ export async function GET(request: Request): Promise<Response> {
 
   const key = hasAppId ? 'appid:' + appId + ':' + REGION : 'popular:' + REGION;
   try {
-    const payload = await withSharedCache(key, () =>
-      hasAppId ? buildPayload(appId, gameTitle) : buildPopularPayload(),
+    const payload = await withSharedCache(
+      key,
+      () => (hasAppId ? buildPayload(appId, gameTitle) : buildPopularPayload()),
+      env,
     );
     if (!payload) {
       return new Response(JSON.stringify({ error: 'Game data is being refreshed. Retry shortly.' }), {
@@ -534,4 +544,8 @@ export async function GET(request: Request): Promise<Response> {
   } catch {
     return json({ error: 'Game data is temporarily unavailable.' }, 503, false);
   }
+}
+
+export async function onRequestGet(context: { request: Request; env?: PagesEnv }): Promise<Response> {
+  return GET(context.request, context.env);
 }

@@ -1,8 +1,8 @@
 {
   "name": "gamewike-gefei-template",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "type": "module",
-  "description": "GeFeiSites game wiki theme, content starter, local preview and MCP draft importer based on GameWikiSoleTemplate.",
+  "description": "Open-source game wiki site template. Astro + GeFeiSites / Cloudflare Pages. Static-first, fast, beginner-friendly.",
   "license": "MIT",
   "homepage": "https://github.com/HaydenGuo/GameWikeGefeiTemplate",
   "repository": {
@@ -14,7 +14,9 @@
   },
   "keywords": [
     "astro",
-    "vercel",
+    "cloudflare",
+    "cloudflare-pages",
+    "gefeisites",
     "game-wiki",
     "wiki-template",
     "seo",
@@ -33,7 +35,7 @@
   "scripts": {
     "preinstall": "node scripts/check-package-manager.mjs",
     "dev": "astro dev",
-    "dev:vercel": "vercel dev --local",
+    "dev:cf": "npx wrangler pages dev dist",
     "prebuild": "tsx scripts/generate-popular-slug-manifest.ts",
     "build": "astro build",
     "postbuild": "pagefind --site dist && node gefeisites/export.mjs",
@@ -77,7 +79,9 @@
     "check-i18n": "tsx scripts/check-i18n.ts",
     "check-links": "tsx scripts/check-links.ts",
     "check-content": "tsx scripts/check-content.ts",
-    "refresh-audit": "tsx scripts/refresh-audit.ts"
+    "refresh-audit": "tsx scripts/refresh-audit.ts",
+    "check-seo": "tsx scripts/check-seo-gates.ts",
+    "gefei:ship-fast": "pnpm build && node gefeisites/cli.mjs ship --write --status ready --fast --pure-engine"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.14",
@@ -109,7 +113,6 @@
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vercel": "^64.5.0",
     "vitest": "^4.1.10",
     "yaml": "^2.9.0"
   },

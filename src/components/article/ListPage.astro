@@ -13,7 +13,7 @@ import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { extractFirstBodyImage, getEntriesByCategory, parseEntryId } from '~/lib/content';
 import { itemListJsonLd, pageTitle, simpleBreadcrumbJsonLd } from '~/lib/seo';
-import { detailPath, homeUrl, listPath } from '~/lib/url';
+import { detailPath, homeUrl, listPath, localizePath } from '~/lib/url';
 import { resolveArticleImage } from '~/lib/article-images';
 
 interface Props {
@@ -26,6 +26,12 @@ const { locale, category, alternates = [] } = Astro.props;
 const ui = getUi(locale);
 const nav = ui.nav as Record<string, string>;
 const shared = ui.shared as unknown as Record<string, any>;
+interface OverviewTable {
+  heading: string;
+  description?: string;
+  columns: string[];
+  rows: string[][];
+}
 const overview = (
   ui.overview as Record<
     string,
@@ -39,6 +45,7 @@ const overview = (
         linkLabel?: string;
         href?: string;
       }>;
+      overviewTable?: OverviewTable;
     }
   >
 )[category];
@@ -47,6 +54,7 @@ const navItem = NAVIGATION_CONFIG.find((n) => n.key === category);
 const title = overview?.overviewTitle ?? nav[category] ?? category;
 const overviewIntro = overview?.overviewIntro;
 const overviewSections = overview?.overviewSections ?? [];
+const overviewTable = overview?.overviewTable;
 // Localized default (locale JSON shared.defaultListDescription) — a hardcoded
 // English sentence here would leak into every locale the moment a fork adds
 // a 5th category without an overview entry.
@@ -155,12 +163,50 @@ const jsonLd = [
               <h2 class="text-lg font-bold tracking-tight text-foreground">{sec.heading}</h2>
               <p class="mt-2 text-sm leading-6 text-muted-foreground">{sec.body}</p>
               {sec.href && sec.linkLabel && (
-                <a href={sec.href} class="mt-3 inline-flex text-sm font-medium text-nav hover:underline">
+                <a
+                  href={/^https?:\/\//i.test(sec.href) ? sec.href : localizePath(sec.href, locale)}
+                  target={/^https?:\/\//i.test(sec.href) ? '_blank' : undefined}
+                  rel={/^https?:\/\//i.test(sec.href) ? 'noopener noreferrer' : undefined}
+                  class="mt-3 inline-flex text-sm font-medium text-nav hover:underline"
+                >
                   {sec.linkLabel}
                 </a>
               )}
             </div>
           ))}
+        </section>
+      )
+    }
+
+    {
+      overviewTable && overviewTable.columns?.length > 0 && overviewTable.rows?.length > 0 && (
+        <section class="rounded-lg border bg-card p-5" aria-label={overviewTable.heading}>
+          <h2 class="text-lg font-bold tracking-tight text-foreground">{overviewTable.heading}</h2>
+          {overviewTable.description && (
+            <p class="mt-1 text-sm text-muted-foreground">{overviewTable.description}</p>
+          )}
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr class="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+                  {overviewTable.columns.map((col) => (
+                    <th class="px-3 py-2 font-semibold">{col}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border/70">
+                {overviewTable.rows.map((row) => (
+                  <tr>
+                    {row.map((cell, idx) => (
+                      <td class={idx === 0 ? 'px-3 py-2 font-medium text-foreground' : 'px-3 py-2 text-muted-foreground'}>
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )
     }

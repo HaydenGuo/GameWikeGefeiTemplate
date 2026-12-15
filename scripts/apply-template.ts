@@ -734,7 +734,7 @@ async function main() {
   console.log('     - src/i18n/ui.ts');
   console.log(`     - src/locales/{${uniqueLocales.join(',')}}.json`);
   console.log('     - public/manifest.json');
-  console.log('     - .env.example (Vercel build variables reset to your domain; demo Giscus cleared)');
+  console.log('     - .env.example (Cloudflare Pages build variables reset to your domain; demo Giscus cleared)');
 
   const proceed = DRY_RUN || await askBool(rl, '\nProceed with these changes?', false);
   rl.close();
@@ -812,7 +812,7 @@ async function main() {
   console.log('   ✅ public/manifest.json');
 
   write('.env.example', rewriteEnvExample(skinInput));
-  console.log('   ✅ .env.example (Vercel environment template)');
+  console.log('   ✅ .env.example (Cloudflare Pages environment template)');
 
   // Reset the demo author registry so fork sites don't inherit demo authors.
   const authorsPath = 'src/config/authors.ts';

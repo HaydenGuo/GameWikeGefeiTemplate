@@ -184,7 +184,7 @@ const jsonLd = [
   articleModified={entry.data.lastModified}
   contentLocale={servedLocale}
 >
-  <div data-article-template={ARTICLE_TEMPLATE.id} data-template-format={ARTICLE_TEMPLATE.format.join('>')} hidden></div>
+  <div data-article-template={ARTICLE_TEMPLATE.id} data-template-format={ARTICLE_TEMPLATE.format.join(' / ')} hidden></div>
   {/* Reading progress bar (top edge) */}
   <div class="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5" aria-hidden="true">
     <div id="reading-progress" class="h-full bg-nav opacity-80" style="width: 0%"></div>
@@ -588,7 +588,7 @@ const jsonLd = [
 
 {popularRuntimeEnabled && (
   <script is:inline define:vars={{ articleViewSlug }}>
-    // Vercel Functions + Neon are opt-in; static deployments emit no
+    // Cloudflare Pages Functions + Neon are opt-in; static deployments emit no
     // request to a non-existent API endpoint.
     void fetch('/api/article-view', {
       method: 'POST',

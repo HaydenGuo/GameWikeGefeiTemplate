@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/bd597dd...v1.1.0) - 2026-12-15
+
+- Fix `DecisionFilter` (`h2`/`h3`), `ArticlePage` (`data-template-format` separator), and `HomePage` layout (4-column Recent Updates for 8 cards + full-width 3-column Popular row + optional `home.editorial` & `FAQPage` JSON-LD).
+- Add responsive `overviewTable` in `ListPage`, isolate per-site extension tokens in `src/styles/theme-tokens.css`, and add `.prose`/`.seo-verdict-box`/390px narrow-screen styles.
+- Populate demo SEO preview data in `src/locales/en.json` (`home.editorial`, `overview.{guides,bosses,items}`, `home.faq`).
+- Fix `gefeisites/export.mjs`, `gefeisites/lib/project.mjs`, and `gefeisites/lib/import.mjs` to export FAQ schema items, merge optional `theme/style.css` cleanly, and allow decorative `alt=""` in `auditPageQuality`.
+- Remove Vercel (`vercel`, `dev:vercel`, `api/*.ts`), migrate endpoints to Cloudflare Pages Functions (`functions/api/*.ts`), add `wrangler.jsonc`, `scripts/check-seo-gates.ts`, and `gefei:ship-fast`.
+
+汇总 `poe2-game.wiki` 实战经验并彻底去 Vercel 化：修复 `DecisionFilter` 标题层级与 `ArticlePage` 元数据分隔符；首页 Recent Updates 扩为 4 列 8 卡、Popular 改为全宽 3 列并新增 `home.editorial` 与 `FAQPage` JSON-LD；`ListPage` 新增 `overviewTable`，抽离 `theme-tokens.css` 并补齐 390px 窄屏与长文表格样式；修复 `gefeisites` 导出/合并链路并合法放行装饰图 `alt=""`；删除 Vercel 依赖与旧 `api/*.ts`，全面迁入 Cloudflare Pages Functions（`functions/api/*.ts`）及 `wrangler.jsonc`。
+
+
 ## GameWikeGefeiTemplate 1.0.1 — 2026-12-09
 
 - Export legal page kinds and preserve trailing-slash URL conventions.

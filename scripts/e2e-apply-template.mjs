@@ -98,7 +98,7 @@ step(`apply-template real mode (preset=${preset})`);
 const answers = [
   'Test Game', // Full game name
   '', // Short name (default)
-  'testgame.vercel.app', // Domain
+  'testgame.pages.dev', // Domain
   '', // Tagline
   '', // Description
   '', // Legal notice
@@ -208,7 +208,7 @@ const checks = [
   ['setup stores the selected Steam store title in site config', /steamGameTitle:\s*'Test Game'/.test(generatedSiteConfig)],
   ['homepage keeps live stats on the same-origin API without forcing no-cache', generatedHomeSource.includes('/api/game-deals?appid=') && !generatedHomeSource.includes("cache: 'no-cache'")],
   ['Deals keeps refreshes on the canonical cached API URL', generatedDealsSource.includes('/api/game-deals?appid=') && !generatedDealsSource.includes('refresh=1') && !generatedDealsSource.includes("cache: 'no-cache'")],
-  ['initializer retains the Vercel handler and shared-cache lock', existsSync(join(scratch, 'api/game-deals.ts')) && readFileSync(join(scratch, 'api/game-deals.ts'), 'utf8').includes('REFRESH_LOCK_TTL')],
+  ['initializer retains the Cloudflare Pages handler and shared-cache lock', existsSync(join(scratch, 'functions/api/game-deals.ts')) && readFileSync(join(scratch, 'functions/api/game-deals.ts'), 'utf8').includes('REFRESH_LOCK_TTL')],
   ['home.meta.title is a string', typeof en.home?.meta?.title === 'string'],
   ['home.meta.description is a string', typeof en.home?.meta?.description === 'string'],
   ['hero.ctaPrimary is a string (components render it as link text)', typeof en.home?.hero?.ctaPrimary === 'string'],
@@ -228,7 +228,7 @@ const checks = [
     return ['bosses', 'guides', 'codes'].every((k) => typeof zh.nav?.[k] === 'string');
   })()],
   ['site.description makes no community/update promise it cannot keep', !/by the community|updated daily|tested daily/i.test(en.site?.description ?? '')],
-  ['.env.example has the selected site URL', readFileSync(join(scratch, '.env.example'), 'utf8').includes('SITE_URL=https://testgame.vercel.app')],
+  ['.env.example has the selected site URL', readFileSync(join(scratch, '.env.example'), 'utf8').includes('SITE_URL=https://testgame.pages.dev')],
   ['.env.example leaves optional Popular integration disabled', readFileSync(join(scratch, '.env.example'), 'utf8').includes('PUBLIC_POPULAR_ENABLED=false')],
   ['default environment file contains no demo Giscus configuration', !readFileSync(join(scratch, '.env.example'), 'utf8').includes('PNGTRID')],
   ['environment example leaves GA disabled', readFileSync(join(scratch, '.env.example'), 'utf8').includes('PUBLIC_GA_ID=')],
@@ -329,12 +329,12 @@ The northern route starts at the broken bridge and reaches the upper courtyard.
 const auditFixturePath = join(scratch, 'src/content/wiki/en/guides/template-audit-markers.mdx');
 writeFileSync(auditFixturePath, auditFixture, 'utf8');
 
-// The Vercel Function and its same-origin callers must survive initialization.
-step('Assert same-origin Vercel game-deals API contract');
-const gameDealsApiPath = join(scratch, 'api/game-deals.ts');
-if (!existsSync(gameDealsApiPath)) fail('Generated fork is missing the root Vercel Function api/game-deals.ts');
-else if (!readFileSync(gameDealsApiPath, 'utf8').includes('export async function GET(')) {
-  fail('Generated api/game-deals.ts does not export the Vercel GET handler');
+// The Cloudflare Pages Function and its same-origin callers must survive initialization.
+step('Assert same-origin Cloudflare Pages game-deals API contract');
+const gameDealsApiPath = join(scratch, 'functions/api/game-deals.ts');
+if (!existsSync(gameDealsApiPath)) fail('Generated fork is missing functions/api/game-deals.ts');
+else if (!readFileSync(gameDealsApiPath, 'utf8').includes('export async function onRequestGet(')) {
+  fail('Generated functions/api/game-deals.ts does not export onRequestGet');
 }
 
 if (!generatedHomeSource.includes('fetch(`/api/game-deals?appid=')) {

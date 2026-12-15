@@ -22,7 +22,7 @@
  *   5. Deployment domain gate:
  *        SITE_URL from the build environment
  *      must equal src/config/site.ts `domain`; local builds use the configured
- *      domain as a fallback and Vercel production builds set SITE_URL explicitly.
+ *      domain as a fallback and Cloudflare Pages production builds set SITE_URL explicitly.
  *
  * Exits 1 on any error, 0 when clean. Style matches check-sitemap.ts.
  *
@@ -279,7 +279,7 @@ if (!domain) {
     const host = new URL(effectiveUrl).host;
     if (host !== domain) {
       err(
-        `${urlSource} host "${host}" ≠ site.ts domain "${domain}" — every canonical/og:url/sitemap URL would point at the wrong site. Fix SITE_URL in the Vercel project or local environment.`,
+        `${urlSource} host "${host}" ≠ site.ts domain "${domain}" — every canonical/og:url/sitemap URL would point at the wrong site. Fix SITE_URL in Cloudflare Pages or local environment.`,
       );
     } else {
       console.log(`  ✅ ${urlSource} → ${effectiveUrl} matches site.ts domain`);

@@ -29,7 +29,14 @@
     "noResults": "No matches found"
   },
   "shared": {
-    "articleMedia": {"title": "Image viewer", "open": "Enlarge image", "previous": "Previous image", "next": "Next image", "zoom": "Toggle zoom", "close": "Close"},
+    "articleMedia": {
+      "title": "Image viewer",
+      "open": "Enlarge image",
+      "previous": "Previous image",
+      "next": "Next image",
+      "zoom": "Toggle zoom",
+      "close": "Close"
+    },
     "lastUpdated": "Last updated",
     "publishedOn": "Published",
     "noArticles": "No articles yet. Check back soon!",
@@ -153,7 +160,48 @@
   "overview": {
     "guides": {
       "overviewTitle": "All Guides",
-      "overviewDescription": "Guides content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Guides content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewIntro": "Browse verified Anvil Quest walkthroughs covering early-game progression, tempering mechanics, and weapon meta rankings. Each guide leads with a quick verdict and verified step-by-step progression tables.",
+      "overviewSections": [
+        {
+          "heading": "New Player Starting Route",
+          "body": "Follow the first-hour resource checklist to unlock the camp anvil, upgrade stamina flasks, and avoid wasting early shards on low-scaling starter gear.",
+          "linkLabel": "Read Beginner Guide →",
+          "href": "/guides/beginner-guide/"
+        },
+        {
+          "heading": "Meta Weapons & Tempering",
+          "body": "Compare S-tier and A-tier weapons before committing rare ingots, and learn how tempering slots interact with elemental infusions.",
+          "linkLabel": "Explore Weapon Tier List →",
+          "href": "/guides/weapon-tier-list/"
+        }
+      ],
+      "overviewTable": {
+        "heading": "Progression & Guide Quick Reference",
+        "description": "Recommended reading order by campaign stage.",
+        "columns": [
+          "Stage",
+          "Primary Goal",
+          "Recommended Guide"
+        ],
+        "rows": [
+          [
+            "Early Game (Hours 1–3)",
+            "Unlock camp forge & claim starter codes",
+            "Beginner Guide"
+          ],
+          [
+            "Midgame Scaling",
+            "Temper weapons & unlock elemental slots",
+            "Forging Guide"
+          ],
+          [
+            "Endgame Optimization",
+            "Pick best-in-slot weapons per encounter",
+            "Weapon Tier List"
+          ]
+        ]
+      }
     },
     "builds": {
       "overviewTitle": "All Builds",
@@ -169,11 +217,88 @@
     },
     "bosses": {
       "overviewTitle": "All Bosses",
-      "overviewDescription": "Bosses content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Bosses content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewIntro": "Master every regional boss encounter in Anvil Quest with tested elemental counters, phase-transition timing, and verified drop tables.",
+      "overviewSections": [
+        {
+          "heading": "Elemental Counter Basics",
+          "body": "Each boss specializes in one primary element and leaves punish windows immediately after heavy slams or aerial dives.",
+          "linkLabel": "Start with Emberfang →",
+          "href": "/bosses/emberfang/"
+        },
+        {
+          "heading": "Farming Boss Catalysts",
+          "body": "Target specific bosses once your weapon reaches +5 tempering to farm rare ingots and armor set recipes efficiently.",
+          "linkLabel": "Check Forging Materials →",
+          "href": "/items/forging-materials-guide/"
+        }
+      ],
+      "overviewTable": {
+        "heading": "Boss Encounter Quick Reference",
+        "description": "Key elemental weaknesses and notable drops.",
+        "columns": [
+          "Boss",
+          "Primary Element",
+          "Key Counter & Reward"
+        ],
+        "rows": [
+          [
+            "Emberfang",
+            "Fire",
+            "Frost weapons; drops Ember Core & armor schematics"
+          ],
+          [
+            "Frostbound Monarch",
+            "Frost",
+            "Fire infusion; drops Glacial Shard & heavy blade materials"
+          ],
+          [
+            "Stormcaller",
+            "Lightning",
+            "Earth/stagger builds; drops Storm Catalyst"
+          ]
+        ]
+      }
     },
     "items": {
       "overviewTitle": "All Items",
-      "overviewDescription": "Items content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Items content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewIntro": "Compare armor sets, crafting catalysts, and material drop routes in Anvil Quest so every expedition yields high-value upgrades.",
+      "overviewSections": [
+        {
+          "heading": "Core Armor Synergies",
+          "body": "Set bonuses amplify elemental weapon infusions and reduce stamina drain during extended boss phases.",
+          "linkLabel": "View Emberforged Armor Set →",
+          "href": "/items/emberforged-armor-set/"
+        },
+        {
+          "heading": "Material Farming Routes",
+          "body": "Locate guaranteed ore veins, elite chest loops, and boss catalyst drops sorted by upgrade tier.",
+          "linkLabel": "Open Forging Materials Guide →",
+          "href": "/items/forging-materials-guide/"
+        }
+      ],
+      "overviewTable": {
+        "heading": "Gear & Forging Quick Reference",
+        "description": "Priority items and materials for mid-to-late game crafting.",
+        "columns": [
+          "Item / Material",
+          "Tier",
+          "Best Use Case"
+        ],
+        "rows": [
+          [
+            "Emberforged Armor Set",
+            "S-Tier (Mid/Late)",
+            "Fire-attuned melee builds & sustained boss DPS"
+          ],
+          [
+            "Forging Materials",
+            "Tier 1–4",
+            "Weapon tempering +1 through +10 breakpoints"
+          ]
+        ]
+      }
     },
     "tier-list": {
       "overviewTitle": "All Tier List",
@@ -264,11 +389,19 @@
       "description": "Preview of the GameWikiSoleTemplate guides homepage preset."
     },
     "updates": {
-      "images": ["/images/home/decision-new.webp", "/images/home/decision-progress.webp", "/images/home/decision-endgame.webp", "/images/home/guide-card.svg"],
+      "images": [
+        "/images/home/decision-new.webp",
+        "/images/home/decision-progress.webp",
+        "/images/home/decision-endgame.webp",
+        "/images/home/guide-card.svg"
+      ],
       "title": "Recent updates"
     },
     "popular": {
-      "images": ["/images/home/boss-card.svg", "/images/home/reference-card.svg"],
+      "images": [
+        "/images/home/boss-card.svg",
+        "/images/home/reference-card.svg"
+      ],
       "badge": "Popular",
       "title": "Most read",
       "quickLinks": [
@@ -294,7 +427,11 @@
       "primaryHref": "/guides/"
     },
     "hero": {
-      "scene": { "enabled": false, "image": "/images/home/decision-progress.webp", "emblem": "/brand-mark-512.png" },
+      "scene": {
+        "enabled": false,
+        "image": "/images/home/decision-progress.webp",
+        "emblem": "/brand-mark-512.png"
+      },
       "badge": "Anvil Quest Preview Guides",
       "title": "Anvil Quest Preview Guides Wiki",
       "description": "Complete Anvil Quest Preview Guides guides — bosses, items, and progression.",
@@ -417,40 +554,168 @@
       ]
     },
     "explore": {
-      "title": "Explore",
-      "description": "Content modules",
+      "title": "A safe first Anvil Quest loop",
+      "description": "Three checkpoints help you preserve rare ingots while mastering early forging and boss runs.",
       "modules": [
         {
           "order": 1,
-          "name": "Getting started",
-          "description": "Step-by-step progression",
-          "href": "/guides",
+          "name": "Anvil Quest Progression Checkpoints",
+          "description": "Unlock your camp anvil, claim starter shards, and counter your first regional boss cleanly.",
+          "href": "/guides/",
           "displayType": "steps",
           "image": "/images/home/guide-card.svg",
           "highlights": [
             {
               "label": "Step 1",
-              "detail": "Finish the tutorial",
-              "badge": "5 min"
+              "detail": "Unlock the camp forge first and upgrade one primary weapon instead of spreading early shards."
             },
             {
               "label": "Step 2",
-              "detail": "Claim starter codes",
-              "badge": "1 min"
+              "detail": "Redeem active milestone codes early for bonus ingots and extra stamina supplies."
             },
             {
               "label": "Step 3",
-              "detail": "First boss run",
-              "badge": "15 min"
+              "detail": "Match elemental resistance and weapon counters before challenging Emberfang or Frostbound Monarch."
             }
           ]
         }
       ]
     },
     "faq": {
-      "title": "FAQ",
-      "description": "Common questions",
-      "items": []
+      "title": "Anvil Quest Wiki FAQ",
+      "description": "Answers to the most common Anvil Quest questions covering beginner progression, forging materials, weapon tiers, boss counters, and active codes.",
+      "items": [
+        {
+          "question": "What is the fastest way to get started in Anvil Quest?",
+          "answer": "Complete the opening forge quest to unlock basic tempering, upgrade your primary weapon twice, and avoid spreading materials across multiple weapons early on.",
+          "link": {
+            "label": "Read the Beginner Guide",
+            "href": "/guides/beginner-guide/"
+          }
+        },
+        {
+          "question": "Which weapons are currently strongest in the Anvil Quest meta?",
+          "answer": "Heavy stagger weapons and fast elemental blades lead both campaign clearing and endgame boss farming depending on your armor synergy.",
+          "link": {
+            "label": "See the Weapon Tier List",
+            "href": "/guides/weapon-tier-list/"
+          }
+        },
+        {
+          "question": "How does weapon tempering and forging work?",
+          "answer": "Tempering consumes tiered ingots at the camp anvil to raise base scaling and unlock infusion slots at key upgrade milestones.",
+          "link": {
+            "label": "Open the Forging Guide",
+            "href": "/guides/forging-guide/"
+          }
+        },
+        {
+          "question": "Where do I farm rare forging materials and upgrade shards?",
+          "answer": "Mid-tier shards drop reliably from regional elite loops and boss repeats once you unlock tier-two zones.",
+          "link": {
+            "label": "Check Forging Materials Guide",
+            "href": "/items/forging-materials-guide/"
+          }
+        },
+        {
+          "question": "How do I prepare for Emberfang, Frostbound Monarch, and Stormcaller?",
+          "answer": "Match your elemental resistance to the boss arena and bring counter-infused weapons to exploit post-slam punish windows.",
+          "link": {
+            "label": "Browse All Boss Guides",
+            "href": "/bosses/"
+          }
+        },
+        {
+          "question": "Are there active Anvil Quest redeem codes for free rewards?",
+          "answer": "Yes — active promotional codes grant starter crafting shards, gold, and temporary boost items when redeemed at the camp menu.",
+          "link": {
+            "label": "View Active Codes",
+            "href": "/codes/all-codes/"
+          }
+        }
+      ]
+    },
+    "editorial": {
+      "title": "Anvil Quest Wiki Overview & Progression Roadmap",
+      "sections": [
+        {
+          "heading": "Early-Game Progression & Core Systems",
+          "paragraphs": [
+            "Anvil Quest rewards players who establish a reliable resource loop early instead of spreading upgrades across too many starter weapons. Start by unlocking your first camp forge, gathering copper and ember shards from tier-one patrols, and redeeming active milestone codes for extra crafting currency.",
+            "Once your basic survival gear is stabilized, focus on stamina management and stagger windows rather than trading hits. Our starter walkthrough breaks down the optimal first-hour upgrade order so you enter your first regional boss encounter with enough sustain and burst damage."
+          ],
+          "links": [
+            {
+              "label": "Beginner Guide",
+              "href": "/guides/beginner-guide/"
+            },
+            {
+              "label": "Active Redeem Codes",
+              "href": "/codes/all-codes/"
+            }
+          ]
+        },
+        {
+          "heading": "Weapon Tiers, Forging & Gear Upgrades",
+          "paragraphs": [
+            "Every weapon family scales differently once tempering and elemental infusion open up in the midgame. Heavy hammers dominate single-target stagger, while dual blades and frost spears pull ahead in sustained boss DPS when paired with the right armor bonuses.",
+            "Before investing rare ingots, compare scaling curves on the Weapon Tier List and plan your tempering route with the Forging Guide. Pairing the Emberforged Armor Set with fire-attuned weapons also unlocks extra melt damage against armored elites."
+          ],
+          "links": [
+            {
+              "label": "Weapon Tier List",
+              "href": "/guides/weapon-tier-list/"
+            },
+            {
+              "label": "Forging Guide",
+              "href": "/guides/forging-guide/"
+            },
+            {
+              "label": "Emberforged Armor Set",
+              "href": "/items/emberforged-armor-set/"
+            },
+            {
+              "label": "Forging Materials Guide",
+              "href": "/items/forging-materials-guide/"
+            }
+          ]
+        },
+        {
+          "heading": "Boss Encounters & Elemental Counters",
+          "paragraphs": [
+            "Major regional bosses in Anvil Quest telegraph phase shifts with distinct audio and arena cues. Bringing the wrong elemental resistance turns manageable fights into attrition walls, whereas matching counters cuts clear times in half.",
+            "Use each boss breakdown to check attack patterns, phase-two stagger thresholds, and guaranteed material drops before spending consumables on an attempt."
+          ],
+          "links": [
+            {
+              "label": "Emberfang Guide",
+              "href": "/bosses/emberfang/"
+            },
+            {
+              "label": "Frostbound Monarch",
+              "href": "/bosses/frostbound-monarch/"
+            },
+            {
+              "label": "Stormcaller Strategy",
+              "href": "/bosses/stormcaller/"
+            }
+          ]
+        }
+      ],
+      "faq": [
+        {
+          "question": "Which guide should new Anvil Quest players read first?",
+          "answer": "Start with the Beginner Guide for early resource priorities and camp forge unlocks, then claim active rewards on the All Codes page."
+        },
+        {
+          "question": "How do I decide which weapon to upgrade first?",
+          "answer": "Check the Weapon Tier List for current meta rankings across leveling and endgame bosses, then verify crafting costs in the Forging Guide."
+        },
+        {
+          "question": "Where can I farm rare tempering ingots and armor sets?",
+          "answer": "Boss encounters drop core upgrade catalysts, while the Forging Materials Guide maps every reliable farming route by tier."
+        }
+      ]
     }
   },
   "footer": {

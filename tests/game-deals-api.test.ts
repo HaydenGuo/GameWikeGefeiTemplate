@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { GET, withSharedCache } from '../api/game-deals';
+import { GET, withSharedCache } from '../functions/api/game-deals';
 import { site } from '../src/config/site';
 
 afterEach(() => {
@@ -7,7 +7,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Vercel game-deals Function', () => {
+describe('Cloudflare Pages game-deals Function', () => {
   test('rejects an invalid Steam app ID before making any upstream requests', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

@@ -11,7 +11,7 @@
  */
 
 /** Keep in sync with package.json "version" (used by the announcement bar). */
-export const PROJECT_VERSION = '1.0.1';
+export const PROJECT_VERSION = '1.1.0';
 
 export type LandingLocale = 'en' | 'zh';
 
@@ -258,7 +258,7 @@ const en: LandingContent = {
     href: RELEASES,
   },
   hero: {
-    badge: 'Open Source · MIT · Vercel',
+    badge: 'Open Source · MIT · Cloudflare',
     title: 'Turn a trending game into a traffic site — in 24 hours, not weeks',
     subtitle:
       'An Astro game wiki starter with structured content, search, localization, and an optional AI-assisted writing workflow that lives alongside your site source.',
@@ -373,7 +373,7 @@ pnpm install && pnpm dev`,
       },
       {
         name: 'GameWikiSoleTemplate',
-        text: 'Static publishing template — you and your AI agent write MDX in git, deploy on Vercel, and keep 100% of ad revenue.',
+        text: 'Static publishing template — you and your AI agent write MDX in git, deploy on Cloudflare Pages, and keep 100% of ad revenue.',
       },
     ],
     table: {
@@ -391,7 +391,7 @@ pnpm install && pnpm dev`,
         },
         {
           label: 'Server cost',
-          values: ['Vercel free tier (usage limits apply)', 'Free (platform-hosted)', 'Your own VPS + database'],
+          values: ['Cloudflare Pages free tier (unlimited bandwidth)', 'Free (platform-hosted)', 'Your own VPS + database'],
         },
         {
           label: 'Ad revenue',
@@ -503,7 +503,7 @@ pnpm install && pnpm dev`,
       'Working ad slots, search, comments — all env-gated, off by default',
     ],
     cta: { label: 'View live demo →', href: '/' },
-    browserUrl: 'gamewiki-sole-template.vercel.app/bosses/emberfang',
+    browserUrl: 'gamewike-gefei-template.pages.dev/bosses/emberfang',
     mobileCaption: 'Mobile-first: clean first screen, scrollable tables, tap-to-copy codes.',
     articleAlt: 'Boss guide article — Quick Answer card and structured Boss Overview data card',
     mobileAlt: 'Mobile view of the demo homepage',
@@ -636,7 +636,7 @@ pnpm install && pnpm dev`,
         { label: 'Install the 6 tools', time: '30 min', href: '/landing/docs/install-tools/' },
         { label: 'Turn the template into your site', time: '30 min', href: '/landing/docs/launch-your-site/' },
         { label: 'Write the first 10 pages with AI', time: '1 day', href: '/landing/docs/first-10-pages/' },
-        { label: 'Put the site online with Vercel', time: '15 min', href: '/landing/docs/put-site-online/' },
+        { label: 'Put the site online with Cloudflare Pages', time: '15 min', href: '/landing/docs/put-site-online/' },
         { label: 'Register with Google (GSC + sitemap)', time: '20 min', href: '/landing/docs/get-on-google/' },
         { label: 'Buy and connect a domain', time: '30 min', href: '/landing/docs/put-site-online/' },
         { label: 'Turn on ads (AdSense)', time: 'review: days', href: '/landing/docs/enable-ads/' },
@@ -649,7 +649,7 @@ pnpm install && pnpm dev`,
   },
   finalCta: {
     title: 'Ready to launch your game wiki?',
-    subtitle: 'Fork, configure, deploy — get your site online with GitHub and Vercel.',
+    subtitle: 'Fork, configure, deploy — get your site online with GitHub and Cloudflare Pages.',
     primaryCta: { label: 'Fork on GitHub', href: FORK_URL },
     secondaryCta: { label: 'Open the docs center', href: '/landing/docs/' },
   },
@@ -667,7 +667,7 @@ pnpm install && pnpm dev`,
   footer: {
     tagline: 'Open-source game wiki site template. Free, fast, beginner-friendly.',
     license: 'MIT License',
-    madeWith: 'Built with Astro · Deployed on Vercel',
+    madeWith: 'Built with Astro · Deployed on Cloudflare Pages',
     author: 'Open-sourced by 袁锐钦 (Yuan Ruiqin), lead of the PNGTRIBE team',
     creditsLabel: 'Credits:',
     credits: [
@@ -700,7 +700,7 @@ const zh: LandingContent = {
     href: RELEASES,
   },
   hero: {
-    badge: '开源 · MIT 协议 · Vercel',
+    badge: '开源 · MIT 协议 · Cloudflare',
     title: '把一个爆发期游戏,24 小时变成你的流量站',
     subtitle:
       '基于 Astro 的游戏 Wiki starter，支持结构化文章、站内搜索、多语言路由，以及与源码一同维护的 AI 辅助写作工作流。',
@@ -830,7 +830,7 @@ pnpm install && pnpm dev`,
         },
         {
           label: '服务器成本',
-          values: ['Vercel 免费层（受用量限制）', '免费(平台托管)', '自付 VPS + 数据库'],
+          values: ['Cloudflare Pages 免费层（不限流量）', '免费(平台托管)', '自付 VPS + 数据库'],
         },
         {
           label: '广告收入',
@@ -916,7 +916,7 @@ pnpm install && pnpm dev`,
       '广告位 / 搜索 / 评论全部可用(env 驱动,默认关闭)',
     ],
     cta: { label: '查看在线 Demo →', href: '/' },
-    browserUrl: 'gamewiki-sole-template.vercel.app/bosses/emberfang',
+    browserUrl: 'gamewike-gefei-template.pages.dev/bosses/emberfang',
     mobileCaption: '移动优先:首屏干净、表格横滑、兑换码点击即复制。',
     articleAlt: 'Boss 攻略文章页 —— 快速答案卡片 + 结构化 Boss 数据卡',
     mobileAlt: '演示站首页的移动端视图',
@@ -987,7 +987,7 @@ pnpm install && pnpm dev`,
       {
         title: '免费部署上线',
         description:
-          '推到 GitHub、连接 Vercel——自动识别 Astro 构建，并部署静态页面与 API Functions。',
+          '推到 GitHub、连接 GeFeiSites 或 Cloudflare Pages——自动构建静态页面与 Pages Functions。',
         command: 'pnpm build && git push',
         linkLabel: '第 5 章·部署上线',
         href: '/zh/landing/docs/put-site-online/',
@@ -1058,7 +1058,7 @@ pnpm install && pnpm dev`,
   },
   finalCta: {
     title: '准备好上线你的游戏 wiki 了吗?',
-    subtitle: 'Fork、配置、部署——用 GitHub 和 Vercel 把站点部署上线。',
+    subtitle: 'Fork、配置、部署——用 GitHub 和 Cloudflare Pages 把站点部署上线。',
     primaryCta: { label: 'Fork 开始建站', href: FORK_URL },
     secondaryCta: { label: '打开文档中心', href: '/zh/landing/docs/' },
   },
@@ -1076,7 +1076,7 @@ pnpm install && pnpm dev`,
   footer: {
     tagline: '开源游戏 wiki 站点模板。免费、快速、新手友好。',
     license: 'MIT 协议',
-    madeWith: '基于 Astro 构建 · 部署于 Vercel',
+    madeWith: '基于 Astro 构建 · 部署于 Cloudflare Pages',
     author: '由 PNG 部落团队主理人 袁锐钦 开源',
     creditsLabel: '致谢:',
     credits: [

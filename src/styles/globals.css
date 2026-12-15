@@ -76,6 +76,7 @@
     background-image: linear-gradient(135deg, hsl(44 38% 97%), hsl(222 45% 98%) 52%, hsl(222 52% 96%));
     background-attachment: fixed;
     color: hsl(var(--foreground));
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
     font-feature-settings:
       'rlig' 1,
       'calt' 1;
@@ -322,6 +323,44 @@
     white-space: nowrap;
   }
 
+  .prose h2 {
+    scroll-margin-top: 5.25rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid hsl(var(--border));
+    font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+  }
+
+  .prose h3 {
+    scroll-margin-top: 5.25rem;
+    font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+  }
+
+  .prose table thead tr {
+    background-color: var(--surface-table-header, hsl(var(--muted) / 0.75));
+  }
+
+  .prose table tbody tr:nth-child(even) {
+    background-color: var(--surface-table-stripe, hsl(var(--muted) / 0.35));
+  }
+
+  .prose table tbody tr:hover {
+    background-color: var(--surface-table-hover, hsl(var(--brand) / 0.08));
+    transition: background-color 140ms ease;
+  }
+
+  .prose table :is(th, td) {
+    padding: 0.65rem 0.85rem;
+    vertical-align: top;
+  }
+
+  /* Answer-First verdict box for top-of-page direct conclusions and comparison summaries. */
+  .seo-verdict-box {
+    border-left: 4px solid var(--surface-verdict-border, hsl(var(--brand)));
+    background-color: var(--surface-verdict-bg, hsl(var(--brand) / 0.06));
+    border-radius: var(--radius, 0.5rem);
+    padding: 1rem 1.25rem;
+  }
+
   /* Markdown body images (`![alt](/images/...)`) aren't processed by Astro
      Image. Keep their natural aspect ratio: forcing every image into a 16:9
      box creates visible blank bands for screenshots, maps, and portrait art.
@@ -522,4 +561,31 @@ html[data-game-art-style="poster"] .game-art-wordmark {
 @media (prefers-reduced-motion: reduce) {
   .home-start-card[data-depth-surface], .home-start-card[data-depth-surface] .home-start-copy,
   .home-start-card[data-depth-surface] .home-start-art img { transform: none; transition: none; }
+}
+
+/* 390px narrow-screen overflow protection for long guides, tables, and homepage cards. */
+@media (max-width: 640px) {
+  article h1 {
+    font-size: clamp(1.65rem, 6.5vw, 2.25rem);
+    line-height: 1.15;
+  }
+
+  .prose :is(p, li, td, th, a) {
+    overflow-wrap: break-word;
+  }
+
+  .prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .prose table :is(td, th) {
+    padding: 0.5rem 0.6rem;
+  }
+
+  [data-home-slot] {
+    min-width: 0;
+  }
 }

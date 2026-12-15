@@ -7,7 +7,7 @@ function database(rows: Array<{ slug: string; views: number | string }> = [{ slu
   return { query: vi.fn(async () => rows) as unknown as PopularDatabase['query'] };
 }
 
-describe('Vercel Popular API handlers', () => {
+describe('Cloudflare Pages Popular API handlers', () => {
   it('returns 503 when the optional Neon database is absent', async () => {
     const response = await articleView(
       new Request('https://example.com/api/article-view', { method: 'POST', body: '{"slug":"/guides/emberfang/"}' }),

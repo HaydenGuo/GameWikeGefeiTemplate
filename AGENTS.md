@@ -4,7 +4,7 @@
 
 本仓库将 GameWikiSoleTemplate 迁移到哥飞引擎，供后续游戏站直接复用。用户明确要求迁移复刻。原模板的实际渲染页面是样式基准。
 
-开发沿用 `src/`、`public/`、`scripts/`、`api/` 中的原代码。游戏配置、导航、首页文案和文章继续在原入口维护。新增迁移代码放在 `gefeisites/`。
+开发沿用 `src/`、`public/`、`scripts/`、`functions/api/` 中的原代码。游戏配置、导航、首页文案和文章继续在原入口维护。新增迁移代码放在 `gefeisites/`。
 
 改动前读 README、`gefeisites/README.md` 和问题记录。保留他人改动，在任务分支工作，提交前核对完整 diff。
 

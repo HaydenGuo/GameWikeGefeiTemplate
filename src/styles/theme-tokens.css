@@ -1,0 +1,26 @@
+/**
+ * Per-site visual extension tokens (single source of truth alongside --brand
+ * in src/styles/globals.css).
+ *
+ * Fork sites customize typography, corner radius, and table/verdict surfaces
+ * here so every site carries a distinct visual identity without stripping
+ * core .prose rules or editing compiled CSS on remote engines (preventing
+ * similar_theme collisions).
+ */
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-heading: var(--font-sans);
+  --radius: 0.5rem;
+  --surface-table-header: hsl(var(--muted) / 0.75);
+  --surface-table-stripe: hsl(var(--muted) / 0.35);
+  --surface-table-hover: hsl(var(--brand) / 0.08);
+  --surface-verdict-bg: hsl(var(--brand) / 0.06);
+  --surface-verdict-border: hsl(var(--brand));
+}
+
+.dark {
+  --surface-table-header: hsl(var(--muted) / 0.85);
+  --surface-table-stripe: hsl(var(--muted) / 0.45);
+  --surface-table-hover: hsl(var(--brand) / 0.12);
+  --surface-verdict-bg: hsl(var(--brand) / 0.1);
+}

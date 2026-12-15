@@ -86,6 +86,11 @@ export async function loadProject(source = defaultSource) {
   const assetsSha256 = sha256(JSON.stringify(assetPathsRaw));
   const theme = {};
   for (const name of ['layout.html', 'page.html', '404.html']) theme[name] = await readFile(path.join(source, 'theme', name), 'utf8');
+  try {
+    theme['style.css'] = await readFile(path.join(source, 'theme', 'style.css'), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   const icon = path.join(projectRoot, 'public/brand-mark-512.png');
   const bytes = await readFile(icon);
   const assets = [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }];
@@ -470,6 +475,13 @@ export function auditPageQuality(page) {
       issues.push(`${pagePath}: placeholder copy matched (${pat.source})`);
     }
   }
+  // Only flag <img> tags missing the alt attribute entirely; empty alt="" on decorative images is valid.
+  for (const imgMatch of scanHtml.matchAll(/<img\b[^>]*>/gi)) {
+    if (!/\balt\s*=/i.test(imgMatch[0])) {
+      issues.push(`${pagePath}: <img> missing alt attribute`);
+    }
+  }
+
   return issues;
 }
 

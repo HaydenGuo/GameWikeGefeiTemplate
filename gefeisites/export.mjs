@@ -69,6 +69,13 @@ export function buildSearchIndex(pages) {
 
 export async function exportSite() {
   const files = await walk(dist);
+  let faqItems = [];
+  let homeFaqItems = [];
+  try {
+    const defaultLocale = JSON.parse(await readFile(path.join(root, 'src/locales/en.json'), 'utf8'));
+    faqItems = (defaultLocale.home?.faq?.items || []).map(({ question, answer }) => ({ q: question, a: answer }));
+    homeFaqItems = (defaultLocale.home?.editorial?.faq || []).map(({ question, answer }) => ({ q: question, a: answer }));
+  } catch { /* Optional locale FAQ */ }
   const pages = [];
   let notFound;
   for (const name of files.filter((name) => name.endsWith('.html'))) {
@@ -91,6 +98,8 @@ export async function exportSite() {
         html_attributes: source.htmlAttributes,
         body_attributes: source.bodyAttributes,
         image,
+        ...(pagePath === '/faq/' && faqItems.length ? { faq: faqItems } : {}),
+        ...(pagePath === '/' && homeFaqItems.length ? { faq: homeFaqItems } : {}),
         ...(pagePath === '/' ? { home_type: 'index' } : {}),
         ...(source.published ? { published: source.published } : {}),
         ...(source.modified ? { modified: source.modified } : {}),
@@ -116,10 +125,20 @@ export async function exportSite() {
   const abRunner = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
   const abBody = `{{#if content.ab_patch}}<script type="application/json" id="gf-ab-patch">{{{ content.ab_patch }}}</script>${abRunner}{{/if}}`;
   const layout = `<!DOCTYPE html>\n<html${field('html_attributes')}>\n<head>{{@head}}${field('source_head')}${abHead}</head>\n<body${field('body_attributes')}>{{@content}}${abBody}{{@body_end}}</body>${field('document_tail')}`;
+  let customStyleCss = '';
+  for (const candidate of [path.join(root, 'theme/style.css'), path.join(root, 'gefeisites/theme/style.css')]) {
+    try {
+      customStyleCss = await readFile(candidate, 'utf8');
+      break;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   const theme = {
     'layout.html': layout,
     'page.html': '{{{ content.html }}}',
     '404.html': '{{{ site.data.migration_fallback.html }}}',
+    ...(customStyleCss.trim() ? { 'style.css': customStyleCss } : {}),
   };
   const reserved = new Set(['robots.txt', 'rss.xml', 'llms.txt', 'ads.txt', '_headers', 'sitemap-index.xml', 'sitemap-0.xml']);
   const assetPaths = files.filter((name) => !name.endsWith('.html') && !reserved.has(name)).map((name) => `/${name}`);

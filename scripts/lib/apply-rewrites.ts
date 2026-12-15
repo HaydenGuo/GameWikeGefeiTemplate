@@ -3,7 +3,7 @@
  *
  * Extracted (verbatim where possible) so vitest can test them without
  * importing the interactive CLI: rewriteSiteTs (site.ts object literal),
- * rewriteLocaleJson (locale JSON shapes), rewriteEnvExample (Vercel env
+ * rewriteLocaleJson (locale JSON shapes), rewriteEnvExample (Cloudflare env
  * template), the demo asset inventories shared with the "Clear demo
  * content" step in .github/workflows/setup.yml, and the content-aware demo
  * locale check. No fs/path access — callers own all IO.
@@ -462,7 +462,7 @@ export function rewriteLocaleJson(input: SkinInput, _locale: string, existing?: 
 
 /** Build the public environment-variable example for an initialized fork. */
 export function rewriteEnvExample(input: SkinInput): string {
-  return `# Copy to .env.local for local Vercel development; set the same values in Vercel project settings.
+  return `# Copy to .dev.vars for local Cloudflare Pages dev; set the same values in Cloudflare Pages project settings.
 SITE_URL=https://${input.domain}
 PUBLIC_POPULAR_ENABLED=false
 DATABASE_URL=
