@@ -505,6 +505,7 @@ export const DEMO_ARTICLE_IMAGES = [
   'en-guides-forging-guide.png',
   'en-items-emberforged-armor-set.png',
   'en-items-forging-materials-guide.png',
+  'interactive-template-demo.png',
 ];
 
 /** Locale JSONs the demo itself ships — auto-deletable ONLY while still demo content. */

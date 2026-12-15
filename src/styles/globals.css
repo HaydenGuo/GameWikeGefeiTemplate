@@ -85,6 +85,10 @@
   /* Prevent FOUC: apply dark class before paint. */
   html {
     color-scheme: light;
+    overflow-x: clip;
+  }
+  body {
+    overflow-x: clip;
   }
   html.dark {
     color-scheme: dark;
@@ -125,64 +129,180 @@
   }
 
   .home-section-title {
+    font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
     font-size: clamp(1.65rem, 2.8vw, 2.35rem);
     font-weight: 800;
-    letter-spacing: -0.045em;
-    line-height: 1.05;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
   }
 
-  /* Premium surface language inspired by the reference motion deck: a quiet progress rail, generous radius, and lifted paper panels. */
+  .home-hero-section {
+    margin-inline: -1.25rem;
+    min-height: 27rem;
+  }
+
+  @media (min-width: 768px) {
+    .home-hero-section {
+      min-height: min(62vh, 39rem);
+    }
+  }
+
+  @media (min-width: 1441px) {
+    .home-hero-section {
+      border-inline: 1px solid hsl(var(--border));
+      border-bottom-left-radius: 1rem;
+      border-bottom-right-radius: 1rem;
+    }
+  }
+
+  .home-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border: 1px solid rgb(255 255 255 / 0.22);
+    border-radius: 9999px;
+    background: rgb(8 13 24 / 0.48);
+    padding: 0.32rem 0.8rem;
+    color: hsl(43 96% 78%);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    backdrop-filter: blur(8px);
+  }
+
+  .home-hero-subtitle {
+    margin-top: 1rem;
+    max-width: 36rem;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 1rem;
+    line-height: 1.6;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 0.55);
+  }
+
+  @media (min-width: 768px) {
+    .home-hero-subtitle {
+      font-size: 1.125rem;
+    }
+  }
+
+  .home-hero-cta-secondary {
+    @apply inline-flex items-center justify-center rounded-md px-5 py-2.5 text-sm font-semibold text-white transition;
+    border: 1px solid rgb(255 255 255 / 0.34);
+    background: rgb(15 23 42 / 0.42);
+    backdrop-filter: blur(8px);
+  }
+
+  .home-hero-cta-secondary:hover {
+    border-color: rgb(255 255 255 / 0.58);
+    background: rgb(255 255 255 / 0.16);
+  }
+
+  .home-hero-media {
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 1rem;
+    background: rgb(8 13 24 / 0.62);
+    padding: 0.5rem;
+    box-shadow: 0 24px 50px rgb(0 0 0 / 0.38);
+    backdrop-filter: blur(10px);
+  }
+
+  .home-steam-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .home-steam-grid {
+      grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    }
+  }
+
+  .home-editorial-panel {
+    border: 1px solid hsl(var(--border));
+    border-radius: 1rem;
+    background: hsl(var(--card) / 0.92);
+    padding: 1.5rem;
+    box-shadow: 0 10px 28px hsl(222 30% 18% / 0.05);
+  }
+
+  @media (min-width: 768px) {
+    .home-editorial-panel {
+      padding: 2.25rem;
+    }
+  }
+
+  .home-editorial-grid {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  @media (min-width: 1024px) {
+    .home-editorial-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  .home-editorial-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid hsl(var(--border) / 0.85);
+    border-radius: 0.75rem;
+    background: hsl(var(--background) / 0.75);
+    padding: 1.25rem;
+  }
+
+  .home-editorial-chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid hsl(var(--border));
+    border-radius: 9999px;
+    background: hsl(var(--card));
+    padding: 0.3rem 0.75rem;
+    color: hsl(var(--brand-text));
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .home-editorial-chip:hover {
+    border-color: hsl(var(--brand) / 0.55);
+    background: hsl(var(--brand) / 0.08);
+  }
+
+  .home-closing-cta-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgb(8 13 24 / 0.52) 0%, rgb(8 13 24 / 0.76) 55%, rgb(8 13 24 / 0.86) 100%);
+  }
+
+  /* Quiet card elevation for Quick Start without stray decorative dashes. */
   .home-start-board {
     position: relative;
   }
 
-  .home-start-board::before {
-    position: absolute;
-    top: -1.1rem;
-    right: 0;
-    left: 0;
-    height: 0.25rem;
-    border-radius: 9999px;
-    background: repeating-linear-gradient(
-      90deg,
-      hsl(var(--brand)) 0 7.2%,
-      transparent 7.2% 8.333%
-    );
-    content: '';
-    opacity: 0.95;
-  }
-
   .home-start-card {
     border-radius: 1.25rem;
-    box-shadow: 0 16px 36px hsl(222 30% 20% / 0.08);
+    box-shadow: 0 12px 28px hsl(222 30% 20% / 0.07);
     transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
   }
 
   .home-start-card:hover,
   .home-start-card:focus-visible {
-    box-shadow: 0 20px 42px hsl(222 30% 20% / 0.14);
+    box-shadow: 0 18px 36px hsl(222 30% 20% / 0.13);
     transform: translateY(-2px);
   }
 
   .dark .home-start-card {
-    box-shadow: 0 18px 40px rgb(0 0 0 / 0.24);
-  }
-
-  .home-start-card:first-child::after {
-    position: absolute;
-    z-index: 1;
-    bottom: 0;
-    left: 0;
-    width: 24%;
-    height: 0.25rem;
-    background: hsl(var(--brand));
-    content: '';
-    transition: width 220ms ease;
-  }
-
-  .home-start-card:first-child:hover::after,
-  .home-start-card:first-child:focus-visible::after {
-    width: 100%;
+    box-shadow: 0 16px 36px rgb(0 0 0 / 0.28);
   }
 
   .home-start-card:not(:first-child) .home-start-art img {
@@ -195,12 +315,6 @@
 
   .home-explore-card > img {
     border-bottom: 1px solid hsl(var(--border));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .home-start-card:first-child::after {
-      transition: none;
-    }
   }
 
   /* Game imagery stays inside the homepage hero and article reading surface.
@@ -232,7 +346,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, rgb(7 18 28 / 0.76) 0%, rgb(7 18 28 / 0.48) 43%, rgb(7 18 28 / 0.08) 76%), linear-gradient(0deg, rgb(7 18 28 / 0.22), transparent 56%);
+    background: linear-gradient(95deg, rgb(8 13 24 / 0.9) 0%, rgb(8 13 24 / 0.72) 48%, rgb(8 13 24 / 0.36) 100%), linear-gradient(0deg, rgb(8 13 24 / 0.58) 0%, transparent 56%);
   }
 
   @keyframes home-hero-drift {
@@ -304,7 +418,11 @@
 
   /* Unified section vertical rhythm — use on all homepage sections. */
   .section {
-    @apply mx-auto max-w-7xl px-5 py-12 md:py-16;
+    @apply mx-auto max-w-7xl px-5 py-10 md:py-12;
+  }
+
+  article h1 {
+    font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
   }
 
   /* Mobile table fix: GFM tables inside prose (boss stats, loadouts, drop

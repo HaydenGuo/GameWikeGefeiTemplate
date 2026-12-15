@@ -1,11 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#f97316"/>
-      <stop offset="100%" stop-color="#c2410c"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#131e33"/>
+      <stop offset="100%" stop-color="#231915"/>
     </linearGradient>
+    <radialGradient id="ember" cx="0.76" cy="0.58" r="0.45">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.42"/>
+      <stop offset="55%" stop-color="#92400e" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0b1220" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="1200" height="630" fill="url(#g)"/>
-  <text x="600" y="315" font-family="system-ui, sans-serif" font-size="72" font-weight="bold" fill="#fff" text-anchor="middle" dominant-baseline="middle">Anvil Quest Wiki</text>
-  <text x="600" y="400" font-family="system-ui, sans-serif" font-size="28" fill="#ffedd5" text-anchor="middle" dominant-baseline="middle">Replace this image at public/images/hero.webp</text>
+  <rect width="1200" height="630" fill="url(#sky)"/>
+  <rect width="1200" height="630" fill="url(#ember)"/>
+  <path d="M0 470 210 350l170 85 210-165 205 125 190-140 215 135v240H0Z" fill="#0f172a" opacity="0.88"/>
+  <path d="M0 540 280 430l240 90 260-115 210 85 210-50v190H0Z" fill="#090e1a"/>
 </svg>

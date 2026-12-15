@@ -160,7 +160,7 @@
   "overview": {
     "guides": {
       "overviewTitle": "All Guides",
-      "overviewDescription": "Guides content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewDescription": "Verified Anvil Quest walkthroughs covering early-game progression, tempering mechanics, and weapon meta rankings.",
       "overviewIntro": "Browse verified Anvil Quest walkthroughs covering early-game progression, tempering mechanics, and weapon meta rankings. Each guide leads with a quick verdict and verified step-by-step progression tables.",
       "overviewSections": [
         {
@@ -205,19 +205,19 @@
     },
     "builds": {
       "overviewTitle": "All Builds",
-      "overviewDescription": "Builds content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Anvil Quest character builds, stat breakpoints, and weapon-armor synergies for solo and boss runs."
     },
     "maps": {
       "overviewTitle": "All Maps",
-      "overviewDescription": "Maps content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Anvil Quest regional maps, camp forge locations, resource routes, and boss arena layouts."
     },
     "codes": {
       "overviewTitle": "All Codes",
-      "overviewDescription": "Codes content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Active Anvil Quest redeem codes, verified reward lists, and step-by-step redemption instructions."
     },
     "bosses": {
       "overviewTitle": "All Bosses",
-      "overviewDescription": "Bosses content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewDescription": "Regional Anvil Quest boss breakdowns with elemental counters, phase mechanics, and drop tables.",
       "overviewIntro": "Master every regional boss encounter in Anvil Quest with tested elemental counters, phase-transition timing, and verified drop tables.",
       "overviewSections": [
         {
@@ -262,7 +262,7 @@
     },
     "items": {
       "overviewTitle": "All Items",
-      "overviewDescription": "Items content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description.",
+      "overviewDescription": "Anvil Quest armor sets, crafting catalysts, and forging material farming routes sorted by upgrade tier.",
       "overviewIntro": "Compare armor sets, crafting catalysts, and material drop routes in Anvil Quest so every expedition yields high-value upgrades.",
       "overviewSections": [
         {
@@ -302,11 +302,11 @@
     },
     "tier-list": {
       "overviewTitle": "All Tier List",
-      "overviewDescription": "Tier List content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Current Anvil Quest weapon and gear tier lists ranked for leveling efficiency and endgame boss DPS."
     },
     "news": {
       "overviewTitle": "Recent News",
-      "overviewDescription": "News content for Anvil Quest Preview Guides. Replace this overview text in the locale JSON — it feeds the category page title and description."
+      "overviewDescription": "Patch highlights, balance changes, and verified progression updates across Anvil Quest."
     },
     "deals": {
       "overviewTitle": "Game Deals",
@@ -386,22 +386,12 @@
     },
     "meta": {
       "title": "Anvil Quest Preview Guides Wiki — Guides, Bosses & Progression",
-      "description": "Preview of the GameWikiSoleTemplate guides homepage preset."
+      "description": "Verified Anvil Quest walkthroughs, boss strategies, forging guides, and progression routes."
     },
     "updates": {
-      "images": [
-        "/images/home/decision-new.webp",
-        "/images/home/decision-progress.webp",
-        "/images/home/decision-endgame.webp",
-        "/images/home/guide-card.svg"
-      ],
       "title": "Recent updates"
     },
     "popular": {
-      "images": [
-        "/images/home/boss-card.svg",
-        "/images/home/reference-card.svg"
-      ],
       "badge": "Popular",
       "title": "Most read",
       "quickLinks": [
@@ -434,7 +424,7 @@
       },
       "badge": "Anvil Quest Preview Guides",
       "title": "Anvil Quest Preview Guides Wiki",
-      "description": "Complete Anvil Quest Preview Guides guides — bosses, items, and progression.",
+      "description": "Verified Anvil Quest walkthroughs — bosses, forging mechanics, gear tiers, and progression routes.",
       "steamStats": {
         "rank": "Steam rank",
         "peak": "24H peak players",
@@ -452,6 +442,10 @@
       },
       "ctaPrimary": "Start Reading",
       "ctaSecondary": "Get Free Deals",
+      "coverImage": "/images/hero-showcase.webp",
+      "coverAlt": "Anvil Quest glowing runic anvil and newly tempered greatsword inside the camp forge",
+      "coverCaption": "Anvil Quest — Verified Guides, Boss Counters & Forging Reference",
+      "coverHref": "/guides/",
       "videoId": "aqz-KE-bpKQ",
       "videoCaption": "Template demo video — replace before publishing",
       "ctaSecondaryHref": "/deals/"

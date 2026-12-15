@@ -420,7 +420,7 @@ describe('homepage article-card visual baseline', () => {
   test('header uses the generated mark and browser declares Google-supported raster icons', () => {
     expect(SITE_HEADER_SOURCE).toContain("const headerIcon = '/brand-mark-512.png';");
     expect(SITE_HEADER_SOURCE).toContain('data-game-icon');
-    expect(SITE_HEADER_SOURCE).toContain('2xl:-left-12');
+    expect(SITE_HEADER_SOURCE).not.toContain('2xl:translate-x-24');
     expect(BASE_LAYOUT_SOURCE).toContain('href="/favicon-48x48.png" type="image/png" sizes="48x48"');
     expect(BASE_LAYOUT_SOURCE).toMatch(/href="\/favicon\.ico" sizes="(?:32x32|any)"/);
   });

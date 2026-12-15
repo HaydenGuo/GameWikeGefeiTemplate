@@ -26,20 +26,20 @@ const { title, description, items = [] } = Astro.props;
 ---
 
 <section class="section">
-  <h1 class="text-3xl font-extrabold tracking-tight md:text-4xl">{title}</h1>
-  {description && <p class="mt-2 text-muted-foreground">{description}</p>}
-  <div class="mt-8 space-y-2" data-faq-group>
+  <h1 class="text-3xl font-extrabold tracking-tight md:text-4xl" style="font-family: var(--font-heading, var(--font-sans))">{title}</h1>
+  {description && <p class="mt-2 max-w-3xl text-muted-foreground">{description}</p>}
+  <div class="mt-8 space-y-2.5" data-faq-group>
     {
-      items.map((item: FaqItem) => (
-        <details class="group rounded-md border bg-card">
+      items.map((item: FaqItem, index: number) => (
+        <details class="group rounded-lg border bg-card" open={index === 0}>
           <summary
-            class="flex cursor-pointer list-none items-center justify-between p-4 font-medium"
-            aria-expanded="false"
+            class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold [&::-webkit-details-marker]:hidden"
+            aria-expanded={index === 0 ? 'true' : 'false'}
           >
             {item.question}
-            <Icon name="lucide:chevron-down" class="h-4 w-4 transition group-open:rotate-180" />
+            <Icon name="lucide:chevron-down" class="h-4 w-4 shrink-0 transition group-open:rotate-180" />
           </summary>
-          <div class="space-y-2 px-4 pb-4 text-sm text-muted-foreground">
+          <div class="space-y-2 border-t border-border/60 px-4 pb-4 pt-3 text-sm leading-relaxed text-muted-foreground">
             <p>{item.answer}</p>
             {item.link?.href && item.link?.label && (
               <p>

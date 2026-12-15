@@ -24,6 +24,8 @@ interface Props {
   article?: boolean;
   /** Wider canvas for the homepage; article and utility pages keep the standard reading width. */
   wide?: boolean;
+  /** Flush top edge so the homepage hero sits directly under the header. */
+  flushTop?: boolean;
   noindex?: boolean;
   /** Locales this page exists in — passed to the language switcher. */
   availableLocales?: readonly Locale[];
@@ -36,7 +38,7 @@ interface Props {
   articlePublished?: Date;
   articleModified?: Date;
 }
-const { locale, wide = false, availableLocales, ...rest } = Astro.props;
+const { locale, wide = false, flushTop = false, availableLocales, ...rest } = Astro.props;
 const currentPath = Astro.url.pathname;
 const shared = getUi(locale).shared as unknown as Record<string, any>;
 ---
@@ -54,7 +56,8 @@ const shared = getUi(locale).shared as unknown as Record<string, any>;
   <main
     id="main"
     class:list={[
-      'mx-auto min-h-[calc(100vh-3.5rem)] px-5 py-10',
+      'mx-auto min-h-[calc(100vh-3.5rem)] px-5',
+      flushTop ? 'pb-10 pt-0' : 'py-10',
       wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
     ]}
   >
