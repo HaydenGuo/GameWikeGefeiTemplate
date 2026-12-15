@@ -213,9 +213,12 @@ export async function importProject(project, client, site, {
       }
     }
   }
+  const mergedStyleCss = pureResources?.styleCss
+    ? (project.theme['style.css'] ? `${project.theme['style.css']}\n${pureResources.styleCss}` : pureResources.styleCss)
+    : project.theme['style.css'];
   const effectiveTheme = {
     ...project.theme,
-    ...(pureResources?.styleCss ? { 'style.css': pureResources.styleCss } : {}),
+    ...(mergedStyleCss ? { 'style.css': mergedStyleCss } : {}),
   };
   const selectedRawPages = selectPages(project.pages, paths);
   const current = await client.call('get_site', { site });
