@@ -99,4 +99,16 @@ describe('unified GameWikiSoleTemplate package contract', () => {
       expect(content, file).not.toMatch(/GameWikiCore|@hb-game-wiki\/template|template:link|check-template-boundary/);
     }
   });
+
+  it('targets Cloudflare Pages / GeFeiSites rather than Vercel', () => {
+    const packageJson = readJson<{
+      scripts?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    }>('package.json');
+    expect(packageJson.devDependencies?.vercel).toBeUndefined();
+    expect(packageJson.scripts?.['dev:vercel']).toBeUndefined();
+    expect(fs.existsSync(path.join(root, 'wrangler.jsonc'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'functions', 'api', 'game-deals.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'api'))).toBe(false);
+  });
 });
