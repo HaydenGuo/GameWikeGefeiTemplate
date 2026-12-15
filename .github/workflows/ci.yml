@@ -29,5 +29,9 @@ jobs:
         run: pnpm build
       - name: Compare migrated DOM and presentation with source
         run: node gefeisites/cli.mjs check
+      - name: Run built-HTML SEO gates
+        run: pnpm check-seo
+      - name: Run unit and template contract tests
+        run: pnpm test
       - name: Test template and MCP import contracts
         run: node --test gefeisites/tests/*.test.mjs
