@@ -8,14 +8,22 @@
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import FaqSection from '~/components/home/FaqSection.astro';
 import JsonLd from '~/components/seo/JsonLd.astro';
+import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { defaultLocale, locales } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { faqPageJsonLd, simpleBreadcrumbJsonLd } from '~/lib/seo';
-import { localizePath, languageAlternates } from '~/lib/url';
+import { localizePath, languageAlternates, listPath } from '~/lib/url';
 
 const locale = defaultLocale;
 const ui = getUi(locale);
+const nav = ui.nav as Record<string, string>;
 const faq = (ui.home as any)?.faq ?? { title: 'FAQ', items: [] };
+const preferredCoreKeys = ['guides', 'bosses', 'items'];
+const contentCategories = NAVIGATION_CONFIG.filter((item) => item.isContentType && item.showInPrimaryNavigation !== false);
+const preferredCategories = preferredCoreKeys
+  .map((key) => contentCategories.find((item) => item.key === key))
+  .filter((item): item is (typeof contentCategories)[number] => Boolean(item));
+const coreCategories = (preferredCategories.length > 0 ? preferredCategories : contentCategories).slice(0, 3);
 const faqPath = localizePath('/faq', locale);
 const alternates = languageAlternates((loc) => localizePath('/faq', loc), locales);
 const faqSchema = faq.items?.length > 0 ? faqPageJsonLd(faq.items) : null;
@@ -34,4 +42,25 @@ const jsonLd = [
 >
   {faqSchema && <JsonLd data={faqSchema} />}
   <FaqSection title={faq.title} description={faq.description} items={faq.items} />
+  {coreCategories.length > 0 && (
+    <section class="section border-t border-border pt-8" aria-label={ui.shared?.quickLinks ?? 'Quick links'}>
+      <h2 class="text-lg font-bold tracking-tight" style="font-family: var(--font-heading, var(--font-sans))">
+        {ui.shared?.quickLinks ?? 'Quick links'}
+      </h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        {coreCategories.map((item) => {
+          const label = nav[item.key] ?? item.key;
+          return (
+            <a
+              href={listPath(item.key, locale)}
+              class="card flex items-center justify-between p-4 text-sm font-semibold hover:border-nav/60"
+            >
+              <span>{label}</span>
+              <span aria-hidden="true" class="text-nav">→</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  )}
 </LocaleLayout>

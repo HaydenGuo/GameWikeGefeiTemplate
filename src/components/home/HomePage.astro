@@ -199,8 +199,9 @@ const startCardDefinitions = orderedNavigation.map(({ item }) => {
     throw new Error(`Homepage contract violation: nav.${item.key} is missing its localized label.`);
   }
   const href = item.path;
+  const count = articleCountsByCategory.get(item.key) ?? 0;
   return {
-    number: `${articleCountsByCategory.get(item.key) ?? 0} ${shared.articlesCount ?? 'articles'}`,
+    number: count > 0 ? `${count} ${shared.articlesCount ?? 'articles'}` : '',
     title,
     description: metadata?.description ?? `Explore ${title} and the latest player guides.`,
     icon: item.icon,
@@ -250,7 +251,7 @@ const configuredClosingCtaImages = Array.isArray(closingCta.images)
   : [];
 const closingCtaImages = configuredClosingCtaImages.length > 0
   ? configuredClosingCtaImages
-  : ['/images/home/guide-card.svg', '/images/home/reference-card.svg', '/images/home/boss-card.svg'];
+  : ['/images/home/decision-new.webp', '/images/home/decision-progress.webp', '/images/home/decision-endgame.webp'];
 const closingCtaFrames = [closingCtaImages[closingCtaImages.length - 1], ...closingCtaImages, closingCtaImages[0]];
 const gaId = import.meta.env.PUBLIC_GA_ID as string | undefined;
 const popularRuntimeEnabled = import.meta.env.PUBLIC_POPULAR_ENABLED === 'true';
@@ -330,13 +331,14 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 <LocaleLayout
   locale={locale}
   wide
+  flushTop
   title={meta.title}
   description={meta.description}
   alternates={alternates}
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
-  <section data-scene-hero={hero.scene?.enabled || undefined} style={hero.scene?.enabled ? `--hero-scene-image: url('${hero.scene.image}')` : undefined} class="relative flex min-h-[52vh] items-center overflow-hidden border-b border-border md:min-h-[68vh]">
+  <section data-scene-hero={hero.scene?.enabled || undefined} style={hero.scene?.enabled ? `--hero-scene-image: url('${hero.scene.image}')` : undefined} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
     {/* Subtle theme-color wash gives the hero a visual anchor while the global
@@ -346,20 +348,21 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       class="pointer-events-none absolute inset-0 bg-gradient-to-br from-nav/8 via-transparent to-transparent"
     />
 
-    <div class="relative z-10 mx-auto grid w-full max-w-[90rem] gap-10 px-4 py-16 md:grid-cols-[1fr_1fr] md:items-center md:gap-14 md:py-24">
-      <div>
-      <p class="text-sm font-semibold uppercase tracking-wider text-white drop-shadow-md">{hero.badge}</p>
+    <div class="relative z-10 mx-auto grid w-full max-w-[90rem] gap-8 px-5 py-12 md:grid-cols-[1.08fr_0.92fr] md:items-center md:gap-12 md:py-16">
+      <div class="min-w-0">
+      {hero.badge && <p class="home-hero-badge">{hero.badge}</p>}
       <h1
-        class="game-art-hero-title mt-3 max-w-3xl bg-gradient-to-r from-white via-white to-white/75 bg-clip-text text-4xl font-black tracking-tight text-transparent drop-shadow-lg sm:text-5xl md:text-6xl lg:text-7xl"
+        class="game-art-hero-title mt-4 max-w-2xl text-4xl font-black tracking-tight text-white drop-shadow-lg sm:text-5xl md:text-6xl"
       >
         {hero.title}
       </h1>
-      <div class="mt-8 flex flex-wrap gap-3">
+      {hero.description && <p class="home-hero-subtitle">{hero.description}</p>}
+      <div class="mt-7 flex flex-wrap gap-3">
         {
           hero.ctaPrimary && (
             <a
               href={listPath(NAVIGATION_CONFIG[0]?.key ?? 'guides', locale)}
-              class="btn-primary"
+              class="btn-primary px-5 py-2.5 font-semibold shadow-lg"
               data-home-slot="hero_primary"
               data-home-item="primary_category"
             >
@@ -374,7 +377,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
               href={secondaryCtaHref}
               target={secondaryCtaIsExternal ? '_blank' : undefined}
               rel={secondaryCtaIsExternal ? 'noopener noreferrer' : undefined}
-              class="btn-outline"
+              class="home-hero-cta-secondary"
               data-home-slot="hero_secondary"
               data-home-item={hero.ctaSecondaryHref ? 'custom' : 'official'}
             >
@@ -388,7 +391,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       {hero.scene?.enabled ? (
         <SceneMotion image={hero.scene.image} emblem={hero.scene.emblem} />
       ) : hero.coverImage ? (
-        <div class="overflow-hidden rounded-2xl border border-border bg-card/70 p-2 shadow-xl shadow-black/10">
+        <div class="home-hero-media min-w-0">
           <a
             href={heroCoverHref}
             target="_blank"
@@ -402,17 +405,17 @@ const exploreModules = configuredExploreModules.map((module: any) =>
               alt={hero.coverAlt ?? `${site.game.name} official game cover`}
               width="1280"
               height="720"
-              class="block h-auto w-full transition duration-300 group-hover:scale-[1.02]"
+              class="block aspect-video h-auto w-full object-cover transition duration-300 group-hover:scale-[1.02]"
               loading="eager"
               decoding="async"
             />
           </a>
-          {hero.coverCaption && <p class="px-2 pb-1 pt-3 text-xs text-muted-foreground">{hero.coverCaption}</p>}
+          {hero.coverCaption && <p class="px-2 pb-1 pt-2.5 text-xs text-white/75">{hero.coverCaption}</p>}
         </div>
       ) : hero.videoId ? (
-        <div class="overflow-hidden rounded-2xl border border-border bg-card/70 p-2 shadow-xl shadow-black/10">
+        <div class="home-hero-media min-w-0">
           <LazyYouTube videoId={hero.videoId} title={hero.videoCaption ?? `${site.game.name} video`} />
-          <p class="px-2 pb-1 pt-3 text-xs text-muted-foreground">{hero.videoCaption ?? hero.videoId}</p>
+          <p class="px-2 pb-1 pt-2.5 text-xs text-white/75">{hero.videoCaption ?? hero.videoId}</p>
         </div>
       ) : null}
     </div>
@@ -421,7 +424,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   <div class="mx-auto w-full max-w-[90rem] px-4 py-6 sm:py-8" data-home-steam-section hidden>
     <div class="game-art-hero-copy text-foreground" data-home-steam-app-id={site.game.steamAppId ?? ''} data-home-steam-copy={JSON.stringify(steamStats)}>
       <p class="home-steam-status" data-home-steam-status role="status">{site.game.steamAppId ? steamStats.loading : steamStats.configureHint}</p>
-      <dl class="home-steam-grid grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" hidden aria-busy={site.game.steamAppId ? 'true' : 'false'}>
+      <dl class="home-steam-grid" hidden aria-busy={site.game.steamAppId ? 'true' : 'false'}>
         {[
           ['rank', steamStats.rank],
           ['peak', steamStats.peak],
@@ -429,7 +432,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
           ['steamPrice', steamStats.steamPrice],
           ['deal', steamStats.deal],
         ].map(([key, label]) => (
-          <div class="relative flex min-h-28 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-card px-3 py-4 text-center shadow-sm transition hover:border-nav/40 sm:px-3.5">
+          <div data-home-steam-card={key} class="relative flex min-h-28 flex-col items-center justify-center overflow-hidden rounded-xl border border-border bg-card px-3 py-4 text-center shadow-sm transition hover:border-nav/40 sm:px-3.5">
             <span class="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-nav-light to-transparent" aria-hidden="true"></span>
             <dt class="text-xs font-extrabold uppercase tracking-[0.14em] text-nav">{label}</dt>
             <dd class="mt-2 flex w-full items-center justify-center gap-2 text-2xl font-black leading-none tracking-tight text-card-foreground tabular-nums sm:text-3xl lg:text-4xl">
@@ -478,26 +481,31 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 
   {(editorialSections.length > 0 || editorialFaq.length > 0) && (
     <section class="section border-t border-border" aria-labelledby={editorial.title ? 'home-editorial-title' : undefined}>
-      <div class="mx-auto max-w-4xl">
-        {editorial.title && (
-          <h2 id="home-editorial-title" class="home-section-title">{editorial.title}</h2>
-        )}
+      <div class="home-editorial-panel">
+        <header class="home-section-heading">
+          <p class="home-section-kicker">Overview</p>
+          {editorial.title && (
+            <h2 id="home-editorial-title" class="home-section-title">{editorial.title}</h2>
+          )}
+        </header>
         {editorialSections.length > 0 && (
-          <div class="mt-6 space-y-8">
+          <div class="home-editorial-grid">
             {editorialSections.map((section, index) => (
-              <section aria-labelledby={`home-editorial-section-${index}`}>
-                <h3 id={`home-editorial-section-${index}`} class="text-xl font-bold tracking-tight">
-                  {section.heading}
-                </h3>
-                <div class="mt-3 space-y-4 text-base leading-7 text-foreground/90">
-                  {section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+              <section class="home-editorial-card" aria-labelledby={`home-editorial-section-${index}`}>
+                <div>
+                  <h3 id={`home-editorial-section-${index}`} class="text-lg font-bold tracking-tight" style="font-family: var(--font-heading, var(--font-sans))">
+                    {section.heading}
+                  </h3>
+                  <div class="mt-2.5 space-y-3 text-sm leading-6 text-foreground/85">
+                    {section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+                  </div>
                 </div>
                 {Array.isArray(section.links) && section.links.length > 0 && (
-                  <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
+                  <ul class="mt-4 flex flex-wrap gap-2 border-t border-border/60 pt-3">
                     {section.links.map((link) => (
                       <li>
                         <a
-                          class="text-nav hover:underline"
+                          class="home-editorial-chip"
                           href={/^https?:\/\//i.test(link.href) ? link.href : localizePath(link.href, locale)}
                           target={/^https?:\/\//i.test(link.href) ? '_blank' : undefined}
                           rel={/^https?:\/\//i.test(link.href) ? 'noopener noreferrer' : undefined}
@@ -513,14 +521,14 @@ const exploreModules = configuredExploreModules.map((module: any) =>
           </div>
         )}
         {editorialFaq.length > 0 && (
-          <div class="mt-8 space-y-2" data-faq-group>
+          <div class="mt-6 space-y-2" data-faq-group>
             {editorialFaq.map((item) => (
-              <details class="group rounded-md border bg-card">
-                <summary class="flex cursor-pointer list-none items-center justify-between p-4 font-medium">
+              <details class="group rounded-lg border border-border bg-background/80">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
                   {item.question}
-                  <Icon name="lucide:chevron-down" class="h-4 w-4 transition group-open:rotate-180" />
+                  <Icon name="lucide:chevron-down" class="h-4 w-4 shrink-0 transition group-open:rotate-180" />
                 </summary>
-                <div class="px-4 pb-4 text-sm text-muted-foreground">{item.answer}</div>
+                <div class="border-t border-border/60 px-4 pb-4 pt-3 text-sm leading-6 text-muted-foreground">{item.answer}</div>
               </details>
             ))}
           </div>
@@ -657,6 +665,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
               </div>
             ))}
           </div>
+          <div class="home-closing-cta-scrim" aria-hidden="true"></div>
           <div class="relative z-10">
             <h2 class="game-art-cta-title text-2xl font-bold text-white drop-shadow-md md:text-3xl">{closingCta.title}</h2>
             <p class="game-art-cta-description mx-auto mt-2 max-w-xl text-white/85 drop-shadow-md">{closingCta.description}</p>
@@ -676,7 +685,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
                 href={site.social.discord}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="btn-outline"
+                class="home-hero-cta-secondary"
                 data-home-slot="closing_cta"
                 data-home-item="discord"
               >
@@ -718,6 +727,11 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       const target = statsRoot.querySelector(`[data-home-steam-value="${key}"]`);
       if (target) target.textContent = text;
     };
+    const setStatCard = (key, text, visible) => {
+      const card = statsRoot.querySelector(`[data-home-steam-card="${key}"]`);
+      if (card) card.hidden = !visible;
+      if (visible) value(key, text);
+    };
     const grid = statsRoot.querySelector('dl');
     const status = statsRoot.querySelector('[data-home-steam-status]');
     const dealLink = statsRoot.querySelector('[data-home-steam-deal-link]');
@@ -735,19 +749,25 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         .then((data) => {
           const steam = data.steam;
           const best = data.offers?.[0];
-          const hasData = steam && [steam.rank, steam.dailyPeak, steam.currentPlayers, steam.formattedPrice, steam.price].some((value) => value != null && value !== '');
-          if (!hasData) { unavailable(); return; }
-          if (section) section.hidden = false;
-          if (grid) grid.hidden = false;
-          if (status) status.hidden = true;
-          value('rank', steam?.rank ? Number(steam.rank).toLocaleString() : labels.unavailable);
-          value('peak', steam?.dailyPeak == null ? labels.unavailable : Number(steam.dailyPeak).toLocaleString());
-          value('players', steam?.currentPlayers == null ? labels.unavailable : Number(steam.currentPlayers).toLocaleString());
-          value('steamPrice', steam?.formattedPrice || (steam?.price != null ? new Intl.NumberFormat(undefined, { style: 'currency', currency: steam.currency || 'USD' }).format(Number(steam.price)) : labels.unavailable));
+          const priceText = steam?.formattedPrice || (steam?.price != null ? new Intl.NumberFormat(undefined, { style: 'currency', currency: steam.currency || 'USD' }).format(Number(steam.price)) : null);
           const discountPercent = best?.price != null && Number(steam?.price) > 0
             ? Math.max(0, Math.round((1 - Number(best.price) / Number(steam.price)) * 100))
             : null;
-          value('deal', discountPercent !== null && discountPercent > 0 ? `${discountPercent}% ${labels.off}` : labels.noDeal);
+          const items = [
+            ['rank', steam?.rank ? `#${Number(steam.rank).toLocaleString()}` : null],
+            ['peak', steam?.dailyPeak != null ? Number(steam.dailyPeak).toLocaleString() : null],
+            ['players', steam?.currentPlayers != null ? Number(steam.currentPlayers).toLocaleString() : null],
+            ['steamPrice', priceText],
+            ['deal', discountPercent !== null && discountPercent > 0 ? `${discountPercent}% ${labels.off}` : null],
+          ];
+          const visibleCount = items.filter(([, val]) => val !== null).length;
+          if (!steam || visibleCount === 0) { unavailable(); return; }
+          if (section) section.hidden = false;
+          if (grid) grid.hidden = false;
+          if (status) status.hidden = true;
+          for (const [key, val] of items) {
+            setStatCard(key, val || '', val !== null);
+          }
           if (dealLink && best?.actionUrl) {
             try {
               const destination = new URL(best.actionUrl);

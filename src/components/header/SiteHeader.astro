@@ -45,7 +45,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
         height="512"
         aria-hidden="true"
         data-game-icon
-        class="h-9 w-9 shrink-0 rounded-lg border border-border/80 bg-card object-cover shadow-sm transition duration-200 group-hover:scale-105 2xl:absolute 2xl:-left-12 2xl:top-1/2 2xl:-translate-y-1/2"
+        class="h-9 w-9 shrink-0 rounded-lg border border-border/80 bg-card object-cover shadow-sm transition duration-200 group-hover:scale-105"
       />
       <span class="game-art-wordmark hidden sm:inline">{site.shortName}</span>
     </a>
@@ -102,7 +102,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
     </nav>
 
     {/* Right actions */}
-    <div class="ml-auto flex items-center gap-1 lg:translate-x-3 2xl:translate-x-24">
+    <div class="ml-auto flex items-center gap-1">
       <SearchButton locale={locale} />
       <LanguageSwitcher
         locale={locale}

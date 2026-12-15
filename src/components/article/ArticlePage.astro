@@ -193,9 +193,9 @@ const jsonLd = [
   <div
     class="grid w-full gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[12rem_minmax(0,1fr)_160px]"
   >
-    {/* Desktop TOC — left rail, vertically centered while reading. */}
+    {/* Desktop TOC — left rail, anchored below sticky header while reading. */}
     <aside class="hidden min-w-0 lg:block" aria-label={shared.onThisPage}>
-      <div class="sticky top-1/2 -translate-y-1/2">
+      <div class="sticky top-24">
         <TableOfContents headings={headings} heading={shared.onThisPage} />
       </div>
     </aside>

@@ -3813,11 +3813,11 @@ html[data-game-art-style="poster"] .game-art-hero-title,
 html[data-game-art-style="poster"] .game-art-cta-title,
 html[data-game-art-style="poster"] .game-art-wordmark,
 html[data-game-art-style="poster"] .game-art-cover-title {
-  font-family: "Arial Black", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-display, var(--font-heading, "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, serif));
   font-style: normal;
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  text-shadow: 0 0.035em 0 hsl(var(--brand-light) / 0.9), 0 0.09em 0.2em rgb(0 0 0 / 0.8);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-shadow: 0 0.04em 0.14em rgb(0 0 0 / 0.65);
 }
 
 html[data-game-art-style="arcade"] .game-art-hero-title,
@@ -3884,9 +3884,9 @@ header .game-art-wordmark {
 }
 
 html[data-game-art-style="poster"] .game-art-hero-copy__label {
-  font-family: "Arial Black", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
   font-style: normal;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
 }
 
 html[data-game-art-style="arcade"] .game-art-hero-copy__label {
