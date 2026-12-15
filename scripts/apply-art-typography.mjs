@@ -148,7 +148,7 @@ home = home.replace(
 );
 write(homePath, home);
 
-const stylesPath = 'src/styles/generated.css';
+const stylesPath = 'src/styles/globals.css';
 const markerStart = '/* Game site art typography start */';
 const markerEnd = '/* Game site art typography end */';
 const css = `${markerStart}

@@ -81,6 +81,8 @@
     "check-content": "tsx scripts/check-content.ts",
     "refresh-audit": "tsx scripts/refresh-audit.ts",
     "check-seo": "tsx scripts/check-seo-gates.ts",
+    "check:fast": "pnpm build && pnpm check-seo",
+    "deploy:cf": "pnpm build && pnpm check-seo && npx wrangler pages deploy dist --project-name=gamewike-gefei-template",
     "gefei:ship-fast": "pnpm build && node gefeisites/cli.mjs ship --write --status ready --fast --pure-engine"
   },
   "dependencies": {

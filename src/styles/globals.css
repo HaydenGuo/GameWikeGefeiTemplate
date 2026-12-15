@@ -331,7 +331,7 @@
     content: '';
     position: absolute;
     inset: -8%;
-    background-image: url('/images/hero.webp?v=1.1.1');
+    background-image: var(--hero-backdrop-image, url('/images/hero.webp'));
     background-position: center;
     background-size: cover;
     filter: blur(2px) saturate(0.95);
@@ -707,3 +707,127 @@ html[data-game-art-style="poster"] .game-art-wordmark {
     min-width: 0;
   }
 }
+
+/* Game site art typography start */
+html[data-game-art-style] .game-art-hero-title,
+html[data-game-art-style] .game-art-cta-title {
+  width: fit-content;
+  max-width: 100%;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  line-height: 0.98;
+  text-shadow: 0 0.07em 0.18em rgb(0 0 0 / 0.72);
+}
+
+html[data-game-art-style="poster"] .game-art-hero-title,
+html[data-game-art-style="poster"] .game-art-cta-title,
+html[data-game-art-style="poster"] .game-art-wordmark,
+html[data-game-art-style="poster"] .game-art-cover-title {
+  font-family: var(--font-display, var(--font-heading, "Iowan Old Style", "Palatino Linotype", Georgia, Cambria, serif));
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  text-shadow: 0 0.04em 0.14em rgb(0 0 0 / 0.65);
+}
+
+html[data-game-art-style="arcade"] .game-art-hero-title,
+html[data-game-art-style="arcade"] .game-art-cta-title,
+html[data-game-art-style="arcade"] .game-art-wordmark,
+html[data-game-art-style="arcade"] .game-art-cover-title {
+  font-family: "Lucida Console", Consolas, ui-monospace, monospace;
+  font-style: normal;
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  text-shadow: 0.045em 0.045em 0 hsl(var(--brand-light)), 0.09em 0.09em 0 rgb(9 18 35 / 0.9);
+}
+
+html[data-game-art-style="gothic"] .game-art-hero-title,
+html[data-game-art-style="gothic"] .game-art-cta-title,
+html[data-game-art-style="gothic"] .game-art-wordmark,
+html[data-game-art-style="gothic"] .game-art-cover-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-shadow: 0 0.06em 0.16em rgb(0 0 0 / 0.82), 0 0.025em 0 hsl(var(--brand-light) / 0.75);
+}
+
+html[data-game-art-style="playful"] .game-art-hero-title,
+html[data-game-art-style="playful"] .game-art-cta-title,
+html[data-game-art-style="playful"] .game-art-wordmark,
+html[data-game-art-style="playful"] .game-art-cover-title {
+  font-family: "Arial Rounded MT Bold", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  text-shadow: 0.035em 0.035em 0 hsl(var(--brand-light)), 0 0.1em 0.2em rgb(0 0 0 / 0.82);
+}
+
+header .game-art-wordmark {
+  color: hsl(var(--foreground));
+  text-shadow: 0 0.035em 0 hsl(var(--background) / 0.45);
+}
+
+.game-art-cover-title { font-size: 1.08em; }
+
+#main.home-wide .game-art-hero-copy {
+  display: grid;
+  gap: 0.7rem;
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+
+#main.home-wide .game-art-hero-copy__item {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.25rem 0;
+  line-height: 1.48;
+  text-shadow: 0 0.07em 0.2em rgb(0 0 0 / 0.88);
+}
+
+#main.home-wide .game-art-hero-copy__label {
+  width: fit-content;
+  color: #fff1cd;
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  text-shadow: 0 0.06em 0.14em rgb(0 0 0 / 0.92);
+}
+
+html[data-game-art-style="poster"] .game-art-hero-copy__label {
+  font-family: var(--font-heading, var(--font-sans, ui-sans-serif, system-ui, sans-serif));
+  font-style: normal;
+  letter-spacing: -0.015em;
+}
+
+html[data-game-art-style="arcade"] .game-art-hero-copy__label {
+  font-family: "Lucida Console", Consolas, ui-monospace, monospace;
+  font-style: normal;
+  letter-spacing: 0.015em;
+}
+
+html[data-game-art-style="gothic"] .game-art-hero-copy__label {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-variant: small-caps;
+  letter-spacing: 0.035em;
+}
+
+html[data-game-art-style="playful"] .game-art-hero-copy__label {
+  font-family: "Arial Rounded MT Bold", "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+#main.home-wide .game-art-hero-copy__text {
+  color: rgb(255 255 255 / 0.97);
+  font-size: 1em;
+  font-weight: 400;
+  letter-spacing: 0.005em;
+}
+
+#main.home-wide .game-art-cta-title { font-size: clamp(2.2rem, 3vw, 3rem); }
+#main.home-wide .game-art-cta-description { font-size: 0.95rem; font-weight: 400; line-height: 1.5; }
+
+#main.home-wide .home-closing-cta-slide { background: transparent; }
+#main.home-wide .home-closing-cta-slide img { object-fit: cover; object-position: center; transform: none; }
+/* Game site art typography end */
