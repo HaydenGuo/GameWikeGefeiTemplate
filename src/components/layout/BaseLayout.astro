@@ -15,7 +15,6 @@
 // Astro/Vite when this package is installed from a private GitHub source.
 import '../../styles/globals.css';
 import '../../styles/theme-tokens.css';
-import globalStyles from '../../styles/generated.css?raw';
 import { site, siteUrl } from '~/config/site';
 import { artTypographyStyle } from '~/config/art-typography';
 import { defaultLocale, locales, OG_LOCALE_MAP, type Locale } from '~/i18n/routing';
@@ -143,7 +142,6 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 <!doctype html>
 <html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle}>
 <head>
-    <style is:global set:html={globalStyles}></style>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* pnpm gen-assets regenerates every format from the AI-created brand mark.

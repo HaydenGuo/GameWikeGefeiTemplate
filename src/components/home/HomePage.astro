@@ -17,7 +17,9 @@
  * (merged into Recent Updates). Explore modules trimmed 8→4. Page length
  * compressed from ~7 screens to ~4.
  */
+import { getImage } from 'astro:assets';
 import { Icon } from 'astro-icon/components';
+import heroBackdropAsset from '~/assets/branding/hero-backdrop.webp';
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import LazyYouTube from '~/components/video/LazyYouTube.astro';
 import SceneMotion from './SceneMotion.astro';
@@ -76,6 +78,11 @@ const meta = {
   description: home.meta?.description ?? site.description,
 };
 const hero = home.hero ?? {};
+const heroBackdropImage = await getImage({ src: heroBackdropAsset, width: 1600, format: 'webp' });
+const heroSectionStyle = [
+  `--hero-backdrop-image: url('${heroBackdropImage.src}')`,
+  ...(hero.scene?.enabled ? [`--hero-scene-image: url('${hero.scene.image}')`] : []),
+].join('; ');
 const secondaryCtaHref = hero.ctaSecondaryHref ?? site.social.official;
 const secondaryCtaIsExternal = /^https?:\/\//i.test(secondaryCtaHref);
 const heroCoverHref = hero.coverHref ?? (site.game.steamAppId
@@ -338,7 +345,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
-  <section data-scene-hero={hero.scene?.enabled || undefined} style={hero.scene?.enabled ? `--hero-scene-image: url('${hero.scene.image}')` : undefined} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
+  <section data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
     {/* Subtle theme-color wash gives the hero a visual anchor while the global

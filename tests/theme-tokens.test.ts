@@ -25,4 +25,10 @@ describe('theme tokens and responsive prose styling', () => {
     expect(globals).toContain('.seo-verdict-box');
     expect(globals).toContain('@media (max-width: 640px)');
   });
+
+  it('compiles global CSS from a single source without inlining legacy generated.css', () => {
+    const layout = read('src/components/layout/BaseLayout.astro');
+    expect(layout).not.toContain('generated.css');
+    expect(existsSync(resolve(root, 'src/styles/generated.css'))).toBe(false);
+  });
 });

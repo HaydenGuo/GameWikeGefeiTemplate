@@ -21,11 +21,18 @@
 
 ## 验证
 
+- **轻量快验（局部样式/文案/单篇文章）**：`pnpm check:fast`（`pnpm build && pnpm check-seo`），涉及 `/api/*` 时配合 `pnpm dev:cf` 本地核验动态态；快速直发可用 `pnpm gefei:ship-fast` 或 `pnpm deploy:cf`。
+- **全量门禁（公共布局、路由、构建脚本或正式发版）**：
+
 ```powershell
-pnpm build
+pnpm check:fast
+pnpm check-content
 pnpm gefei:check
 pnpm gefei:test
+pnpm test
 ```
+
+全局样式唯一真相源为 `src/styles/globals.css` 与 `src/styles/theme-tokens.css`（不再内联冗余 `generated.css`）；Hero 背景图通过 `src/assets/branding/hero-backdrop.webp` 自动输出内容哈希路径。
 
 样式与布局变更还须运行原版和迁移版预览，按 `gefeisites/tests/visual-parity.cjs` 对照首页、分类页和文章页的桌面及移动端截图。报告原始像素差、感知差阈值和交互结果。
 
