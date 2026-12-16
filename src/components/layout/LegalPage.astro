@@ -17,6 +17,7 @@ interface Props {
   lastUpdated?: string;
 }
 const { locale, title, description, lastUpdated } = Astro.props;
+const resolvedLastUpdated = lastUpdated ?? site.legalLastUpdated ?? new Date().toISOString().slice(0, 10);
 const resolvedDescription =
   description ??
   `Read the ${title.toLowerCase()} page for ${site.name}, an unofficial community guide and reference for ${site.game.name}.`;
@@ -25,7 +26,7 @@ const resolvedDescription =
 <LocaleLayout locale={locale} title={title} description={resolvedDescription}>
   <article class="mx-auto max-w-3xl">
     <h1 class="text-3xl font-extrabold tracking-tight md:text-4xl">{title}</h1>
-    {lastUpdated && <p class="mt-2 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>}
+    {resolvedLastUpdated && <p class="mt-2 text-sm text-muted-foreground">Last updated: {resolvedLastUpdated}</p>}
     <div
       class="prose prose-lg mt-8 max-w-none dark:prose-invert prose-headings:scroll-mt-20 prose-a:text-nav"
     >

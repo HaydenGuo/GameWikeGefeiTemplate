@@ -83,11 +83,18 @@ export async function exportSite() {
   const files = await walk(dist);
   let faqItems = [];
   let homeFaqItems = [];
+  let overviewFaqByPath = {};
   let llmsBrief = '';
   try {
     const defaultLocale = JSON.parse(await readFile(path.join(root, 'src/locales/en.json'), 'utf8'));
     faqItems = (defaultLocale.home?.faq?.items || []).map(({ question, answer }) => ({ q: question, a: answer }));
     homeFaqItems = (defaultLocale.home?.editorial?.faq || []).map(({ question, answer }) => ({ q: question, a: answer }));
+    for (const [category, cfg] of Object.entries(defaultLocale.overview || {})) {
+      const items = Array.isArray(cfg?.overviewFaq)
+        ? cfg.overviewFaq.filter((item) => item?.question && item?.answer).map(({ question, answer }) => ({ q: question, a: answer }))
+        : [];
+      if (items.length) overviewFaqByPath[`/${category}/`] = items;
+    }
     llmsBrief = String(defaultLocale.site?.llmsBrief || '').trim();
   } catch { /* Optional locale FAQ */ }
   const pages = [];
@@ -116,6 +123,7 @@ export async function exportSite() {
         image,
         ...(pagePath === '/faq/' && faqItems.length ? { faq: faqItems } : {}),
         ...(pagePath === '/' && homeFaqItems.length ? { faq: homeFaqItems } : {}),
+        ...(overviewFaqByPath[pagePath] ? { faq: overviewFaqByPath[pagePath] } : {}),
         ...(pagePath === '/' ? { home_type: 'index' } : {}),
         ...(source.published ? { published: source.published } : {}),
         ...(source.modified ? { modified: source.modified } : {}),

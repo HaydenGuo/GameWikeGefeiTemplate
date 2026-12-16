@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.1...v1.3.0) - 2026-12-16
+
+- **Template Hygiene & Legal Defaults (`LegalContent.astro`, `LegalPage.astro`, `site.ts`, `llms.txt.ts`, legal routes)**: Remove hardcoded Boss/Crafting/Codes/Discord/open-source PR copy from legal pages, parse Reddit handle from `site.social.reddit`, gate the giscus privacy bullet on the 4 `PUBLIC_GISCUS_*` env vars, support optional `site.legalLastUpdated` (with current-date fallback instead of hardcoded `2026-08-11`), and remove generic demo category copy from `src/pages/llms.txt.ts` while honoring `site.llmsBrief`.
+- **Category List FAQ (`ListPage.astro`, `gefeisites/export.mjs`)**: Support optional `overview[category].overviewFaq` (`<details>` FAQ UI + `FAQPage` JSON-LD) and export it to `content.faq` for GeFeiSites pure-engine builds.
+- **Validation & Pre-Publish Gates (`Callout.astro`, `scripts/check-content.ts`, `scripts/apply-template.ts`, `scripts/check-config.ts`, `package.json`)**: Reject invalid `<Callout type>` values at lint time and render time, verify `public/manifest.json` has no leftover `"Anvil Quest"` branding on applied sites, and run `pnpm check:fast` (`pnpm build && pnpm check-seo`) inside `pnpm gefei:ship-fast`.
+
 ## [1.2.1](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.0...v1.2.1) - 2026-12-16
 
 - **PVUV Search Funnel (`src/components/layout/BaseLayout.astro`)**: Add debounced, session-deduplicated `wiki_search_zero` event reporting (with normalized `query` and `path`) when Pagefind/fallback search renders zero results, and include `query` on `wiki_search_use` clicks.

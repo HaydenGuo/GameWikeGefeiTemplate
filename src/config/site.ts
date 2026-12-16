@@ -22,6 +22,8 @@ export interface SiteConfig {
   tagline: string;
   /** Copyright / legal disclaimer line shown in footer. */
   legalNotice: string;
+  /** Optional ISO date string (YYYY-MM-DD) shown on legal pages as "Last updated". */
+  legalLastUpdated?: string;
   /**
    * Optional public contact email — rendered as a mailto link on the contact
    * page when set. AdSense reviewers look for a reachable contact channel;

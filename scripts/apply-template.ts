@@ -808,7 +808,14 @@ async function main() {
     }
   }
 
-  write('public/manifest.json', rewriteManifest(skinInput));
+  const manifestOutput = rewriteManifest(skinInput);
+  if (
+    !skinInput.gameName.toLowerCase().includes('anvil quest') &&
+    manifestOutput.toLowerCase().includes('anvil quest')
+  ) {
+    throw new Error('rewriteManifest produced leftover "Anvil Quest" branding in public/manifest.json');
+  }
+  write('public/manifest.json', manifestOutput);
   console.log('   ✅ public/manifest.json');
 
   write('.env.example', rewriteEnvExample(skinInput));

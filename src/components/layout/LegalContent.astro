@@ -11,6 +11,15 @@ interface Props {
 const { page } = Astro.props;
 const game = site.game.name;
 const year = new Date().getFullYear();
+const env = import.meta.env as Record<string, string | undefined>;
+const giscusEnabled = Boolean(
+  env.PUBLIC_GISCUS_REPO &&
+  env.PUBLIC_GISCUS_REPO_ID &&
+  env.PUBLIC_GISCUS_CATEGORY &&
+  env.PUBLIC_GISCUS_CATEGORY_ID
+);
+const redditMatch = site.social.reddit?.match(/\/r\/([^/?#]+)/i);
+const redditLabel = redditMatch ? `r/${redditMatch[1]}` : site.social.reddit;
 ---
 
 {
@@ -24,16 +33,29 @@ const year = new Date().getFullYear();
       </p>
       <h2>What We Cover</h2>
       <ul>
-        <li>Boss strategies and attack patterns</li>
-        <li>Item locations, stats, and crafting recipes</li>
-        <li>Active redeemable codes (updated daily)</li>
-        <li>Tier lists and build recommendations</li>
-        <li>Progression guides for new and returning players</li>
+        <li>Core mechanics, beginner tips, and progression guides</li>
+        <li>Reference tables, builds, and strategy breakdowns for {game}</li>
+        <li>Patch updates, known questions, and community FAQs</li>
       </ul>
       <h2>Community-Driven</h2>
       <p>
-        This wiki is maintained by volunteers. If you spot an error or have content to contribute,
-        join our Discord and let us know. All content is freely accessible — no account required.
+        This wiki is maintained independently for {game} players. If you spot an error or want to
+        suggest an update,{' '}
+        {site.contactEmail ? (
+          <>
+            email <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+          </>
+        ) : site.social.discord ? (
+          <>
+            join our{' '}
+            <a href={site.social.discord} target="_blank" rel="noopener noreferrer">
+              Discord server
+            </a>
+          </>
+        ) : (
+          <>visit our <a href="/contact/">Contact page</a></>
+        )}
+        . All content is freely accessible — no account required.
       </p>
       <h2>Contact</h2>
       <p>
@@ -92,15 +114,19 @@ const year = new Date().getFullYear();
           the consent banner.
         </li>
         <li>
-          <strong>Hosting &amp; CDN provider (e.g. Cloudflare / Vercel)</strong> — may process basic
-          request data for security and performance.
+          <strong>Hosting &amp; CDN provider (e.g. Cloudflare)</strong> — may process basic request
+          data for security and performance.
         </li>
-        <li>
-          <strong>Comments</strong> (giscus, opt-in) — when the comment section is enabled,
-          giscus.app loads an embedded GitHub view; viewing it exposes your IP address and browser
-          info to that service, and signing in to comment is handled by GitHub under its own
-          privacy policy.
-        </li>
+        {
+          giscusEnabled && (
+            <li>
+              <strong>Comments</strong> (giscus, opt-in) — when the comment section is enabled,
+              giscus.app loads an embedded GitHub view; viewing it exposes your IP address and
+              browser info to that service, and signing in to comment is handled by GitHub under its
+              own privacy policy.
+            </li>
+          )
+        }
         <li>
           <strong>Embedded videos</strong> (YouTube) — pages with videos load thumbnail images
           from i.ytimg.com and, after you press play, the YouTube player from youtube-nocookie.com.
@@ -258,7 +284,7 @@ const year = new Date().getFullYear();
           <li>
             <strong>Reddit:</strong>{' '}
             <a href={site.social.reddit} target="_blank" rel="noopener noreferrer">
-              r/{site.game.name.replace(/\s+/g, '')}
+              {redditLabel}
             </a>
           </li>
         )}
@@ -266,7 +292,7 @@ const year = new Date().getFullYear();
           <li>
             <strong>YouTube:</strong>{' '}
             <a href={site.social.youtube} target="_blank" rel="noopener noreferrer">
-              {site.name} channel
+              {game} YouTube
             </a>
           </li>
         )}
@@ -276,10 +302,10 @@ const year = new Date().getFullYear();
           </li>
         )}
       </ul>
-      <h2>Contributing</h2>
+      <h2>Corrections &amp; Updates</h2>
       <p>
-        Found a typo or outdated info? Want to add a guide? This wiki is open source — submit changes
-        via pull requests or through any channel listed above.
+        Found a typo, outdated detail, or missing guide? Reach out through any contact channel
+        listed above.
       </p>
       <h2>Reporting Issues</h2>
       <p>

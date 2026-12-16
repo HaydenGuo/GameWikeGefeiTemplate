@@ -289,6 +289,29 @@ if (!domain) {
   }
 }
 
+// --- Check 8: public/manifest.json validity & demo-leftover check ----------
+console.log('\n8. Web app manifest (public/manifest.json)');
+const manifestPath = path.resolve(ROOT, 'public/manifest.json');
+if (!fs.existsSync(manifestPath)) {
+  err('public/manifest.json is missing');
+} else {
+  try {
+    const manifestSrc = fs.readFileSync(manifestPath, 'utf8');
+    const manifestJson = JSON.parse(manifestSrc) as { name?: string; short_name?: string; description?: string };
+    const gameNameMatch = siteSrc.match(/^\s*name:\s*'([^']+)'/m)?.[1] ?? '';
+    const isDemoGame = /anvil quest/i.test(gameNameMatch);
+    if (!isDemoGame && /anvil quest/i.test(manifestSrc)) {
+      err('public/manifest.json still contains leftover "Anvil Quest" demo branding — update it or re-run pnpm apply-template');
+    } else if (!manifestJson.name || !manifestJson.short_name) {
+      err('public/manifest.json must specify non-empty "name" and "short_name"');
+    } else {
+      console.log(`  ✅ public/manifest.json valid (${manifestJson.name})`);
+    }
+  } catch (e) {
+    err(`public/manifest.json is not valid JSON: ${(e as Error).message}`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
