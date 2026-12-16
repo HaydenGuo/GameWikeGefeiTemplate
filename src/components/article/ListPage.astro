@@ -12,7 +12,7 @@ import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { extractFirstBodyImage, getEntriesByCategory, parseEntryId } from '~/lib/content';
-import { itemListJsonLd, pageTitle, simpleBreadcrumbJsonLd } from '~/lib/seo';
+import { collectionPageJsonLd, itemListJsonLd, pageTitle, simpleBreadcrumbJsonLd } from '~/lib/seo';
 import { detailPath, homeUrl, listPath, localizePath } from '~/lib/url';
 import { resolveArticleImage } from '~/lib/article-images';
 
@@ -26,11 +26,12 @@ const { locale, category, alternates = [] } = Astro.props;
 const ui = getUi(locale);
 const nav = ui.nav as Record<string, string>;
 const shared = ui.shared as unknown as Record<string, any>;
+type OverviewCell = string | { label: string; href: string };
 interface OverviewTable {
   heading: string;
   description?: string;
   columns: string[];
-  rows: string[][];
+  rows: OverviewCell[][];
 }
 const overview = (
   ui.overview as Record<
@@ -102,7 +103,14 @@ const fallbackImageByCategory: Record<string, string> = {
 };
 const fallbackImage = fallbackImageByCategory[category] ?? '/images/home/reference-card.svg';
 
+const listPagePath = listPath(category, locale);
 const jsonLd = [
+  collectionPageJsonLd({
+    title,
+    description,
+    path: listPagePath,
+    locale,
+  }),
   // Empty ItemList (itemListElement: []) is invalid structured data — only
   // inject when the list actually has entries (breadcrumb stays either way).
   ...(entries.length > 0
@@ -120,7 +128,7 @@ const jsonLd = [
     : []),
   simpleBreadcrumbJsonLd({
     pageLabel: title,
-    path: listPath(category, locale),
+    path: listPagePath,
     locale,
     homeLabel: nav.home,
   }),
@@ -185,7 +193,8 @@ const jsonLd = [
             )}
           </div>
           <div class="mt-3 overflow-x-auto">
-            <table class="w-full border-collapse text-left text-sm">
+            <table id={`${category}-quick-reference`} class="w-full border-collapse text-left text-sm">
+              <caption class="sr-only">{overviewTable.heading}</caption>
               <thead>
                 <tr class="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
                   {overviewTable.columns.map((col) => (
@@ -198,7 +207,13 @@ const jsonLd = [
                   <tr>
                     {row.map((cell, idx) => (
                       <td class={idx === 0 ? 'px-3 py-2 font-medium text-foreground' : 'px-3 py-2 text-muted-foreground'}>
-                        {cell}
+                        {typeof cell === 'string' ? (
+                          cell
+                        ) : (
+                          <a href={localizePath(cell.href, locale)} class="font-medium text-nav hover:underline">
+                            {cell.label}
+                          </a>
+                        )}
                       </td>
                     ))}
                   </tr>

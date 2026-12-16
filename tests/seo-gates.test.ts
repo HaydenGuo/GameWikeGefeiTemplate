@@ -35,4 +35,15 @@ describe('auditHtmlDocument SEO gates', () => {
     expect(auditHtmlDocument(wrapHtml('', body), '/faq/').errors.some((e) => e.includes('FAQPage JSON-LD'))).toBe(true);
     expect(auditHtmlDocument(wrapHtml('<script type="application/ld+json">{"@type":"FAQPage"}</script>', body), '/faq/').errors).toEqual([]);
   });
+
+  it('errors on duplicate FAQPage JSON-LD blocks and warns on >60 char title or external home hero CTA', () => {
+    const dupHead = '<script type="application/ld+json">{"@type":"FAQPage"}</script><script type="application/ld+json">{"@type":"FAQPage"}</script>';
+    expect(auditHtmlDocument(wrapHtml(dupHead, '<h1>FAQ</h1>'), '/faq/').errors.some((e) => e.includes('duplicate FAQPage'))).toBe(true);
+
+    const longTitleHtml = '<!doctype html><html lang="en"><head><title>This Title Is Intentionally Over Sixty Characters Long For SERP Gates</title><meta name="description" content="Short clean description." /></head><body><h1>Home</h1><a data-home-slot="hero_primary" href="https://store.steampowered.com/app/1/">Play</a></body></html>';
+    const res = auditHtmlDocument(longTitleHtml, '/');
+    expect(res.errors).toEqual([]);
+    expect(res.warnings.some((w) => w.includes('<title> is'))).toBe(true);
+    expect(res.warnings.some((w) => w.includes('hero primary CTA points externally'))).toBe(true);
+  });
 });

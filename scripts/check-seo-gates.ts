@@ -15,16 +15,20 @@ export interface SeoAuditResult {
   warnings: string[];
 }
 
-function hasFaqPageType(node: unknown): boolean {
-  if (Array.isArray(node)) return node.some(hasFaqPageType);
+function countFaqPageTypes(node: unknown): number {
+  if (Array.isArray(node)) return node.reduce((sum, item) => sum + countFaqPageTypes(item), 0);
   if (node && typeof node === 'object') {
     const record = node as Record<string, unknown>;
     const nodeType = record['@type'];
-    if (nodeType === 'FAQPage') return true;
-    if (Array.isArray(nodeType) && nodeType.includes('FAQPage')) return true;
-    if (record['@graph'] && hasFaqPageType(record['@graph'])) return true;
+    const selfCount =
+      nodeType === 'FAQPage' || (Array.isArray(nodeType) && nodeType.includes('FAQPage')) ? 1 : 0;
+    return selfCount + (record['@graph'] ? countFaqPageTypes(record['@graph']) : 0);
   }
-  return false;
+  return 0;
+}
+
+function hasFaqPageType(node: unknown): boolean {
+  return countFaqPageTypes(node) > 0;
 }
 
 export function auditHtmlDocument(html: string, routePath: string): SeoAuditResult {
@@ -33,6 +37,13 @@ export function auditHtmlDocument(html: string, routePath: string): SeoAuditResu
 
   if (html.includes('body>sources')) {
     errors.push(`${routePath}: leaked "body>sources" template metadata found in HTML`);
+  }
+
+  const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const titleText = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+  const isLandingRoute = /^\/(?:zh\/)?landing(?:\/|$)/i.test(routePath);
+  if (titleText && !isLandingRoute && titleText.length > 60) {
+    warnings.push(`${routePath}: <title> is ${titleText.length} chars (>60)`);
   }
 
   const descMatch = html.match(/<meta\s+[^>]*name=["']description["'][^>]*>/i);
@@ -86,9 +97,20 @@ export function auditHtmlDocument(html: string, routePath: string): SeoAuditResu
     }
   }
 
+  const faqPageCount = countFaqPageTypes(parsedJsonLd);
   const isFaqRoute = /(?:^|\/)faq(?:\/index\.html|\/)?$/i.test(routePath);
+  if (faqPageCount > 1) {
+    errors.push(`${routePath}: duplicate FAQPage JSON-LD blocks (${faqPageCount} found, expected at most 1)`);
+  }
   if (isFaqRoute && /<details\b/i.test(bodyHtml) && !hasFaqPageType(parsedJsonLd)) {
     errors.push(`${routePath}: FAQ page renders <details> items but lacks FAQPage JSON-LD`);
+  }
+
+  if (routePath === '/') {
+    const heroPrimaryHref = bodyHtml.match(/<a\b(?=[^>]*data-home-slot=["']hero_primary["'])[^>]*href=["']([^"']+)["']/i)?.[1];
+    if (heroPrimaryHref && /^https?:\/\//i.test(heroPrimaryHref)) {
+      warnings.push(`${routePath}: hero primary CTA points externally (${heroPrimaryHref}) instead of an internal hub/guide`);
+    }
   }
 
   return { errors, warnings };

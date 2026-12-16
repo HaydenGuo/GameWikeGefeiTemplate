@@ -29,10 +29,6 @@ const { sources, heading = 'Sources' } = Astro.props;
           <a href={source.url} target="_blank" rel="noreferrer" class="text-nav hover:underline">
             {source.title}
           </a>
-          {(source.publisher || source.publishedAt) && (
-            <span> — {[source.publisher, source.publishedAt].filter(Boolean).join(', ')}</span>
-          )}
-          {source.note && <p class="mt-1 pl-6 text-xs">{source.note}</p>}
         </li>
       ))}
     </ol>

@@ -33,18 +33,30 @@ export function splitDocument(html) {
   if (head === undefined || !body || htmlAttributes === undefined) throw new Error('Source document needs html, head and body');
   const metadata = (name) => decodeText(new RegExp(`<meta\\s+(?:name|property)=["']${name}["']\\s+content=["']([^"']*)["']`, 'i').exec(head)?.[1] || '');
   const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1]);
-  // Preserve style nodes, stylesheet order, preload links and executable scripts byte for byte.
-  // The engine supplies page metadata, schema, verification and the site icon.
+  // Preserve style nodes, stylesheet order, preload links, executable scripts,
+  // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
+  // Article, VideoGame, Organization, VideoObject). Strip only WebSite and
+  // FAQPage JSON-LD that the engine emits natively from home_type / content.faq,
+  // plus Google Fonts links that exportSite() hoists into layout.html <head>.
+  const fontLinks = head.match(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi) || [];
   const presentationHead = head
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\b[^>]*>/gi, '')
-    .replace(/<script\b(?=[^>]*type=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<link\b(?=[^>]*rel=["'](?:canonical|alternate|icon|apple-touch-icon|manifest)["'])[^>]*>/gi, '');
+    .replace(/<script\b(?=[^>]*type=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/gi, (full, body) => {
+      try {
+        const parsed = JSON.parse(body);
+        const nodes = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+        if (nodes.some((n) => n?.['@type'] === 'WebSite' || n?.['@type'] === 'FAQPage')) return '';
+      } catch { /* Preserve if unparseable */ }
+      return full;
+    })
+    .replace(/<link\b(?=[^>]*rel=["'](?:canonical|alternate|icon|apple-touch-icon|manifest)["'])[^>]*>/gi, '')
+    .replace(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi, '');
   const documentTail = html.slice(body.index + body[0].length);
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { head, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
+  return { head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
 }
 
 export function buildSearchIndex(pages) {
@@ -71,16 +83,20 @@ export async function exportSite() {
   const files = await walk(dist);
   let faqItems = [];
   let homeFaqItems = [];
+  let llmsBrief = '';
   try {
     const defaultLocale = JSON.parse(await readFile(path.join(root, 'src/locales/en.json'), 'utf8'));
     faqItems = (defaultLocale.home?.faq?.items || []).map(({ question, answer }) => ({ q: question, a: answer }));
     homeFaqItems = (defaultLocale.home?.editorial?.faq || []).map(({ question, answer }) => ({ q: question, a: answer }));
+    llmsBrief = String(defaultLocale.site?.llmsBrief || '').trim();
   } catch { /* Optional locale FAQ */ }
   const pages = [];
+  const collectedFontLinks = new Set();
   let notFound;
   for (const name of files.filter((name) => name.endsWith('.html'))) {
     const html = await readFile(path.join(dist, name), 'utf8');
     const source = splitDocument(html);
+    for (const tag of source.fontLinks) collectedFontLinks.add(tag);
     let image = source.image;
     try {
       const pathname = new URL(image).pathname;
@@ -114,7 +130,7 @@ export async function exportSite() {
   const siteName = /<meta property="og:site_name" content="([^"]*)"/i.exec(await readFile(path.join(dist, 'index.html'), 'utf8'))?.[1];
   const site = {
     name: decodeText(siteName) || home.title, locale: /lang="([^"]*)"/.exec(home.content.html_attributes)?.[1] || 'en',
-    type: 'Game wiki and guides', brief: home.description,
+    type: 'Game wiki and guides', brief: llmsBrief || home.description,
     settings: { trailing_slash: true, data: {
       source_template: 'HaydenGuo/GameWikiSoleTemplate', source_commit: '87b18c91c3ae5948f24e787890976cf69c45cd4d',
       migration_fallback: { html: notFound.content.html, html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
@@ -124,7 +140,8 @@ export async function exportSite() {
   const abHead = '{{#if content.ab_css}}<style data-gf-ab-css>{{{ content.ab_css }}}</style>{{/if}}';
   const abRunner = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
   const abBody = `{{#if content.ab_patch}}<script type="application/json" id="gf-ab-patch">{{{ content.ab_patch }}}</script>${abRunner}{{/if}}`;
-  const layout = `<!DOCTYPE html>\n<html${field('html_attributes')}>\n<head>{{@head}}${field('source_head')}${abHead}</head>\n<body${field('body_attributes')}>{{@content}}${abBody}{{@body_end}}</body>${field('document_tail')}`;
+  const fontHead = [...collectedFontLinks].join('');
+  const layout = `<!DOCTYPE html>\n<html${field('html_attributes')}>\n<head>{{@head}}${fontHead}${field('source_head')}${abHead}</head>\n<body${field('body_attributes')}>{{@content}}${abBody}{{@body_end}}</body>${field('document_tail')}`;
   let customStyleCss = '';
   for (const candidate of [path.join(root, 'theme/style.css'), path.join(root, 'gefeisites/theme/style.css')]) {
     try {

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.1.0...v1.2.0) - 2026-12-16
+
+- **Export & Structured Data (`gefeisites/export.mjs`, `src/lib/seo.ts`, `ListPage.astro`, `faq.astro`)**: Preserve page-level JSON-LD (`CollectionPage`, `ItemList`, `BreadcrumbList`, `Article` referencing single canonical `VideoGame @id`, `Organization`, `VideoObject`) while stripping only engine-native `WebSite` and duplicate `FAQPage` blocks; hoist Google Fonts `<link>` tags into `layout.html`; allow `site.llmsBrief` override in `en.json`; remove duplicate `<JsonLd data={faqSchema} />` in `src/pages/faq.astro`.
+- **Navigation, Indexing & Component Hygiene**: Mark `/recent/` `noindex` in `RecentPage.astro` and exclude `/recent` from sitemap in `astro.config.ts`; support clickable link cells & table `<caption class="sr-only">` in `ListPage.astro` `overviewTable`; render minimal `[n]` + link `Sources.astro`; filter hidden nav items in `404.astro`; support internal/external `hero.ctaPrimaryHref`, `closingCta.primaryHref`, and `closingCta.secondaryHref` in `HomePage.astro`; add explicit `alt`/`width`/`height` on `ArticleMedia.astro` lightbox `<img>`.
+- **Pure-Engine Micro-Tool & Pre-Publish Regression Gates**: Add static-first `src/components/mdx/QuickLookupTable.astro`, strengthen `scripts/check-seo-gates.ts` (duplicate `FAQPage` error, >60-char `<title>` & external home primary CTA warnings), and add `gefeisites/tests/export-compat.test.mjs`.
+
 ## [1.1.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/bd597dd...v1.1.0) - 2026-12-15
 
 - Fix `DecisionFilter` (`h2`/`h3`), `ArticlePage` (`data-template-format` separator), and `HomePage` layout (4-column Recent Updates for 8 cards + full-width 3-column Popular row + optional `home.editorial` & `FAQPage` JSON-LD).
