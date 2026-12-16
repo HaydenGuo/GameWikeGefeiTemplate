@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.1](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.0...v1.2.1) - 2026-12-16
+
+- **PVUV Search Funnel (`src/components/layout/BaseLayout.astro`)**: Add debounced, session-deduplicated `wiki_search_zero` event reporting (with normalized `query` and `path`) when Pagefind/fallback search renders zero results, and include `query` on `wiki_search_use` clicks.
+
 ## [1.2.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.1.0...v1.2.0) - 2026-12-16
 
 - **Export & Structured Data (`gefeisites/export.mjs`, `src/lib/seo.ts`, `ListPage.astro`, `faq.astro`)**: Preserve page-level JSON-LD (`CollectionPage`, `ItemList`, `BreadcrumbList`, `Article` referencing single canonical `VideoGame @id`, `Organization`, `VideoObject`) while stripping only engine-native `WebSite` and duplicate `FAQPage` blocks; hoist Google Fonts `<link>` tags into `layout.html`; allow `site.llmsBrief` override in `en.json`; remove duplicate `<JsonLd data={faqSchema} />` in `src/pages/faq.astro`.
