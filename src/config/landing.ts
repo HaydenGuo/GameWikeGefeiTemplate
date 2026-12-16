@@ -11,7 +11,7 @@
  */
 
 /** Keep in sync with package.json "version" (used by the announcement bar). */
-export const PROJECT_VERSION = '1.1.0';
+export const PROJECT_VERSION = '1.2.0';
 
 export type LandingLocale = 'en' | 'zh';
 

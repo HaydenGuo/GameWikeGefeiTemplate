@@ -38,6 +38,32 @@ export function websiteJsonLd(locale: Locale = defaultLocale) {
   };
 }
 
+export const VIDEOGAME_ENTITY_ID = `${siteUrl}/#videogame`;
+
+export function videoGameEntityRef() {
+  return {
+    '@id': VIDEOGAME_ENTITY_ID,
+  };
+}
+
+/** CollectionPage JSON-LD — injected on category hub pages. */
+export function collectionPageJsonLd(opts: {
+  title: string;
+  description: string;
+  path: string;
+  locale?: Locale;
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: opts.title,
+    description: opts.description,
+    url: `${siteUrl}${opts.path}`,
+    ...(opts.locale ? { inLanguage: opts.locale } : {}),
+    about: videoGameEntityRef(),
+  };
+}
+
 /** Article JSON-LD — injected on article detail pages. */
 export function articleJsonLd(opts: {
   title: string;
@@ -91,6 +117,7 @@ export function articleJsonLd(opts: {
       name: site.name,
       logo: { '@type': 'ImageObject', url: `${siteUrl}/android-chrome-512x512.png` },
     },
+    about: videoGameEntityRef(),
     mainEntityOfPage: {
       '@type': 'WebPage',
       '@id': `${siteUrl}${detailPath(category, slug, locale)}`,
@@ -280,9 +307,11 @@ export function videoGameJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'VideoGame',
+    '@id': VIDEOGAME_ENTITY_ID,
     name: site.game.name,
     description: site.description,
     url: siteUrl,
+    ...(site.sameAs && site.sameAs.length > 0 ? { sameAs: site.sameAs } : {}),
     genre: site.game.genre,
     gamePlatform: site.game.platform,
     publisher: { '@type': 'Organization', name: site.game.developer },

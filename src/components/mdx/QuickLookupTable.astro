@@ -1,0 +1,158 @@
+---
+/**
+ * QuickLookupTable — static-first searchable reference table for MDX pages.
+ * Renders complete semantic HTML with JS disabled and adds lightweight
+ * client-side keyword/category filtering + row copy when hydrated.
+ */
+interface LookupColumn {
+  key: string;
+  label: string;
+}
+
+interface LookupRow {
+  category?: string;
+  copyValue?: string;
+  cells: Record<string, string>;
+}
+
+interface Props {
+  id: string;
+  title: string;
+  caption?: string;
+  searchPlaceholder?: string;
+  allCategoriesLabel?: string;
+  emptyLabel?: string;
+  copyLabel?: string;
+  copiedLabel?: string;
+  columns: LookupColumn[];
+  rows: LookupRow[];
+}
+
+const {
+  id,
+  title,
+  caption,
+  searchPlaceholder = 'Filter rows…',
+  allCategoriesLabel = 'All',
+  emptyLabel = 'No matching entries.',
+  copyLabel = 'Copy',
+  copiedLabel = 'Copied',
+  columns,
+  rows,
+} = Astro.props;
+
+const categories = Array.from(
+  new Set(rows.map((r) => r.category?.trim()).filter((v): v is string => Boolean(v))),
+);
+---
+
+<section class="not-prose my-6 rounded-lg border border-border bg-card p-4" data-quick-lookup>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <h3 class="text-base font-bold tracking-tight text-foreground">{title}</h3>
+    <div class="flex flex-wrap items-center gap-2">
+      <input
+        type="search"
+        data-ql-search
+        aria-label={searchPlaceholder}
+        placeholder={searchPlaceholder}
+        class="rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground"
+      />
+      {categories.length > 0 && (
+        <select
+          data-ql-category
+          aria-label={allCategoriesLabel}
+          class="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground"
+        >
+          <option value="all">{allCategoriesLabel}</option>
+          {categories.map((cat) => <option value={cat}>{cat}</option>)}
+        </select>
+      )}
+    </div>
+  </div>
+
+  <div class="mt-3 overflow-x-auto">
+    <table id={id} class="w-full border-collapse text-left text-sm">
+      <caption class="sr-only">{caption ?? title}</caption>
+      <thead>
+        <tr class="border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
+          {columns.map((col) => <th class="px-3 py-2 font-semibold">{col.label}</th>)}
+          {rows.some((r) => r.copyValue) && <th class="px-3 py-2 font-semibold sr-only">{copyLabel}</th>}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-border/70">
+        {rows.map((row) => {
+          const searchBlob = columns.map((c) => row.cells[c.key] ?? '').join(' ').toLowerCase();
+          return (
+            <tr data-ql-row data-ql-category={row.category ?? ''} data-ql-text={searchBlob}>
+              {columns.map((col, idx) => (
+                <td class={idx === 0 ? 'px-3 py-2 font-medium text-foreground' : 'px-3 py-2 text-muted-foreground'}>
+                  {row.cells[col.key] ?? ''}
+                </td>
+              ))}
+              {rows.some((r) => r.copyValue) && (
+                <td class="px-3 py-2 text-right">
+                  {row.copyValue && (
+                    <button
+                      type="button"
+                      data-ql-copy={row.copyValue}
+                      data-ql-copied={copiedLabel}
+                      class="rounded border border-border px-2 py-0.5 text-xs font-medium text-nav hover:bg-muted"
+                    >
+                      {copyLabel}
+                    </button>
+                  )}
+                </td>
+              )}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+
+  <p class="mt-3 hidden rounded border border-dashed border-border p-3 text-sm text-muted-foreground" data-ql-empty>
+    {emptyLabel}
+  </p>
+</section>
+
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-quick-lookup]').forEach((root) => {
+      if (root.dataset.qlReady === '1') return;
+      root.dataset.qlReady = '1';
+      const searchInput = root.querySelector('[data-ql-search]');
+      const categorySelect = root.querySelector('[data-ql-category]');
+      const rows = Array.from(root.querySelectorAll('[data-ql-row]'));
+      const empty = root.querySelector('[data-ql-empty]');
+
+      const applyFilter = () => {
+        const query = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+        const cat = categorySelect && categorySelect.value ? categorySelect.value : 'all';
+        let visible = 0;
+        rows.forEach((row) => {
+          const rowCat = row.getAttribute('data-ql-category') || '';
+          const text = row.getAttribute('data-ql-text') || '';
+          const match = (cat === 'all' || rowCat === cat) && (!query || text.includes(query));
+          row.hidden = !match;
+          if (match) visible += 1;
+        });
+        if (empty) empty.classList.toggle('hidden', visible !== 0);
+      };
+
+      if (searchInput) searchInput.addEventListener('input', applyFilter);
+      if (categorySelect) categorySelect.addEventListener('change', applyFilter);
+      root.addEventListener('click', (event) => {
+        const btn = event.target && event.target.closest ? event.target.closest('[data-ql-copy]') : null;
+        if (!btn) return;
+        const val = btn.getAttribute('data-ql-copy') || '';
+        const copiedText = btn.getAttribute('data-ql-copied') || 'Copied';
+        const orig = btn.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).catch(() => {});
+        }
+        btn.textContent = copiedText;
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      });
+    });
+  })();
+</script>

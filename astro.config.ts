@@ -212,6 +212,9 @@ function alternatesFor(
 
 // https://astro.build/config
 const noindexPaths = new Set<string>();
+for (const l of locales) {
+  noindexPaths.add(l === defaultLocale ? '/recent' : `/${l}/recent`);
+}
 const localeCoverage = new Map<string, Set<string>>();
 const categoryCoverage = new Map<string, Set<string>>();
 const lastmodMap = buildLastmodMap(noindexPaths, localeCoverage, categoryCoverage, locales);

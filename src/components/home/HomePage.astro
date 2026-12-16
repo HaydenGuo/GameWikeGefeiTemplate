@@ -83,6 +83,10 @@ const heroSectionStyle = [
   `--hero-backdrop-image: url('${heroBackdropImage.src}')`,
   ...(hero.scene?.enabled ? [`--hero-scene-image: url('${hero.scene.image}')`] : []),
 ].join('; ');
+const primaryCtaHref = hero.ctaPrimaryHref
+  ? (/^https?:\/\//i.test(hero.ctaPrimaryHref) ? hero.ctaPrimaryHref : localizePath(hero.ctaPrimaryHref, locale))
+  : listPath(NAVIGATION_CONFIG[0]?.key ?? 'guides', locale);
+const primaryCtaIsExternal = /^https?:\/\//i.test(primaryCtaHref);
 const secondaryCtaHref = hero.ctaSecondaryHref ?? site.social.official;
 const secondaryCtaIsExternal = /^https?:\/\//i.test(secondaryCtaHref);
 const heroCoverHref = hero.coverHref ?? (site.game.steamAppId
@@ -108,6 +112,14 @@ if (decisionGuide.groups.some((group: any) => !Array.isArray(group?.directions) 
 const popular = home.popular ?? { quickLinks: [] };
 const explore = home.explore ?? { modules: [] };
 const closingCta = home.closingCta ?? {};
+const closingPrimaryHref = closingCta.primaryHref
+  ? (/^https?:\/\//i.test(closingCta.primaryHref) ? closingCta.primaryHref : localizePath(closingCta.primaryHref, locale))
+  : site.social.official;
+const closingPrimaryIsExternal = /^https?:\/\//i.test(closingPrimaryHref);
+const closingSecondaryHref = closingCta.secondaryHref
+  ? (/^https?:\/\//i.test(closingCta.secondaryHref) ? closingCta.secondaryHref : localizePath(closingCta.secondaryHref, locale))
+  : (site.social.discord ?? '');
+const closingSecondaryIsExternal = /^https?:\/\//i.test(closingSecondaryHref);
 interface EditorialSection {
   heading: string;
   paragraphs: string[];
@@ -368,7 +380,9 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         {
           hero.ctaPrimary && (
             <a
-              href={listPath(NAVIGATION_CONFIG[0]?.key ?? 'guides', locale)}
+              href={primaryCtaHref}
+              target={primaryCtaIsExternal ? '_blank' : undefined}
+              rel={primaryCtaIsExternal ? 'noopener noreferrer' : undefined}
               class="btn-primary px-5 py-2.5 font-semibold shadow-lg"
               data-home-slot="hero_primary"
               data-home-item="primary_category"
@@ -678,23 +692,23 @@ const exploreModules = configuredExploreModules.map((module: any) =>
             <p class="game-art-cta-description mx-auto mt-2 max-w-xl text-white/85 drop-shadow-md">{closingCta.description}</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3">
             <a
-              href={site.social.official}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={closingPrimaryHref}
+              target={closingPrimaryIsExternal ? '_blank' : undefined}
+              rel={closingPrimaryIsExternal ? 'noopener noreferrer' : undefined}
               class="btn-primary"
               data-home-slot="closing_cta"
-              data-home-item="official"
+              data-home-item={closingPrimaryIsExternal ? 'official' : 'primary_guide'}
             >
               {closingCta.primary}
             </a>
-            {closingCta.secondary && site.social.discord && (
+            {closingCta.secondary && closingSecondaryHref && (
               <a
-                href={site.social.discord}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={closingSecondaryHref}
+                target={closingSecondaryIsExternal ? '_blank' : undefined}
+                rel={closingSecondaryIsExternal ? 'noopener noreferrer' : undefined}
                 class="home-hero-cta-secondary"
                 data-home-slot="closing_cta"
-                data-home-item="discord"
+                data-home-item={closingSecondaryIsExternal ? 'discord' : 'secondary_guide'}
               >
               {closingCta.secondary}
               </a>
