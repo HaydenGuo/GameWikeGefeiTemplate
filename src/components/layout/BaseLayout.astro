@@ -363,8 +363,12 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 
           const searchResult = target.closest('.pagefind-ui__result-link');
           if (searchResult) {
+            const searchInput = document.querySelector('#search-modal-inner .pagefind-ui__search-input');
+            const query =
+              searchInput instanceof HTMLInputElement ? searchInput.value.trim().toLowerCase().slice(0, 80) : '';
             emit('wiki_search_use', {
               target_path: searchResult.getAttribute('href') || '',
+              query,
             });
           }
 
@@ -376,6 +380,32 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
             });
           }
         });
+
+        const searchContainer = document.getElementById('search-modal-inner');
+        if (searchContainer && typeof MutationObserver === 'function') {
+          const reportedZeroQueries = new Set();
+          let zeroTimerId = null;
+          const checkZeroResults = () => {
+            const input = searchContainer.querySelector('.pagefind-ui__search-input');
+            if (!(input instanceof HTMLInputElement)) return;
+            const query = input.value.trim().toLowerCase().slice(0, 80);
+            if (query.length < 2 || reportedZeroQueries.has(query)) return;
+            if (searchContainer.querySelector('.pagefind-ui__loading')) return;
+            if (searchContainer.querySelector('.pagefind-ui__result-link')) return;
+            const msg = searchContainer.querySelector('.pagefind-ui__message');
+            if (!msg || !msg.textContent || !msg.textContent.trim()) return;
+            reportedZeroQueries.add(query);
+            emit('wiki_search_zero', {
+              query,
+              path: window.location.pathname,
+            });
+          };
+          const observer = new MutationObserver(() => {
+            if (zeroTimerId !== null) clearTimeout(zeroTimerId);
+            zeroTimerId = window.setTimeout(checkZeroResults, 800);
+          });
+          observer.observe(searchContainer, { childList: true, subtree: true, characterData: true });
+        }
 
         const isArticle = Boolean(
           document.querySelector('article[data-pagefind-body]') || document.querySelector('[data-toc-link]'),
