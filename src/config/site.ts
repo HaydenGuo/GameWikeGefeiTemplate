@@ -5,7 +5,11 @@
  * This is part of the CONFIG LAYER — framework code reads from here, never the reverse.
  */
 
+export type LayoutPreset = 'classic' | 'editorial' | 'databank';
+
 export interface SiteConfig {
+  /** Structural layout preset for cross-site differentiation. Defaults to 'classic'. */
+  layoutPreset?: LayoutPreset;
   /** Full site name, used in <title> suffix and Organization JSON-LD. e.g. "Anvil Quest Wiki" */
   name: string;
   /** Short name for PWA manifest, mobile logo, and the long-title <title> suffix (>50 chars). e.g. "AQ Wiki" */
@@ -89,6 +93,7 @@ export type NavigationProfile =
   | 'card';
 
 export const site: SiteConfig = {
+  layoutPreset: 'classic',
   name: 'Anvil Quest Preview Guides Wiki',
   shortName: 'AQG Wiki',
   description: 'Preview of the GameWikiSoleTemplate guides homepage preset.',

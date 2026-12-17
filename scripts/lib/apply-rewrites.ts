@@ -43,6 +43,8 @@ export interface SkinInput {
   clearLanding: boolean;
   /** Homepage preset: 'codes' | 'guides' | 'keep' */
   homePreset: 'codes' | 'guides' | 'keep';
+  /** Structural layout preset: 'classic' | 'editorial' | 'databank' */
+  layoutPreset?: 'classic' | 'editorial' | 'databank';
 }
 
 export interface UtilityNavigationItem {
@@ -336,7 +338,9 @@ export function buildHomePreset(input: SkinInput): Record<string, unknown> | nul
  */
 export function rewriteSiteTs(src: string, input: SkinInput): string | null {
   const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const layoutPreset = input.layoutPreset ?? 'classic';
   const newSite = `export const site: SiteConfig = {
+  layoutPreset: '${layoutPreset}',
   name: '${esc(input.gameName)} Wiki',
   shortName: '${esc(input.shortName)}',
   description: '${esc(input.description)}',

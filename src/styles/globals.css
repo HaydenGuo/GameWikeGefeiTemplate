@@ -831,3 +831,34 @@ html[data-game-art-style="playful"] .game-art-hero-copy__label {
 #main.home-wide .home-closing-cta-slide { background: transparent; }
 #main.home-wide .home-closing-cta-slide img { object-fit: cover; object-position: center; transform: none; }
 /* Game site art typography end */
+
+/* Structural layout presets for cross-site differentiation */
+html[data-layout-preset="editorial"] .card,
+html[data-layout-preset="editorial"] .home-editorial-card {
+  border-radius: 0.25rem;
+  border-left-width: 3px;
+  border-left-color: hsl(var(--brand) / 0.45);
+}
+
+html[data-layout-preset="editorial"] .home-hero-section .mx-auto {
+  gap: 3rem;
+}
+
+html[data-layout-preset="databank"] .card,
+html[data-layout-preset="databank"] .home-editorial-card {
+  border-radius: 0.375rem;
+  background-color: hsl(var(--card));
+  box-shadow: none;
+}
+
+html[data-layout-preset="databank"] .prose table {
+  border-width: 1px;
+  border-style: solid;
+  border-color: hsl(var(--border));
+}
+
+/* Skip off-screen footer paint work until scrolled near the bottom of the page. */
+footer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}

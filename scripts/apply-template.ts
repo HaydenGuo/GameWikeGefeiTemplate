@@ -711,6 +711,7 @@ async function main() {
     clearContent,
     clearLanding,
     homePreset,
+    layoutPreset: siteBrief?.layoutPreset ?? 'classic',
   };
 
   console.log('\n' + '━'.repeat(60));

@@ -1,7 +1,71 @@
-import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+let cachedEsbuildTransform = null;
+function getEsbuildTransform() {
+  if (cachedEsbuildTransform !== null) return cachedEsbuildTransform || null;
+  try {
+    const req = createRequire(import.meta.url);
+    let esbuildMod = null;
+    try {
+      esbuildMod = req('esbuild');
+    } catch {
+      const tsxReq = createRequire(req.resolve('tsx'));
+      esbuildMod = tsxReq('esbuild');
+    }
+    cachedEsbuildTransform = typeof esbuildMod?.transformSync === 'function' ? esbuildMod.transformSync : false;
+  } catch {
+    cachedEsbuildTransform = false;
+  }
+  return cachedEsbuildTransform || null;
+}
+
+export function minifyInlineScripts(html = '') {
+  const transformSync = getEsbuildTransform();
+  if (!transformSync || !html) return html;
+  return String(html).replace(/<script([^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs = '', body = '') => {
+    if (/\bsrc\s*=/i.test(attrs) || /\bid\s*=\s*["']?gf-ab-patch\b/i.test(attrs)) return full;
+    const typeMatch = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+    const scriptType = (typeMatch?.[1] ?? typeMatch?.[2] ?? typeMatch?.[3] ?? '').trim().toLowerCase();
+    if (scriptType && !['text/javascript', 'application/javascript', 'module'].includes(scriptType)) {
+      return full;
+    }
+    const trimmed = body.trim();
+    if (!trimmed) return full;
+    try {
+      const result = transformSync(trimmed, { minify: true, loader: 'js', target: 'es2020' });
+      const minified = String(result?.code || '').trim().replace(/<\/script/gi, '<\\/script');
+      if (!minified) return full;
+      return `<script${attrs}>${minified}</script>`;
+    } catch {
+      return full;
+    }
+  });
+}
+
+export function buildFontHead(collectedFontLinks) {
+  const rawFontLinks = [...collectedFontLinks];
+  const existingPreconnects = new Set(
+    rawFontLinks
+      .filter((tag) => /\brel=["']preconnect["']/i.test(tag))
+      .map((tag) => /\bhref=["']([^"']+)["']/i.exec(tag)?.[1]?.replace(/\/+$/, '').toLowerCase())
+      .filter(Boolean),
+  );
+  const hasGoogleFonts = rawFontLinks.some((tag) => /fonts\.(?:googleapis|gstatic)\.com/i.test(tag));
+  const preconnects = [];
+  if (hasGoogleFonts) {
+    if (!existingPreconnects.has('https://fonts.googleapis.com')) {
+      preconnects.push('<link rel="preconnect" href="https://fonts.googleapis.com">');
+    }
+    if (!existingPreconnects.has('https://fonts.gstatic.com')) {
+      preconnects.push('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+    }
+  }
+  return [...preconnects, ...rawFontLinks].join('');
+}
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'gefeisites/export');
@@ -79,7 +143,42 @@ export function buildSearchIndex(pages) {
     });
 }
 
+export async function pruneUnreferencedAstroPngs(distDir = dist) {
+  const astroDir = path.join(distDir, '_astro');
+  let astroFiles = [];
+  try {
+    astroFiles = await readdir(astroDir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return { removed: [] };
+    throw error;
+  }
+  const pngEntries = astroFiles.filter((entry) => entry.isFile() && /\.png$/i.test(entry.name));
+  if (!pngEntries.length) return { removed: [] };
+
+  const allFiles = await walk(distDir);
+  const referenced = new Set();
+  const textExts = /\.(?:html|css|js|xml|json|txt)$/i;
+  for (const rel of allFiles) {
+    if (!textExts.test(rel)) continue;
+    const text = await readFile(path.join(distDir, rel), 'utf8');
+    for (const match of text.matchAll(/\/_astro\/[^"')\s<>\\]+\.png/gi)) {
+      referenced.add(match[0]);
+    }
+  }
+
+  const removed = [];
+  for (const entry of pngEntries) {
+    const assetPath = `/_astro/${entry.name}`;
+    if (!referenced.has(assetPath)) {
+      await unlink(path.join(astroDir, entry.name));
+      removed.push(assetPath);
+    }
+  }
+  return { removed };
+}
+
 export async function exportSite() {
+  await pruneUnreferencedAstroPngs(dist);
   const files = await walk(dist);
   let faqItems = [];
   let homeFaqItems = [];
@@ -101,7 +200,10 @@ export async function exportSite() {
   const collectedFontLinks = new Set();
   let notFound;
   for (const name of files.filter((name) => name.endsWith('.html'))) {
-    const html = await readFile(path.join(dist, name), 'utf8');
+    const htmlPath = path.join(dist, name);
+    const rawHtml = await readFile(htmlPath, 'utf8');
+    const html = minifyInlineScripts(rawHtml);
+    if (html !== rawHtml) await writeFile(htmlPath, html, 'utf8');
     const source = splitDocument(html);
     for (const tag of source.fontLinks) collectedFontLinks.add(tag);
     let image = source.image;
@@ -148,7 +250,7 @@ export async function exportSite() {
   const abHead = '{{#if content.ab_css}}<style data-gf-ab-css>{{{ content.ab_css }}}</style>{{/if}}';
   const abRunner = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
   const abBody = `{{#if content.ab_patch}}<script type="application/json" id="gf-ab-patch">{{{ content.ab_patch }}}</script>${abRunner}{{/if}}`;
-  const fontHead = [...collectedFontLinks].join('');
+  const fontHead = buildFontHead(collectedFontLinks);
   const layout = `<!DOCTYPE html>\n<html${field('html_attributes')}>\n<head>{{@head}}${fontHead}${field('source_head')}${abHead}</head>\n<body${field('body_attributes')}>{{@content}}${abBody}{{@body_end}}</body>${field('document_tail')}`;
   let customStyleCss = '';
   for (const candidate of [path.join(root, 'theme/style.css'), path.join(root, 'gefeisites/theme/style.css')]) {

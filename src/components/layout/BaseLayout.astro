@@ -33,6 +33,8 @@ interface Props {
   alternates?: Array<{ hreflang: string; href: string }>;
   /** og:image override (absolute URL). Defaults to hero.webp. */
   image?: string;
+  /** Optional relative/absolute LCP hero or cover image href to preload in <head>. */
+  preloadImage?: string;
   /** Optional extra JSON-LD objects to inject (WebSite, Article, etc.). */
   jsonLd?: Record<string, unknown>[];
   /** Set to true on article pages for og:type=article. */
@@ -71,6 +73,7 @@ const {
   locale,
   alternates = [],
   image = `${siteUrl}/images/hero.webp`,
+  preloadImage,
   jsonLd = [],
   article = false,
   noindex = false,
@@ -84,6 +87,7 @@ const {
 
 // Language of the main content (falls back to the UI locale).
 const mainLocale = contentLocale ?? locale;
+const layoutPreset = site.layoutPreset ?? 'classic';
 const ogLocaleMap = OG_LOCALE_MAP as Record<string, string>;
 const ogLocale = ogLocaleMap[mainLocale] ?? mainLocale;
 
@@ -140,10 +144,11 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle}>
+<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle} data-layout-preset={layoutPreset}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
     {/* pnpm gen-assets regenerates every format from the AI-created brand mark.
         Keep the stable favicon URLs for browser and search crawlers. */}
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
