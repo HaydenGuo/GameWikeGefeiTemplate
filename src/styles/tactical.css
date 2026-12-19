@@ -33,3 +33,18 @@ html[data-wiki-design="tactical"] :is(.wiki-list-heading,article[data-page-id]>h
   .wiki-entries>.card>* { min-width:0; }
   .wiki-entries>.card>:first-child:not(:only-child) { width:24%; flex-shrink:0; }
 }
+/* Dispatch keeps the video operable and pairs it with a strong reading column. */
+html[data-wiki-design=tactical] .home-hero-section[data-hero-layout=dispatch]{
+  background:#0b161b;
+  >.grid{max-width:86rem;padding:clamp(2.5rem,5vw,5rem) clamp(1.3rem,4vw,4rem);gap:clamp(1.75rem,4vw,4rem)}
+  .home-hero-backdrop::after{background:linear-gradient(105deg,#091319aa,#08151aef 68%)}
+  .home-hero-media{border:1px solid #ffffff40;box-shadow:0 1.3rem 3rem #0006;padding:.45rem;background:#0a1419;border-radius:.35rem}
+  .home-hero-media a{border-radius:.15rem}
+  .home-hero-badge{border:0;border-left:3px solid #8af0d0;border-radius:0;padding:.2rem .8rem;color:#adf8df;background:transparent;letter-spacing:.14em}
+  .game-art-hero-title{font-size:clamp(2.35rem,4.55vw,4.6rem);line-height:1.02;letter-spacing:-.045em;text-wrap:balance;text-shadow:none;filter:none}
+  .home-hero-subtitle{font-size:1.05rem;line-height:1.6;color:#dae5e8}
+  .btn-primary{background:#90efd3;color:#0a2123;border-color:#90efd3}
+  .btn-primary:hover{background:#bcffe9}
+  &::after{opacity:.06}
+  @media(min-width:48rem){>.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+}
