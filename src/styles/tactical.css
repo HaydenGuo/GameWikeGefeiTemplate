@@ -21,7 +21,7 @@ html[data-wiki-design="tactical"] :is(.wiki-list-heading,article[data-page-id]>h
 .wiki-routes a:is(:hover,:focus-visible) { background:hsl(var(--muted)); outline:2px solid hsl(var(--brand-text)); }
 .wiki-routes span { font:600 1rem ui-monospace,monospace; color:hsl(var(--brand-text)); }
 .wiki-routes h3 { font:700 1.25rem/1.25 var(--font-heading); }
-.wiki-routes p { color:hsl(var(--muted-foreground)); }
+.wiki-routes :is(p,small) { color:hsl(var(--muted-foreground)); }
 @media (max-width: 47.99rem) {
   .wiki-routes a { grid-template-columns:2rem 1fr 1.25rem; gap:.5rem; }
   .wiki-routes p { grid-column:2/-1; }

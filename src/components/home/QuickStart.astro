@@ -58,8 +58,11 @@ const open = sharedStrings.open ?? 'Open';
       <ol class="wiki-routes">
         {cards.map((card, index) => (
           <li><a data-home-start-card href={localizePath(card.href, locale)}>
-            <span aria-hidden="true">{card.number || String(index + 1).padStart(2, '0')}</span>
-            <h3>{card.title}</h3><p>{card.description}</p>
+            <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <div><h3>{card.title}</h3>
+              {card.number && !/^\d+$/.test(card.number) && <small>{card.number}</small>}
+            </div>
+            <p>{card.description}</p>
             <Icon name="lucide:arrow-right" class="h-5 w-5" />
           </a></li>
         ))}

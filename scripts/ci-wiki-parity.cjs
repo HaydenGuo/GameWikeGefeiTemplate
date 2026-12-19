@@ -36,6 +36,11 @@ async function checkPage(page, url, expected) {
       try { await img.decode(); } catch { failed.push(img.currentSrc || img.src || img.outerHTML); }
     }));
     await document.fonts.ready;
+    for (const label of document.querySelectorAll('.wiki-routes a > span, .wiki-routes small')) {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      if (range.getClientRects().length > 1) failed.push(`Broken route label: ${label.textContent}`);
+    }
     return { failed, overflow: document.documentElement.scrollWidth > innerWidth };
   });
   console.log(url, page.viewportSize(), health);
