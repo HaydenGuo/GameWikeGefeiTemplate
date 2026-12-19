@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.0] - 2026-12-19
+
+- Optional field and tactical design profiles via the existing JSON brief. Classic remains the default. Keep page metadata, player routes and localized links independent of the presentation.
+- Check built SEO and exported presentation before fast shipping; cover both profiles on the real rendering path.
+
 ## [1.2.1](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.0...v1.2.1) - 2026-12-16
 
 - **PVUV Search Funnel (`src/components/layout/BaseLayout.astro`)**: Add debounced, session-deduplicated `wiki_search_zero` event reporting (with normalized `query` and `path`) when Pagefind/fallback search renders zero results, and include `query` on `wiki_search_use` clicks.
