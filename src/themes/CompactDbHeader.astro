@@ -49,11 +49,8 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
       })}
     </nav>
     <div class="ml-auto flex items-center gap-1.5">
-      <button type="button" data-open-search class="hidden items-center gap-2 rounded-full border border-border/70 bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:border-nav/60 hover:text-foreground sm:inline-flex">
-        <Icon name="lucide:search" class="h-3.5 w-3.5" />
-        <span>{nav.search ?? 'Search'}</span>
-      </button>
-      <div class="sm:hidden"><SearchButton locale={locale} /></div>
+
+      <SearchButton locale={locale} />
       <LanguageSwitcher locale={locale} availableLocales={availableLocales} pathFor={(targetLocale) => localeSwitchPath(currentPath, locale, targetLocale)} />
       <ThemeToggle />
       <a href={navigationGroups[0] ? localizePath(navigationGroups[0].path, locale) : localizePath('/', locale)} class="hidden items-center rounded-md px-3 py-1.5 text-xs font-bold md:inline-flex wm-btn-main" style="min-height:2rem;padding:0.35rem 0.85rem;">{navigationGroups[0]?.label ?? site.shortName}</a>

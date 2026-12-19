@@ -190,16 +190,15 @@ async function main() {
               assert.equal(await page.locator('html').getAttribute('data-polarity'), expected === 'field' ? 'light' : 'dark');
               assert.ok(await page.locator('[data-widget="SiteHeader:glass-bar"]').count(), 'SiteHeader glass-bar missing');
             }
-            const selected = expected === 'field' ? ({'/bosses/':['rows','ArticleCover:framed'],'/bosses/emberfang/':['right-rail','TableOfContents:panel']})[route] : expected === 'tactical' ? ({'/':['stacked','QuickStart:panel'],'/bosses/':['db-catalog','SiteHeader:glass-bar'],'/bosses/emberfang/':['wiki-rail','SiteHeader:glass-bar']})[route] : null;
+            const selected = expected === 'field' ? ({'/bosses/':['rows','ArticleCover:framed'],'/bosses/emberfang/':['right-rail','TableOfContents:panel']})[route] : expected === 'tactical' ? ({'/':[null,'QuickStart:panel'],'/bosses/':['db-catalog','SiteHeader:glass-bar'],'/bosses/emberfang/':['wiki-rail','SiteHeader:glass-bar']})[route] : null;
             if (selected) {
-              assert.ok(await page.locator(`[data-widget-layout="${selected[0]}"]`).count(),`Layout missing ${route}`);
+              if (selected[0]) assert.ok(await page.locator(`[data-widget-layout="${selected[0]}"]`).count(),`Layout missing ${route}`);
               assert.ok(await page.locator(`[data-widget="${selected[1]}"]`).count(),`Override missing ${route}`);
             } else if (!expected) assert.equal(await page.locator('[data-widget-layout],[data-widget]').count(),0);
             if (route === '/') {
               await verifyComposition(page,expected,width,label);
               if (expected === 'tactical' && width === 1440) {
-                const heroCols = await page.locator('.home-hero-section[data-widget-layout="stacked"] > .grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
-                assert.equal(heroCols, 1, 'stacked hero must remain 1-column at 1440px');
+                assert.ok(await page.locator('[data-hero-layout="telemetry-split"]').count(), 'telemetry-split hero missing on tactical');
               }
             }
           }

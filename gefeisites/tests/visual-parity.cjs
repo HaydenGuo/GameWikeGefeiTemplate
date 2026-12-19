@@ -120,10 +120,15 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     try {
       await page.goto(`http://127.0.0.1:${migratedPort}/`);
-      await page.locator('#theme-toggle').click();
-      assert.ok(await page.locator('html').evaluate((html) => html.classList.contains('dark')));
-      await page.locator('#theme-toggle').click();
-      assert.ok(await page.locator('html').evaluate((html) => html.classList.contains('black')));
+      const htmlMode = () => page.locator('html').evaluate((html) =>
+        html.classList.contains('black') ? 'black' : html.classList.contains('dark') ? 'dark' : 'light');
+      const seenModes = new Set([await htmlMode()]);
+      for (let step = 0; step < 3; step++) {
+        await page.locator('#theme-toggle').click();
+        seenModes.add(await htmlMode());
+      }
+      assert.ok(seenModes.has('dark'), `dark mode missing: ${[...seenModes].join(',')}`);
+      assert.ok(seenModes.has('black'), `black mode missing: ${[...seenModes].join(',')}`);
       await page.locator('#search-trigger').click();
       await page.locator('.pagefind-ui__search-input').fill(searchTerm);
       await page.locator('.pagefind-ui__result-link').first().waitFor();

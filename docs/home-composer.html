@@ -45,14 +45,7 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 <small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><small id="dragHint">使用上移、下移调整顺序</small><div id="order"></div>
 </aside>
 <section><div class="row"><h2 id="viewTitle">布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
-<div id="sources">
-  <div class="row"><label for="scheme">方案</label><select id="scheme"><option>A · 网格起稿</option><option>B · 列表起稿</option><option>C · 焦点起稿</option></select><small>分别编辑，导出当前方案</small></div>
-  <details><summary>导入构建首页与本地封面</summary>
-    <label>首页 HTML（单一语言）<input id="homepage" type="file" accept=".html,.htm"></label>
-    <label>可选：构建根目录（仅按路径读取封面）<input id="assets" type="file" webkitdirectory multiple></label>
-    <button id="clearData">清除样本</button>
-  </details>
-  <details id="siteDesign" class="sitePanel"><summary>整站外观与极性（选填 · 完整往返导出）</summary><div class="siteGrid">
+<details id="siteDesign" class="sitePanel"><summary>整站外观与极性（选填 · 完整往返导出）</summary><div class="siteGrid">
     <label>外观档案<select id="sdProfile"><option value="">未指定</option><option value="classic">classic</option><option value="field">field</option><option value="tactical">tactical</option></select></label>
     <label>极性<select id="sdPolarity"><option value="">默认</option><option value="dark">dark 深色</option><option value="light">light 浅色</option></select></label>
     <label>Hero 首屏<select id="sdHero"><option value="">默认</option><option value="split">split</option><option value="panorama">panorama</option><option value="dispatch">dispatch</option><option value="telemetry-split">telemetry-split</option><option value="tool-split">tool-split</option><option value="wiki-rail">wiki-rail</option><option value="banner-patch">banner-patch</option><option value="search-season">search-season</option><option value="wash-kpi">wash-kpi</option><option value="comic-split">comic-split</option></select></label>
@@ -60,6 +53,13 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
     <label>顶栏变体<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option></select></label>
     <label>配色色阶<select id="sdPalette"><option value="">未指定</option><option value="default">default</option><option value="amber">amber</option><option value="blue">blue</option><option value="cyan">cyan</option><option value="gold">gold</option><option value="green">green</option><option value="indigo">indigo</option><option value="jade">jade</option><option value="orange">orange</option><option value="purple">purple</option><option value="red">red</option><option value="slate">slate</option><option value="teal">teal</option><option value="violet">violet</option></select></label>
   </div></details>
+<div id="sources">
+  <div class="row"><label for="scheme">方案</label><select id="scheme"><option>A · 网格起稿</option><option>B · 列表起稿</option><option>C · 焦点起稿</option></select><small>分别编辑，导出当前方案</small></div>
+  <details><summary>导入构建首页与本地封面</summary>
+    <label>首页 HTML（单一语言）<input id="homepage" type="file" accept=".html,.htm"></label>
+    <label>可选：构建根目录（仅按路径读取封面）<input id="assets" type="file" webkitdirectory multiple></label>
+    <button id="clearData">清除样本</button>
+  </details>
   <output id="notice" role="status">未导入数据，以下仅为容量占位。</output>
   <small>只预览首页文章样本，不代表全站或实站样式。首屏与单例为示意，手机单列。刷新前逐一导出。</small>
 </div><div id="canvas"></div></section>

@@ -35,3 +35,9 @@ test('reject wrong page, slot, type, inherited names and executable paths', () =
     expect(() => parseWidgetDesign(raw)).toThrow('Widget design:');
   }
 });
+
+import { readFileSync } from 'node:fs';
+test('field theme desktop hero grid does not override explicit stacked layout', () => {
+  const fieldCss = readFileSync(new URL('../src/styles/field.css', import.meta.url), 'utf8');
+  expect(fieldCss).toContain('.home-hero-section:not([data-widget-layout="stacked"])>.grid');
+});

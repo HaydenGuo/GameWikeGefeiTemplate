@@ -76,7 +76,7 @@ fs.writeFileSync('src/config/widget-design.json',JSON.stringify(field ? {
   layouts:{category:'rows',article:'right-rail'},
   components:{SiteHeader:'glass-bar',ArticleCover:'framed',TableOfContents:'panel'}
 } : {
-  layouts:{home:'stacked',category:'db-catalog',article:'wiki-rail'},
+  layouts:{category:'db-catalog',article:'wiki-rail'},
   components:{SiteHeader:'glass-bar',QuickStart:'panel'}
 }));
 const modules = [{type:'steam'},
