@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  theme:
+  theme-matrix:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -93,3 +93,16 @@ jobs:
           path: .gefei/parity/
           include-hidden-files: true
           if-no-files-found: warn
+
+  theme:
+    name: theme
+    runs-on: ubuntu-24.04
+    needs: [theme-matrix]
+    if: always()
+    steps:
+      - name: Verify all theme matrix jobs succeeded
+        run: |
+          if [ "${{ needs.theme-matrix.result }}" != "success" ]; then
+            echo "theme-matrix result was ${{ needs.theme-matrix.result }}"
+            exit 1
+          fi
