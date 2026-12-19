@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { paletteCss, palettes, parsePalette } from '../src/lib/palette';
 import scales from '../src/config/radix-scales.json';
@@ -29,7 +29,7 @@ function tokens(block: string): Record<string, string> {
 const globals = readFileSync('src/styles/globals.css', 'utf8');
 describe('palette contract', () => {
   it('accepts only exact names and leaves profile colors alone by default', () => {
-    expect(palettes).toEqual('default gray mauve slate sage olive sand tomato red ruby crimson pink plum purple violet iris indigo blue cyan teal jade green grass brown sky mint lime yellow amber orange'.split(' '));
+    expect(palettes).toEqual('default gray mauve slate sage olive sand tomato red ruby crimson pink plum purple violet iris indigo blue cyan teal jade green grass brown sky mint lime yellow amber orange gold'.split(' '));
     expect(parsePalette(undefined)).toBe('default');
     for (const invalid of [null, '', 'Blue', ' blue', 'constructor', '__proto__', {}, false, 'x"}body{']) {
       expect(() => paletteCss(invalid)).toThrow(/palette/);
@@ -38,6 +38,9 @@ describe('palette contract', () => {
     const layout = readFileSync('src/components/layout/BaseLayout.astro', 'utf8');
     expect(layout).toContain('data-palette={palette}');
     expect(layout.indexOf('set:html={paletteStyle}')).toBeGreaterThan(layout.indexOf('set:html={designStyle}'));
+    expect(palettes.filter(name => name !== 'default')).toHaveLength(30);
+    expect(scales.gold.light[10]).toBe('#71624b');
+    expect(scales.gold.dark[10]).toBe('#cbb99f');
     expect(scales.blue.light[8]).toBe('#0090ff');
     expect(scales.amber.dark[10]).toBe('#ffca16');
   });
@@ -77,4 +80,25 @@ describe('palette contract', () => {
       }
     });
   }
+});
+
+const notice = 'licenses/radix-colors-MIT.txt';
+const original = readFileSync(`docs/${notice}`, 'utf8');
+it('publishes an exact copy of the upstream Radix license', () => {
+  expect(original).toContain('Copyright (c) 2022-Present WorkOS');
+  expect(readFileSync(`public/${notice}`, 'utf8')).toBe(original);
+});
+const manifest = 'gefeisites/export/asset-paths.json';
+it.skipIf(!existsSync(manifest))('includes the license in the built site and GeFei asset manifest', () => {
+  expect(readFileSync(`dist/${notice}`, 'utf8')).toBe(original);
+  expect(JSON.parse(readFileSync(manifest, 'utf8'))).toContain(`/${notice}`);
+});
+it.each(['default', 'gold'])('uses non-color tokens on real page selectors: %s', name => {
+  const css = paletteCss(name);
+  expect(css).toContain('.home-section-title{font-family:var(--font-title);line-height:var(--leading-title)');
+  expect(css).toContain('.btn-fab){transition-duration:var(--duration-normal)');
+  expect(css).toContain('.btn-fab){min-block-size:var(--target-size)');
+  expect(css).toContain(':focus-visible{outline:var(--focus-outline)');
+  expect(css).toContain('.seo-verdict-box{padding-block:var(--space-4)');
+  expect(css).toContain('border-radius:var(--radius-panel);box-shadow:var(--shadow-panel)');
 });

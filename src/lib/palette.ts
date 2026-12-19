@@ -97,10 +97,22 @@ function colors(name: Scale, mode: 'light' | 'dark') {
 function rule(selector: string, tokens: Record<string, string>) {
   return `${selector}{${Object.entries(tokens).map(([key, value]) => `--${key}:${value};`).join('')}}`;
 }
+// Use the same component hooks in every profile, including the legacy color mode.
+// Keep utility spacing and font-size overrides on individual links intact.
+const componentRules = `
+html[data-palette] body{font-family:var(--font-body)}
+html[data-palette] .home-section-title{font-family:var(--font-title);line-height:var(--leading-title)}
+html[data-palette] :is(.btn-primary,.btn-outline,.btn-fab){transition-duration:var(--duration-normal);transition-timing-function:var(--ease-standard)}
+html[data-palette] :is(.btn-primary,.btn-outline){border-radius:var(--radius-control)}
+html[data-palette] :is(.btn-primary,.btn-fab){min-block-size:var(--target-size)}
+html[data-palette] .btn-fab{border-radius:var(--radius-pill);box-shadow:var(--shadow-raised)}
+html[data-palette] :is(.btn-primary,.btn-outline,.btn-fab):focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
+html[data-palette] .seo-verdict-box{padding-block:var(--space-4);padding-inline:calc(var(--space-4) + var(--space-1));border-radius:var(--radius-panel);box-shadow:var(--shadow-panel)}
+`;
 export function paletteCss(value: unknown): string {
   const name = parsePalette(value);
   const root = `html:root[data-palette="${name}"]`;
-  const base = rule(root, primitives) + `@media(prefers-reduced-motion:reduce){${root}{--duration-fast:0ms;--duration-normal:0ms}}`;
+  const base = rule(root, primitives) + componentRules + `@media(prefers-reduced-motion:reduce){${root}{--duration-fast:0ms;--duration-normal:0ms}}`;
   if (name === 'default') {
     // Leave the site's original brand, profile colors and gradients untouched.
     const status = (mode: 'light' | 'dark') => ({
