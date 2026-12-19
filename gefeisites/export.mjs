@@ -31,13 +31,18 @@ export function splitDocument(html) {
   const body = /<body([^>]*)>([\s\S]*?)<\/body>/i.exec(html);
   const htmlAttributes = /<html([^>]*)>/i.exec(html)?.[1];
   if (head === undefined || !body || htmlAttributes === undefined) throw new Error('Source document needs html, head and body');
-  const metadata = (name) => decodeText(new RegExp(`<meta\\s+(?:name|property)=["']${name}["']\\s+content=["']([^"']*)["']`, 'i').exec(head)?.[1] || '');
+  const metadata = (name) => {
+    const match = new RegExp(`<meta\\s+(?:name|property)=(["'])${name}\\1\\s+content=(["'])([\\s\\S]*?)\\2`, 'i').exec(head);
+    return decodeText(match?.[3] || '');
+  };
   const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1]);
   // Preserve style nodes, stylesheet order, preload links, executable scripts,
   // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
   // Article, VideoGame, Organization, VideoObject). Strip only WebSite and
-  // FAQPage JSON-LD that the engine emits natively from home_type / content.faq,
+  // FAQPage JSON-LD that the engine emits natively from home_type / content.faq
+  // (hoisting extracted FAQ items into content.faq so article pages keep them),
   // plus Google Fonts links that exportSite() hoists into layout.html <head>.
+  const extractedFaq = [];
   const fontLinks = head.match(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi) || [];
   const presentationHead = head
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
@@ -46,6 +51,15 @@ export function splitDocument(html) {
       try {
         const parsed = JSON.parse(body);
         const nodes = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
+        for (const node of nodes) {
+          if (node?.['@type'] === 'FAQPage' && Array.isArray(node.mainEntity)) {
+            for (const q of node.mainEntity) {
+              const question = typeof q?.name === 'string' ? q.name.trim() : '';
+              const answer = typeof q?.acceptedAnswer?.text === 'string' ? q.acceptedAnswer.text.trim() : '';
+              if (question && answer) extractedFaq.push({ q: question, a: answer });
+            }
+          }
+        }
         if (nodes.some((n) => n?.['@type'] === 'WebSite' || n?.['@type'] === 'FAQPage')) return '';
       } catch { /* Preserve if unparseable */ }
       return full;
@@ -56,7 +70,7 @@ export function splitDocument(html) {
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
+  return { head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified, faq: extractedFaq };
 }
 
 export function buildSearchIndex(pages) {
@@ -116,6 +130,7 @@ export async function exportSite() {
         image,
         ...(pagePath === '/faq/' && faqItems.length ? { faq: faqItems } : {}),
         ...(pagePath === '/' && homeFaqItems.length ? { faq: homeFaqItems } : {}),
+        ...(pagePath !== '/faq/' && pagePath !== '/' && source.faq?.length ? { faq: source.faq } : {}),
         ...(pagePath === '/' ? { home_type: 'index' } : {}),
         ...(source.published ? { published: source.published } : {}),
         ...(source.modified ? { modified: source.modified } : {}),

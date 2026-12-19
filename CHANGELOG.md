@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.2](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.1...v1.2.2) - 2026-12-19
+
+- **Export Metadata & Article FAQ Hoisting (`gefeisites/export.mjs`)**: Use a quote-backreference regex in `metadata()` so apostrophes inside double-quoted descriptions (e.g., `Artificer's Orb`) are not truncated, and hoist `FAQPage.mainEntity` items into exported `content.faq` before stripping `FAQPage` JSON-LD on article pages.
+- **Import Auto-Create (`gefeisites/cli.mjs`)**: Honor `--create` in `gefeisites import` by checking `get_site` and calling `create_site` when the site does not yet exist.
+- **Regression Tests (`gefeisites/tests/export-compat.test.mjs`)**: Add unit tests for apostrophe-containing descriptions and hoisted article `FAQPage` items.
+
 ## [1.2.1](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.0...v1.2.1) - 2026-12-16
 
 - **PVUV Search Funnel (`src/components/layout/BaseLayout.astro`)**: Add debounced, session-deduplicated `wiki_search_zero` event reporting (with normalized `query` and `path`) when Pagefind/fallback search renders zero results, and include `query` on `wiki_search_use` clicks.
