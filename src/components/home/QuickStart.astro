@@ -47,8 +47,8 @@ const open = sharedStrings.open ?? 'Open';
         {cards.map((card) => (
           <li><a data-home-start-card href={localizePath(card.href, locale)}>
             {card.image ? (typeof card.image === 'string'
-              ? <img src={card.image} width="480" height="270" loading="lazy" alt="" />
-              : <Image src={card.image} width={480} loading="lazy" alt="" />)
+              ? <img src={card.image} width="480" height="270" loading="lazy" alt={card.title} />
+              : <Image src={card.image} width={480} loading="lazy" alt={card.title} />)
               : <Icon name={card.icon} class="h-8 w-8" />}
             <div><span>{card.number}</span><h3>{card.title}</h3><p>{card.description}</p></div>
           </a></li>

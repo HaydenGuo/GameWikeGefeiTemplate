@@ -3,7 +3,7 @@ html[data-wiki-design="field"] {
   --font-heading: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Noto Serif SC', serif;
   --radius: .25rem;
 }
-html[data-wiki-design="field"]:not(.dark):not(.amoled) {
+html[data-wiki-design="field"]:not(.dark):not(.black) {
   --background: 48 42% 96%; --foreground: 164 41% 16%; --muted: 80 25% 90%;
   --muted-foreground: 156 18% 32%; --border: 80 14% 74%; --card: 48 60% 99%; --card-foreground: var(--foreground);
 }

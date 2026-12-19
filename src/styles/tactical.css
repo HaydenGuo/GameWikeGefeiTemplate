@@ -2,11 +2,11 @@ html[data-wiki-design="tactical"] {
   --font-heading: 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif;
   --radius: .125rem;
 }
-html[data-wiki-design="tactical"]:not(.dark):not(.amoled) {
+html[data-wiki-design="tactical"]:not(.dark):not(.black) {
   --background: 195 18% 95%; --foreground: 202 28% 14%; --muted: 198 18% 89%;
   --muted-foreground: 200 17% 32%; --border: 199 14% 71%; --card: 200 22% 99%; --card-foreground:var(--foreground);
 }
-html[data-wiki-design="tactical"].dark:not(.amoled) {
+html[data-wiki-design="tactical"].dark:not(.black) {
   --background: 183 21% 8%; --foreground: 165 20% 94%; --muted: 181 14% 16%;
   --muted-foreground: 168 12% 73%; --border: 178 11% 30%; --card: 182 16% 12%; --card-foreground:var(--foreground);
 }

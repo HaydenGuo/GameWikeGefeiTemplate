@@ -347,7 +347,7 @@ if (!generatedDealsSource.includes('`/api/game-deals?appid=')) {
 
 // 5. The fork's first build must succeed.
 step("pnpm build (the fork's first build must succeed)");
-execSync('pnpm build', { cwd: scratch, stdio: 'inherit', shell: win });
+execSync('pnpm build', { cwd: scratch, stdio: 'inherit', shell: win, env: { ...process.env, PUBLIC_GA_ID: '', PUBLIC_ADSENSE_CLIENT: '' } });
 
 const auditHtml = readFileSync(join(scratch, 'dist/guides/template-audit-markers/index.html'), 'utf8');
 for (const [label, marker] of [
@@ -376,7 +376,11 @@ for (const p of ['dist/index.html', 'dist/zh/index.html']) {
   if (!html.includes(`href=\"${expectedDealsHref}\"`)) fail(`${p}: Deals is missing from the rendered primary navigation`);
   if (!html.includes('<title>Test Game Wiki')) fail(`${p}: homepage <title> missing`);
   if (html.includes('object Object')) fail(`${p}: an object was rendered as [object Object]`);
-  if (html.includes('homepage_nav_click')) fail(`${p}: optional GA click listener emitted while PUBLIC_GA_ID is empty`);
+  // GeFeiSites PVUV owns the same event without GA. Check the tracker itself.
+  if (!html.includes('homepage_nav_click') || !html.includes('window.pvuv')) fail(`${p}: missing native PVUV navigation`);
+  if (/googletagmanager\.com\/gtag\/js|window\.gtag\s*=|window\.__awAnalyticsReady\s*=\s*true/.test(html)) {
+    fail(`${p}: GA bootstrapped while tracking is disabled`);
+  }
 }
 if (failed) process.exit(1);
 
