@@ -356,7 +356,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
   </section>
 )}
 
-{type === 'hub-cards' && (
+{type === 'hub-cards' && populatedCategories.length > 0 && (
   <section class="section" data-home-module="hub-cards" data-surface={surface}>
     <div class="wm-mod-header">
       <h2>{heading}</h2>

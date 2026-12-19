@@ -16,6 +16,7 @@
 }
 /* Orphan-free hub-grid balancing for 1, 2, 4, and 5 cards */
 .wm-hub-grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
   max-width: 28rem;
 }
 @media (min-width: 38rem) {

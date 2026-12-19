@@ -322,15 +322,28 @@ describe('MDX ProgressTracker & ItemTooltipCard components', () => {
   it('ProgressTracker uses collision-proof indexed DOM IDs for distinct raw item IDs', () => {
     const source = readComponent('ProgressTracker.astro');
 
+    expect(source).toContain('idHash');
+    expect(source).toContain('baseSafeId');
     expect(source).toContain('safeInstanceId');
     expect(source).toContain('items.map((item, idx) =>');
     expect(source).toContain('${safeInstanceId}-row-${idx}');
     expect(source).toContain('for={rowSelectId}');
     expect(source).toContain('id={rowSelectId}');
 
-    // Evaluate the exact template ID strategy on colliding normalized raw IDs.
-    const safeId = 'campaign';
-    const safeInstanceId = `pt-state-${safeId}`;
+    // Evaluate distinct instance IDs that sanitize to the same base string.
+    const idHash = (raw: string) => {
+      let h = 2166136261;
+      for (let i = 0; i < raw.length; i += 1) {
+        h ^= raw.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36);
+    };
+    const safeIdFor = (raw: string) => `${raw.trim().replace(/[^a-zA-Z0-9_-]+/g, '-')}-${idHash(raw.trim())}`;
+    expect(safeIdFor('act:1')).not.toBe(safeIdFor('act/1'));
+
+    // Evaluate the exact template row ID strategy on colliding normalized raw IDs.
+    const safeInstanceId = `pt-state-${safeIdFor('campaign')}`;
     const rawIds = ['a-b', 'a_b', 'a b', 'a/b'];
     const generated = rawIds.map((_raw, idx) => `${safeInstanceId}-row-${idx}`);
     expect(new Set(generated).size).toBe(rawIds.length);
@@ -362,9 +375,10 @@ describe('MDX ProgressTracker & ItemTooltipCard components', () => {
 function writeConsumerContracts(siteRoot: string) {
   const files: Record<string, string> = {
     'src/components/layout/BaseLayout.astro': '---\nconst { pageKind } = Astro.props;\nconst moduleStylesCss = "";\n---\n',
-    'src/components/layout/LocaleLayout.astro': "---\nconst headers = ['pill-dock'];\nconst lists = ['atlas-index'];\n---\n",
-    'src/components/home/HomePage.astro': '---\nconst hero = "codex-ledger";\nconst img = optimizeThumb(null);\n---\n',
-    'src/components/article/ArticlePage.astro': '---\nconst layouts = ["hero-banner", "db-dossier"];\n---\n',
+    'src/components/layout/LocaleLayout.astro': "---\nconst { pageKind } = Astro.props;\nconst headers = ['pill-dock'];\nconst lists = ['atlas-index'];\n---\n",
+    'src/components/home/HomePage.astro': '---\nconst hero = "codex-ledger";\nconst img = optimizeThumb(null);\n---\n<LocaleLayout pageKind="home" />\n',
+    'src/components/article/ArticlePage.astro': '---\nconst layouts = ["hero-banner", "db-dossier"];\n---\n<LocaleLayout pageKind="article" />\n',
+    'src/components/article/ListPage.astro': '---\n---\n<LocaleLayout pageKind="category" />\n',
   };
   for (const [relPath, content] of Object.entries(files)) {
     const abs = join(siteRoot, relPath);
@@ -390,16 +404,48 @@ describe('sync-template.mjs CLI', () => {
 
       expect(result.status).toBe(2);
       const report = JSON.parse(result.stdout);
-      expect(report.requires_merge).toHaveLength(4);
+      expect(report.requires_merge).toHaveLength(5);
       const mergeFiles = report.requires_merge.map((item: { file: string }) => item.file);
       expect(mergeFiles).toEqual([
         'src/components/layout/BaseLayout.astro',
         'src/components/layout/LocaleLayout.astro',
         'src/components/home/HomePage.astro',
         'src/components/article/ArticlePage.astro',
+        'src/components/article/ListPage.astro',
       ]);
       expect(report.requires_merge[0].missing_markers).toEqual(['moduleStylesCss', 'pageKind']);
       expect(existsSync(join(tmpSite, 'src/components/mdx/ProgressTracker.astro'))).toBe(false);
+    } finally {
+      rmSync(tmpSite, { recursive: true, force: true });
+    }
+  });
+
+  it('catches mixed a866895 HomePage missing pageKind="home" and missing ListPage contract', () => {
+    const tmpSite = mkdtempSync(join(tmpdir(), 'gw-sync-mixed-'));
+    try {
+      writeConsumerContracts(tmpSite);
+      // Simulate pre-39f4c4b HomePage (has optimizeThumb & codex-ledger, lacks pageKind="home")
+      writeFileSync(
+        join(tmpSite, 'src/components/home/HomePage.astro'),
+        '---\nconst hero = "codex-ledger";\nconst img = optimizeThumb(null);\n---\n<LocaleLayout />\n',
+        'utf8',
+      );
+      rmSync(join(tmpSite, 'src/components/article/ListPage.astro'));
+
+      const scriptPath = join(repoRoot, 'scripts/sync-template.mjs');
+      const result = spawnSync(
+        process.execPath,
+        [scriptPath, '--from', repoRoot, '--to', tmpSite],
+        { encoding: 'utf8' },
+      );
+
+      expect(result.status).toBe(2);
+      const report = JSON.parse(result.stdout);
+      expect(report.requires_merge.map((r: { file: string }) => r.file)).toEqual([
+        'src/components/home/HomePage.astro',
+        'src/components/article/ListPage.astro',
+      ]);
+      expect(report.requires_merge[0].missing_markers).toEqual(['pageKind="home"']);
     } finally {
       rmSync(tmpSite, { recursive: true, force: true });
     }

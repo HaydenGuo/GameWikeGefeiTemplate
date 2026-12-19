@@ -69,7 +69,16 @@ const filterGroups = Array.isArray(groups) && groups.length > 0
 const showZoneColumn = items.some((item) => isNonEmpty(item.zone));
 const showHowToColumn = items.some((item) => isNonEmpty(item.howTo));
 
-const safeId = id.trim().replace(/[^a-zA-Z0-9_-]+/g, '-');
+function idHash(raw: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+const baseSafeId = id.trim().replace(/[^a-zA-Z0-9_-]+/g, '-');
+const safeId = `${baseSafeId}-${idHash(id.trim())}`;
 const safeInstanceId = `pt-state-${safeId}`;
 const headingId = `pt-heading-${safeId}`;
 const profileInputId = `pt-profile-${safeId}`;

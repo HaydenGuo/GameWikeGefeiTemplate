@@ -40,18 +40,23 @@ const CONSUMER_CONTRACTS = [
   },
   {
     file: 'src/components/layout/LocaleLayout.astro',
-    markers: ["'pill-dock'", "'atlas-index'"],
-    action: "Merge LocaleLayout.astro to wire 'pill-dock' and 'atlas-index' layout slots.",
+    markers: ["'pill-dock'", "'atlas-index'", 'pageKind'],
+    action: "Merge LocaleLayout.astro to wire 'pill-dock', 'atlas-index', and forward pageKind.",
   },
   {
     file: 'src/components/home/HomePage.astro',
-    markers: ['optimizeThumb', 'codex-ledger'],
-    action: 'Merge HomePage.astro to use optimizeThumb and support codex-ledger hero.',
+    markers: ['optimizeThumb', 'codex-ledger', 'pageKind="home"'],
+    action: 'Merge HomePage.astro to use optimizeThumb, support codex-ledger, and pass pageKind="home".',
   },
   {
     file: 'src/components/article/ArticlePage.astro',
-    markers: ['hero-banner', 'db-dossier'],
-    action: 'Merge ArticlePage.astro to support hero-banner and db-dossier article layouts.',
+    markers: ['hero-banner', 'db-dossier', 'pageKind="article"'],
+    action: 'Merge ArticlePage.astro to support hero-banner, db-dossier, and pass pageKind="article".',
+  },
+  {
+    file: 'src/components/article/ListPage.astro',
+    markers: ['pageKind="category"'],
+    action: 'Merge ListPage.astro to pass pageKind="category".',
   },
 ];
 

@@ -392,6 +392,10 @@ const isModuleSingle = (type: string) => (moduleSingles as readonly string[]).in
 const hasModuleSingle = blocks.some((b) => isModuleSingle(b.type));
 const needsNavEntries = useCustomHero || hasModuleSingle;
 const needsModuleEntries = (useCustomHero && gameIdentity?.hero === 'codex-ledger') || hasModuleSingle;
+const navCoverModules = new Set(['hub-cards', 'directory-rows', 'asymmetric-desk']);
+const entryCoverModules = new Set(['asymmetric-desk', 'rank-split', 'flagship-fan']);
+const needsNavCovers = blocks.some((b) => navCoverModules.has(b.type));
+const needsEntryCovers = blocks.some((b) => entryCoverModules.has(b.type));
 const navEntriesForModules = needsNavEntries
   ? await Promise.all(
       NAVIGATION_CONFIG
@@ -407,7 +411,7 @@ const navEntriesForModules = needsNavEntries
             path: item.path,
             count: articleCountsByCategory.get(item.key) ?? 0,
             description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
-            cover: await optimizeThumb(cov, 640),
+            cover: needsNavCovers ? await optimizeThumb(cov, 640) : undefined,
           };
         }),
     )
@@ -435,7 +439,7 @@ const moduleEntries = needsModuleEntries
         .slice(0, 16)
         .map(async ({ cov, ...item }) => ({
           ...item,
-          cover: await optimizeThumb(cov, 640),
+          cover: needsEntryCovers ? await optimizeThumb(cov, 640) : undefined,
         })),
     )
   : [];
