@@ -4,7 +4,12 @@ import * as path from 'node:path';
 
 import { parseDesign, type WikiDesign } from '../../src/lib/wiki-design';
 
+import { parsePalette, type Palette } from '../../src/lib/palette';
+import { parseWidgetDesign, type WidgetDesign } from '../../src/lib/widget-registry';
+
 export interface SiteBrief extends Composition {
+  palette?: Palette;
+  widgetDesign?: WidgetDesign;
   designProfile?: WikiDesign;
   gameName: string;
   shortName?: string;
@@ -51,6 +56,8 @@ export function briefToAnswers(
 ): string[] {
   parseComposition({ homeModules: brief?.homeModules, gameIdentity: brief?.gameIdentity });
   if (brief?.designProfile !== undefined) parseDesign(brief.designProfile);
+  if (brief?.widgetDesign !== undefined) parseWidgetDesign(brief.widgetDesign);
+  if (brief?.palette !== undefined) parsePalette(brief.palette);
   const gameName = String(brief?.gameName || '').trim();
   const domain = normalizeDomain(brief?.domain || '');
   if (!gameName) throw new Error('Site brief requires a non-empty "gameName".');
@@ -100,6 +107,8 @@ export function applyBriefExtras(
   brief: SiteBrief,
   { dryRun = false }: { dryRun?: boolean } = {},
 ): { updatedLocale: string | null; updatedPackageJson: boolean } {
+  const palette = brief.palette === undefined ? undefined : parsePalette(brief.palette);
+  const widgets = brief.widgetDesign === undefined ? undefined : parseWidgetDesign(brief.widgetDesign);
   if (brief.homeModules !== undefined || brief.gameIdentity !== undefined) {
     const file = path.resolve(rootDir, 'src/config/home-composition.json');
     const next = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
@@ -110,6 +119,12 @@ export function applyBriefExtras(
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
     }
+  }
+  if (!dryRun && (palette !== undefined || widgets !== undefined)) {
+    const directory = path.resolve(rootDir, 'src/config');
+    fs.mkdirSync(directory, { recursive: true });
+    if (palette !== undefined) fs.writeFileSync(path.join(directory, 'palette.json'), JSON.stringify({ palette }) + '\n');
+    if (widgets !== undefined) fs.writeFileSync(path.join(directory, 'widget-design.json'), JSON.stringify(widgets, null, 2) + '\n');
   }
   if (brief.designProfile !== undefined) {
     const profile = parseDesign(brief.designProfile);
