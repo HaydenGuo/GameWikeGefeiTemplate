@@ -56,3 +56,19 @@ html[data-wiki-design=field] .shelf>header h2{font-size:clamp(1.85rem,3vw,2.8rem
 html[data-wiki-design=field] .shelf>header{border-bottom:3px double hsl(var(--border))}
 html[data-wiki-design=field]:not(.dark):not(.black) .shelf{--brand-text:163 50% 24%}
 @media(max-width:30rem){html[data-wiki-design=field] .home-hero-section[data-hero-layout] .grid .flex>a{flex:1 1 8rem;padding-inline:.5rem;font-size:.86rem;justify-content:center;text-align:center;white-space:normal}}
+/* Field journal: open plates, a single metadata line and a stronger reading scale. */
+html[data-wiki-design=field] .shelf[data-layout=grid]{
+  >header{margin-bottom:1.55rem;align-items:center}
+  >header a{display:inline-flex;align-items:center;min-height:44px;gap:.45rem;color:hsl(var(--brand-text));font-size:.94rem}
+  >ol{gap:clamp(1.1rem,2cqi,1.8rem)}
+  >ol>li>a{border:0;border-bottom:1px solid hsl(var(--border));border-radius:0;box-shadow:none;background:none;color:hsl(var(--foreground))}
+  >ol>li>a .shelf-art{border-radius:.28rem;aspect-ratio:1.95}
+  >ol>li>a .copy{padding:1rem 0 1.4rem;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.48rem .65rem}
+  .copy small{margin:0;font:650 .75rem/1.45 ui-sans-serif,system-ui,sans-serif;letter-spacing:.12em}
+  .copy time{grid-area:1/2;margin:0;font-size:.8rem;font-weight:500;font-variant-numeric:tabular-nums}
+  .copy h3,.copy p{grid-column:1/-1;margin:0}
+  .copy h3{font:700 clamp(1.27rem,1.85cqi,1.65rem)/1.18 var(--font-heading);letter-spacing:-.023em;text-wrap:pretty}
+  .copy p{font-size:.96rem;line-height:1.55}
+  >ol>li>a:is(:hover,:focus-visible){border-color:hsl(var(--brand-text))}
+  @media(prefers-reduced-motion:no-preference){.shelf-art img{transition:transform .28s ease}a:is(:hover,:focus-visible) .shelf-art img{transform:scale(1.035)}}
+}
