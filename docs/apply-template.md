@@ -411,7 +411,7 @@ import FieldIndex from '~/components/mdx/FieldIndex.astro'
 
 ### 一次配置外观、极性、顶栏、Hero 与可自由组合模组（1.4.0）
 
-先打开离线可视化画廊 [docs/module-gallery.html](module-gallery.html) 选定组件，再在 [docs/home-composer.html](home-composer.html) 编排并导出完整片段，合入新站 `site-brief.json` 顶层（先 dry-run；已有老站不要重新初始化）：
+先打开离线可视化画廊 [docs/module-catalog.html](module-catalog.html) 选定组件，再在 [docs/home-composer.html](home-composer.html) 编排并导出完整片段，合入新站 `site-brief.json` 顶层（先 dry-run；已有老站不要重新初始化）：
 
 ```json
 {

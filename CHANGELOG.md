@@ -4,7 +4,7 @@
 
 - **Deconstructed Benchmark Module Library**: Merge 3 new `SiteHeader` variants (`glass-bar`, `compact-db`, `ink-brand`), 7 new `Hero` layouts (`telemetry-split`, `tool-split`, `wiki-rail`, `banner-patch`, `search-season`, `wash-kpi`, `comic-split`), 11 new functional home blocks (`kpi-bar`, `directory-rows`, `rank-split`, `tier-lanes`, `codes-snapshot`, `roadmap-steps`, `quick-facts`, `flagship-fan`, `rarity-strip`, `patch-banner`, `portal-cards`), 3 new `ArticleShelf` layouts (`bento`, `stat-grid`, `badge-feed`), `db-catalog` category view, `wiki-rail` article layout, and 3 MDX components (`StatBarsCard`, `TierBoard`, `QuickFactsGrid`).
 - **Cohesion Guardrails & Visual Fixes**: Add `polarity` (`dark`/`light`), `fontPair` (5 curated pairings + `default`), and alternating `surface` bands (`base`/`subtle`/`elevated`/`contrast`/`accent-tint`); fix `overlay` heavy dark veil, `poster` framing, and `field.css` overriding `layouts.home: stacked`.
-- **Visual "看着调用" System**: Add offline [docs/module-gallery.html](docs/module-gallery.html) with one-click copy snippets and upgrade [docs/home-composer.html](docs/home-composer.html) for full round-trip (`designProfile`, `palette`, `widgetDesign`, `polarity`, `fontPair`, `surface`).
+- **Visual "看着调用" System**: Add offline [docs/module-catalog.html](docs/module-catalog.html) with one-click copy snippets and upgrade [docs/home-composer.html](docs/home-composer.html) for full round-trip (`designProfile`, `palette`, `widgetDesign`, `polarity`, `fontPair`, `surface`).
 
 - Compose reusable recent, category and curated feeds in five layouts with custom capacities and offsets. Add an offline drag-and-drop editor, game identities, maps, loadout comparisons, recipes and checklists.
 

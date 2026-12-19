@@ -35,4 +35,4 @@
 - **顶栏组件 `components.SiteHeader`**：`glass-bar`（自适应深/浅磨砂吸顶+搜索）、`compact-db`（54px 高密度工具顶栏）、`ink-brand`（主题实色描边栏）。
 - **分类页布局 `layouts.category`**：新增 `db-catalog`（带数量胶囊 Tab、筛选输入、卡片/表格双视图切换，SSR 链接全保留）。
 - **详情页布局 `layouts.article`**：新增 `wiki-rail`（右侧常驻折叠 Wiki 分类目录树 + Sticky TOC）。
-- **可视化画廊**：「看着调用」请直接打开 [docs/module-gallery.html](module-gallery.html) 与升级后的 [docs/home-composer.html](home-composer.html)。
+- **可视化画廊**：「看着调用」请直接打开 [docs/module-catalog.html](module-catalog.html) 与升级后的 [docs/home-composer.html](home-composer.html)。

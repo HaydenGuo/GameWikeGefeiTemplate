@@ -277,12 +277,12 @@ async function main() {
     const roundTripped = JSON.parse(await page.locator('#json').inputValue());
     assert.deepEqual(roundTripped, richDraft);
     await page.locator('#close').click();
-    // Smoke-test docs/module-gallery.html
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../docs/module-gallery.html')).href);
-    assert.ok(await page.locator('.card').count() >= 35, 'module gallery should render >= 35 cards');
-    if (process.env.CI) await page.screenshot({path:'.gefei/parity/module-gallery.png'});
+    // Smoke-test docs/module-catalog.html
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../docs/module-catalog.html')).href);
+    assert.ok(await page.locator('.card').count() >= 35, 'module catalog should render >= 35 cards');
+    if (process.env.CI) await page.screenshot({path:'.gefei/parity/module-catalog.png'});
     assert.deepEqual(errors,[]);
-    console.log('Home composer + module gallery: Chromium checks passed');
+    console.log('Home composer + module catalog: Chromium checks passed');
   } finally { await browser.close(); }
 }
 main().catch(error=>{ console.error(error); process.exitCode=1; });

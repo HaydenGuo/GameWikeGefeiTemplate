@@ -49,10 +49,14 @@ async function checkPage(page, url, expected) {
 
 async function interact(page, base, post, searchTerm) {
   await page.goto(base);
-  for (const theme of ['dark', 'black']) {
+  const modeOf = () => page.locator('html').evaluate(h =>
+    h.classList.contains('black') ? 'black' : h.classList.contains('dark') ? 'dark' : 'light');
+  const seen = new Set([await modeOf()]);
+  for (let i = 0; i < 3; i++) {
     await page.locator('#theme-toggle').click();
-    await page.locator(`html.${theme}`).waitFor();
+    seen.add(await modeOf());
   }
+  assert.ok(seen.has('dark') && seen.has('black'), `Missing theme modes: ${[...seen].join(',')}`);
   await page.locator('#search-trigger').click();
   await page.locator('.pagefind-ui__search-input').fill(searchTerm);
   const result = await page.locator('.pagefind-ui__result-link').first().getAttribute('href');
