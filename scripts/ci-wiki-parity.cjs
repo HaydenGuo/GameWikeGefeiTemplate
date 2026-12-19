@@ -1,0 +1,114 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
+
+const out = '.gefei/parity';
+const previews = [['original', 4337], ['migrated', 4336]];
+const origin = port => `http://127.0.0.1:${port}`;
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+fs.mkdirSync(out, { recursive: true });
+
+async function ready(port) {
+  for (let i = 0; i < 100; i++) {
+    const response = await fetch(origin(port), { signal: AbortSignal.timeout(1500) }).catch(() => null);
+    if (response) {
+      await response.body.cancel();
+      assert.equal(response.status, 200, `Preview ${port}`);
+      return;
+    }
+    await sleep(200);
+  }
+  throw new Error(`Preview ${port} not ready`);
+}
+
+async function checkPage(page, url, expected) {
+  const response = await page.goto(url);
+  assert.equal(response.status(), 200, url);
+  if (expected) assert.equal(await page.locator('html').getAttribute('data-wiki-design'), expected, url);
+  const health = await page.evaluate(async () => {
+    const failed = [];
+    await Promise.all([...document.images].map(async img => {
+      img.loading = 'eager';
+      try { await img.decode(); } catch { failed.push(img.currentSrc || img.src || img.outerHTML); }
+    }));
+    await document.fonts.ready;
+    return { failed, overflow: document.documentElement.scrollWidth > innerWidth };
+  });
+  console.log(url, page.viewportSize(), health);
+  assert.deepEqual(health, { failed: [], overflow: false }, url);
+}
+
+async function interact(page, base, post, searchTerm) {
+  await page.goto(base);
+  for (const theme of ['dark', 'black']) {
+    await page.locator('#theme-toggle').click();
+    await page.locator(`html.${theme}`).waitFor();
+  }
+  await page.locator('#search-trigger').click();
+  await page.locator('.pagefind-ui__search-input').fill(searchTerm);
+  const result = await page.locator('.pagefind-ui__result-link').first().getAttribute('href');
+  assert.ok(result);
+  await page.keyboard.press('Escape');
+  await page.goto(base + post);
+  const toc = await page.locator('[data-toc-link]').count();
+  assert.ok(toc > 0);
+  return { themes: ['dark', 'black'], result: new URL(result, base).pathname, toc };
+}
+
+async function main() {
+  const post = read('gefeisites/export/pages.json').find(entry => entry.kind === 'post')?.path;
+  assert.ok(post && post !== '/', 'Missing article fixture');
+  const config = 'src/config/wiki-design.json';
+  const profile = process.argv[2];
+  const expected = profile !== 'default' ? profile : (fs.existsSync(config) ? read(config).profile : null);
+  for (const route of ['/', post]) {
+    const file = path.join('dist', route, 'index.html');
+    const tag = fs.readFileSync(file, 'utf8').match(/<html\b[^>]*>/i)?.[0];
+    assert.ok(tag, file);
+    const design = tag.match(/\sdata-wiki-design=["']?([^\s"'>]+)/i)?.[1];
+    console.log(file, { design, expected });
+    if (expected) assert.equal(design, expected, file);
+  }
+
+  const servers = previews.map(([label, port]) => spawn(process.execPath,
+    ['gefeisites/cli.mjs', 'preview', '--port', String(port), ...(label === 'original' ? ['--original'] : [])],
+    { stdio: 'inherit' }));
+  try {
+    await Promise.all(previews.map(([, port]) => ready(port)));
+    await new Promise((resolve, reject) => {
+      const test = spawn(process.execPath, ['gefeisites/tests/visual-parity.cjs'], { stdio: 'inherit' });
+      test.on('error', reject);
+      test.on('exit', code => code === 0 ? resolve() : reject(new Error(`Visual parity exited ${code}`)));
+    });
+    const { cases, searchTerm } = read(`${out}/results.json`);
+    const browser = await chromium.launch();
+    const interactions = {};
+    try {
+      for (const [label, port] of previews) {
+        for (const { route, width } of cases) {
+          const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+          try { await checkPage(page, origin(port) + route, expected); }
+          finally { await page.close(); }
+        }
+        const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+        interactions[label] = await interact(page, origin(port), post, searchTerm);
+        await page.close();
+      }
+      assert.deepEqual(interactions.migrated, interactions.original);
+    } finally {
+      fs.writeFileSync(`${out}/interactions.json`, JSON.stringify(interactions, null, 2));
+      await browser.close();
+    }
+  } finally {
+    for (const server of servers) server.kill();
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  fs.writeFileSync(`${out}/failure.txt`, error.stack || String(error));
+  process.exitCode = 1;
+});
