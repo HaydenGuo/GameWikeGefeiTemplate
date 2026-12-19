@@ -366,3 +366,22 @@ pnpm template-audit
 - [内容格式](./content-format.md)：MDX 文章怎么写
 - [SEO 说明](./seo.md)：SEO 工程化细节
 - 回到 [README](../README.md)
+
+## 任务型 Wiki 外观（1.4.0）
+
+新站在原有 site-brief.json 增加 `"designProfile": "field"`，一次执行 `pnpm apply-template -- --config site-brief.json`。仅在新站副本执行，先确认 clearContent、removeLanding；不要对有自有内容的老站重跑初始化。`preset` 选首页内容，`themeColor` 选品牌色，`designProfile` 决定任务结构，不是布局预设。默认 classic；未传保留已有选择。已有站只改 `src/config/wiki-design.json` 为 `{"profile":"tactical"}`（操作清单）、`{"profile":"field"}`（图鉴）或 `{"profile":"classic"}`（回退）。更换外观不需要改 URL 或删除正文。
+
+示例仅演示结构，真实数据、来源和语言由站点提供。两维数据可靠时才用筛选，单一问题直接展示答案。
+
+```mdx
+import FieldIndex from '~/components/mdx/FieldIndex.astro'
+
+<FieldIndex id="counters" title="Counters"
+  labels={{ group: 'Action', condition: 'Phase', all: 'All', clear: 'Clear', empty: 'No match' }}
+  items={[
+    { id: 'rings', name: 'Rings', group: 'Dodge', condition: 'Opening', answer: 'Jump over the rings.', steps: ['Watch the floor.', 'Jump.'] },
+    { id: 'frost', name: 'Frost', group: 'Prepare', condition: 'Enrage', answer: 'Equip frost protection.' }
+  ]} />
+```
+
+实例 id 页内唯一，条目 id 实例内唯一，锚点如 `#counters--rings`。可选 `image: { src, alt }` 使用已核实可用的路径与替代文本。禁用 JS 仍要读到完整答案。保留首页、实际栏目、文章的元信息、内链、FAQ、语言链接和审阅标记；另查移动端断词、断图、搜索与纯黑模式。正常本地验收 `pnpm check:fast && pnpm gefei:check`，只构建一次。`gefei:ship-fast` 自带前置检查且会写远端，未获授权不要运行；勿以旧本地内容覆盖线上优化。

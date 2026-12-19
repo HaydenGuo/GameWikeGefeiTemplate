@@ -136,6 +136,11 @@ async function main() {
       test.on('exit', code => code === 0 ? resolve() : reject(new Error(`Visual parity exited ${code}`)));
     });
     const { cases, searchTerm } = read(`${out}/results.json`);
+    if (!process.env.PARITY_ROUTES) {
+      const routes = ['/', '/bosses/', '/bosses/emberfang/'];
+      assert.deepEqual(cases.map(({ route, width }) => [route, width]),
+        [1440, 390].flatMap(width => routes.map(route => [route, width])), 'Missing demo category or article coverage');
+    }
     const browser = await chromium.launch();
     const interactions = {};
     try {

@@ -258,6 +258,21 @@ writeFileSync(
   'utf8',
 );
 step('apply-template re-run (idempotent, keeps user locales)');
+// Exercise a real non-interactive brief as well as the original answers path.
+writeFileSync(join(scratch, 'site-brief.json'), JSON.stringify({
+  gameName: 'Test Game', domain: 'testgame.pages.dev', steamAppId: 123456, steamTitle: 'Test Game',
+  themeColor: '#3b82f6', locales: ['en', 'zh'], categories: ['bosses', 'guides', 'codes'],
+  clearContent: false, preset, removeLanding: true, designProfile: 'field',
+}));
+const configured = spawnSync('pnpm', ['apply-template', '--', '--config', 'site-brief.json'],
+  { cwd: scratch, encoding: 'utf8', shell: win, timeout: 90000 });
+if (configured.status !== 0 || !/Base config complete/.test(configured.stdout || '')) {
+  console.error(configured.stderr);
+  fail('site-brief initialization failed');
+  process.exit(1);
+}
+const selectedDesign = () => JSON.parse(readFileSync(join(scratch, 'src/config/wiki-design.json'), 'utf8')).profile;
+if (selectedDesign() !== 'field') fail('brief did not select field');
 const rerun = spawnSync(
   'pnpm',
   ['apply-template', '--answers', 'e2e-answers.json'],
@@ -268,6 +283,7 @@ const rerun = spawnSync(
     timeout: 5 * 60 * 1000,
   },
 );
+if (selectedDesign() !== 'field') fail('answers rerun reset the selected design');
 if (rerun.status !== 0) {
   if (rerun.stderr) console.error(rerun.stderr);
   fail(`apply-template RE-RUN exited ${rerun.status}${rerun.error ? ` (${rerun.error.message})` : ''}`);

@@ -31,8 +31,10 @@ async function resolveParityConfig() {
   const migratedPort = Number(process.env.PARITY_MIGRATED_PORT || 4336);
   const pagesPath = path.resolve('gefeisites/export/pages.json');
   const pages = JSON.parse(await fs.readFile(pagesPath, 'utf8'));
-  const firstCategory = pages.find((page) => page.kind !== 'legal' && page.path.split('/').filter(Boolean).length === 1);
   const firstPost = pages.find((page) => page.kind === 'post');
+  const firstCategory = pages.filter(page => page.kind === 'page' && page.path !== '/'
+    && page.path.endsWith('/') && firstPost?.path.startsWith(page.path))
+    .sort((a, b) => b.path.length - a.path.length)[0];
   const envRoutes = process.env.PARITY_ROUTES
     ? process.env.PARITY_ROUTES.split(',').map((item) => item.trim()).filter(Boolean)
     : null;
