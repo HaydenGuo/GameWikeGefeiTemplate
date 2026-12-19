@@ -35,3 +35,16 @@ jobs:
         run: pnpm test
       - name: Test template and MCP import contracts
         run: node --test gefeisites/tests/*.test.mjs
+      - name: Verify synchronized version sources
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+            const landing = (fs.readFileSync('src/config/landing.ts', 'utf8').match(/PROJECT_VERSION\s*=\s*['\"]([^'\"]+)['\"]/) || [])[1];
+            const changelog = (fs.readFileSync('CHANGELOG.md', 'utf8').match(/^##\s+\[([^\]]+)\]/m) || [])[1];
+            if (!pkg || pkg !== landing || pkg !== changelog) {
+              console.error('Version mismatch:', { pkg, landing, changelog });
+              process.exit(1);
+            }
+            console.log('Version synchronized:', pkg);
+          "
