@@ -14,7 +14,21 @@
 // export works in some consumers but is not consistently discovered by
 // Astro/Vite when this package is installed from a private GitHub source.
 import '../../styles/globals.css';
+import { design } from '~/lib/wiki-design';
+import composition from '~/config/home-composition.json';
+import { parseComposition } from '~/lib/home-composition';
+import { widgets } from '~/themes/design';
+import { moduleStylesCss } from '~/lib/module-styles';
+const parsedComposition = parseComposition(composition);
+const identity = parsedComposition.gameIdentity;
+import fieldStyle from '../../styles/field.css?raw';
+import tacticalStyle from '../../styles/tactical.css?raw';
+const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
 import '../../styles/theme-tokens.css';
+import paletteConfig from '~/config/palette.json';
+import { parsePalette, paletteCss } from '~/lib/palette';
+const palette = parsePalette(paletteConfig.palette);
+const paletteStyle = paletteCss(palette);
 import { site, siteUrl } from '~/config/site';
 import { artTypographyStyle } from '~/config/art-typography';
 import { defaultLocale, locales, OG_LOCALE_MAP, type Locale } from '~/i18n/routing';
@@ -33,8 +47,6 @@ interface Props {
   alternates?: Array<{ hreflang: string; href: string }>;
   /** og:image override (absolute URL). Defaults to hero.webp. */
   image?: string;
-  /** Optional relative/absolute LCP hero or cover image href to preload in <head>. */
-  preloadImage?: string;
   /** Optional extra JSON-LD objects to inject (WebSite, Article, etc.). */
   jsonLd?: Record<string, unknown>[];
   /** Set to true on article pages for og:type=article. */
@@ -58,6 +70,10 @@ interface Props {
    * the body language instead of the chrome language.
    */
   contentLocale?: Locale;
+  /** Optional hero/LCP image URL to preload in <head> with high fetch priority. */
+  preloadImage?: string;
+  /** Page category for per-page CSS slice layering (defaults from `article`). */
+  pageKind?: 'home' | 'article' | 'category' | 'other';
   /**
    * Override the <title> suffix (defaults to site.name). Pass an empty string
    * to suppress the suffix entirely (e.g. for the project landing page where
@@ -73,7 +89,6 @@ const {
   locale,
   alternates = [],
   image = `${siteUrl}/images/hero.webp`,
-  preloadImage,
   jsonLd = [],
   article = false,
   noindex = false,
@@ -83,7 +98,12 @@ const {
   articlePublished,
   articleModified,
   contentLocale,
+  preloadImage,
+  pageKind,
 } = Astro.props;
+
+const effectivePageKind = pageKind ?? (article ? 'article' : 'other');
+const moduleStyle = moduleStylesCss(parsedComposition, widgets, effectivePageKind);
 
 // Language of the main content (falls back to the UI locale).
 const mainLocale = contentLocale ?? locale;
@@ -144,11 +164,10 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle} data-layout-preset={layoutPreset}>
+<html lang={mainLocale} class={identity?.polarity === 'dark' ? 'scroll-smooth dark' : 'scroll-smooth'} data-palette={palette} data-polarity={identity?.polarity} data-font-pair={identity?.fontPair} data-material={identity?.material} data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design} data-layout-preset={layoutPreset}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
     {/* pnpm gen-assets regenerates every format from the AI-created brand mark.
         Keep the stable favicon URLs for browser and search crawlers. */}
     <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
@@ -286,8 +305,12 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         } catch {
           /* storage unavailable */
         }
+        const polarity = document.documentElement.getAttribute('data-polarity');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (stored === 'dark' || stored === 'black' || (!stored && prefersDark)) {
+        const defaultDark = polarity ? polarity === 'dark' : prefersDark;
+        if (stored === 'light') {
+          document.documentElement.classList.remove('dark', 'black');
+        } else if (stored === 'dark' || stored === 'black' || (!stored && defaultDark)) {
           document.documentElement.classList.add('dark');
           if (stored === 'black') document.documentElement.classList.add('black');
         }
@@ -316,6 +339,17 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         });
       })();
     </script>
+    {identity?.material === 'codex' && (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500;600&display=swap" />
+      </>
+    )}
+    {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
+    {designStyle && <style is:inline set:html={designStyle} />}
+    <style is:inline set:html={paletteStyle} />
+    {moduleStyle && <style is:inline set:html={moduleStyle} />}
   </head>
   <body class="min-h-screen text-foreground antialiased">
     <slot />

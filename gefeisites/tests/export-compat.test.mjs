@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { splitDocument } from '../export.mjs';
+import { splitDocument, splitForExport } from '../export.mjs';
 import { importProject } from '../lib/import.mjs';
 import { McpClient } from '../lib/mcp.mjs';
 import { loadProject, renderPage, sha256 } from '../lib/project.mjs';
@@ -225,8 +225,10 @@ test('splitDocument hoists FAQPage mainEntity items into doc.faq while stripping
   </head><body><main><h1>Atlas Tree Guide</h1></main></body></html>`;
 
   const doc = splitDocument(html);
-  assert.ok(!doc.presentationHead.includes('"@type":"FAQPage"'));
   assert.deepEqual(doc.faq, [
     { q: 'How do you earn Atlas points?', a: 'Complete corrupted nexus maps and tier objectives.' },
   ]);
+  const { source, content } = splitForExport(html, { faq: doc.faq });
+  assert.ok(!source.presentationHead.includes('"@type":"FAQPage"'));
+  assert.deepEqual(content.faq, doc.faq);
 });

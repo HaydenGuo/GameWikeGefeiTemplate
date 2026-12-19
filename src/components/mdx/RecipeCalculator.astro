@@ -1,0 +1,73 @@
+---
+interface Props {
+  title: string;
+  ingredients: { name: string; amount: number; unit?: string }[];
+  yieldPerBatch?: number;
+  initialTarget?: number;
+  locale?: string;
+  labels?: Partial<Record<'target' | 'yield' | 'batches' | 'output' | 'invalid', string>>;
+}
+const { title, ingredients, yieldPerBatch = 1, initialTarget = yieldPerBatch, locale = Astro.currentLocale ?? 'en', labels } = Astro.props;
+const limit = 1_000_000;
+const count = (n: number) => Number.isInteger(n) && n >= 1 && n <= limit;
+const text = (s: unknown) => typeof s === 'string' && s.trim().length > 0;
+if (!text(title) || !count(yieldPerBatch) || !count(initialTarget) || !Array.isArray(ingredients) || !ingredients.length ||
+    ingredients.some(row => !row || !text(row.name) || !count(row.amount) || (row.unit !== undefined && !text(row.unit)))) {
+  throw new Error('RecipeCalculator: supply a title, named ingredients, and integer counts from 1 to 1000000.');
+}
+const fmt = new Intl.NumberFormat(locale);
+const zh = /^zh(?:-|$)/i.test(locale);
+const copy = { ...(zh
+  ? { target: '目标数量', yield: '每批产量', batches: '批次', output: '实际产量', invalid: '请输入 1 至 1,000,000 的整数。' }
+  : { target: 'Target', yield: 'Per batch', batches: 'Batches', output: 'Total output', invalid: 'Enter a whole number from 1 to 1,000,000.' }), ...labels };
+if (!Object.values(copy).every(text)) throw new Error('RecipeCalculator: empty label.');
+const batches = Math.ceil(initialTarget / yieldPerBatch);
+---
+<section lang={locale} aria-label={title} data-recipe-calculator data-yield={yieldPerBatch}
+  class="not-prose my-8 rounded-2xl border border-border bg-card p-4 text-foreground [overflow-wrap:anywhere] sm:p-5">
+  <h3 class="text-lg font-bold">{title}</h3>
+  <div class="mt-4 flex flex-wrap items-center gap-4 rounded-xl bg-muted/60 p-3">
+    <label class="grid min-w-0 gap-1 text-sm font-semibold">{copy.target}
+      <input type="number" inputmode="numeric" required min="1" max={limit} step="1" value={initialTarget} disabled
+        class="min-h-11 w-32 max-w-full rounded-lg border border-border bg-background px-3 text-base tabular-nums focus-visible:outline-nav" />
+    </label>
+    <div class="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2 text-sm" role="status" aria-atomic="true">
+      <span>{copy.yield}<strong class="block text-lg tabular-nums">{fmt.format(yieldPerBatch)}</strong></span>
+      <span>{copy.batches}<strong class="block text-lg tabular-nums" data-batches>{fmt.format(batches)}</strong></span>
+      <span>{copy.output}<strong class="block text-lg tabular-nums" data-output>{fmt.format(batches * yieldPerBatch)}</strong></span>
+      <span hidden data-error class="basis-full font-semibold">{copy.invalid}</span>
+    </div>
+  </div>
+  <ul class="mt-2 divide-y divide-border">
+    {ingredients.map(({ name, amount, unit }) => (
+      <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
+        <span>{name}</span>
+        <span class="rounded-md bg-nav/10 px-2 py-1 font-semibold tabular-nums"><b data-amount={amount}>{fmt.format(amount * batches)}</b>{unit && ` ${unit}`}</span>
+      </li>
+    ))}
+  </ul>
+</section>
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-recipe-calculator]').forEach(root => {
+      const input = root.querySelector('input');
+      if (!input.disabled) return;
+      const perBatch = Number(root.dataset.yield);
+      const fmt = new Intl.NumberFormat(root.lang);
+      const update = () => {
+        const target = input.valueAsNumber;
+        const valid = Number.isInteger(target) && target >= 1 && target <= Number(input.max);
+        input.setAttribute('aria-invalid', String(!valid));
+        root.querySelector('[data-error]').hidden = valid;
+        const batches = Math.ceil(target / perBatch);
+        const total = amount => valid ? fmt.format(batches * amount) : '—';
+        root.querySelector('[data-batches]').textContent = total(1);
+        root.querySelector('[data-output]').textContent = total(perBatch);
+        root.querySelectorAll('[data-amount]').forEach(el => { el.textContent = total(Number(el.dataset.amount)); });
+      };
+      input.addEventListener('input', update);
+      input.disabled = false;
+      update();
+    });
+  })();
+</script>

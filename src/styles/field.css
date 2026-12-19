@@ -1,0 +1,74 @@
+/* Selected at build time. Brand hue stays owned by apply-template. */
+html[data-wiki-design="field"] {
+  --font-heading: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Noto Serif SC', serif;
+  --radius: .25rem;
+}
+html[data-wiki-design="field"]:not(.dark):not(.black) {
+  --background: 48 42% 96%; --foreground: 164 41% 16%; --muted: 80 25% 90%;
+  --muted-foreground: 156 18% 32%; --border: 80 14% 74%; --card: 48 60% 99%; --card-foreground: var(--foreground);
+}
+.wiki-plates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:1rem; margin-block:1.5rem; }
+.wiki-plates a { display:block; height:100%; background:hsl(var(--card)); border:1px solid hsl(var(--border)); overflow-wrap:anywhere; }
+.wiki-plates img { width:100%; aspect-ratio:16/9; object-fit:cover; height:auto; }
+.wiki-plates a>svg { margin:1rem 1rem 0; }
+.wiki-plates a>div { padding:1rem 1.15rem 1.25rem; }
+.wiki-plates span { font:600 .85rem ui-monospace,monospace; color:hsl(var(--brand-text)); letter-spacing:.12em; }
+.wiki-plates h3 { font:700 1.45rem/1.2 var(--font-heading); margin:.35rem 0 .6rem; }
+.wiki-plates p { color:hsl(var(--muted-foreground)); line-height:1.55; }
+.wiki-plates a:is(:hover,:focus-visible) { outline:2px solid hsl(var(--brand-text)); outline-offset:3px; }
+html[data-wiki-design="field"] :is(.home-section-heading,.wiki-list-heading,article[data-page-id]>header) { border-bottom:3px double hsl(var(--border)); padding-bottom:1.25rem; }
+html[data-wiki-design="field"] :is(.game-art-hero-title,article[data-page-id] h1,.wiki-list-heading h1) { font-family:var(--font-heading); text-wrap:balance; overflow-wrap:anywhere; }
+html[data-wiki-design="field"] .home-hero-backdrop::after { background:linear-gradient(105deg,#071f1de8,#0b29259c 65%,#14221666); }
+@media (min-width: 64rem) {
+  html[data-wiki-design="field"] .home-hero-section:not([data-widget-layout="stacked"])>.grid { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); }
+  html[data-wiki-design="field"] .home-hero-media { border:4px double #fff9; border-radius:0; }
+}
+/* A single panoramic artwork rather than a small framed duplicate of the backdrop.
+   Only take over a static cover: video and motion controls keep their normal flow. */
+html[data-wiki-design=field] .home-hero-section[data-hero-layout=panorama]:has([data-home-slot=hero_cover]) {
+  isolation:isolate; background:#101b1c; min-height:0;
+  >.grid{position:relative;isolation:isolate;display:flex;align-items:center;max-width:none;min-height:clamp(32rem,43vw,44rem);padding:clamp(3rem,6vw,7rem) max(5vw,calc((100% - 78rem)/2));text-align:start}
+  >.grid>div:first-child{position:relative;z-index:2;width:min(49%,40rem);pointer-events:auto}
+  .home-hero-media{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;border-radius:0;box-shadow:none;max-width:none;background:#101b1c}
+  .home-hero-media a,.home-hero-media img{display:block;width:100%;height:100%;border-radius:0;object-fit:cover;object-position:62% 52%}
+  .home-hero-media a:focus-visible{outline:3px solid #ffe3a3;outline-offset:-6px}
+  .home-hero-media a::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#071415fa 0%,#09191bea 24%,#0b191bb0 42%,#11191a12 76%),linear-gradient(0deg,#08101288,transparent 35%);pointer-events:none}
+  .home-hero-media p{position:absolute;bottom:1rem;right:4%;max-width:40%;color:#f4ead7;text-shadow:0 1px 4px #000;text-align:end}
+  .home-hero-badge{background:none;border:0;border-radius:0;padding:0;color:#f5ce88;letter-spacing:.16em}
+  .game-art-hero-title{font-size:clamp(3rem,5.15vw,5rem);line-height:1.02;letter-spacing:-.042em;color:#fff7e6;text-shadow:0 3px 20px #05101280;filter:none}
+  .home-hero-subtitle{font-size:clamp(1rem,1.28vw,1.2rem);line-height:1.58;color:#e6e9e3;max-width:45ch}
+  >.grid>div:first-child :is(h1,p,img){margin-inline:0}
+  >.grid>div:first-child .flex{justify-content:flex-start}
+  >.grid>div:first-child a{pointer-events:auto;min-height:46px;border-radius:.3rem}
+  .btn-primary{background:#f2cc87;color:#162120;border-color:#f2cc87}
+  .btn-primary:hover{background:#ffe2ac}
+  &::after{opacity:.065;mask-image:linear-gradient(to right,black,transparent 55%)}
+  @media(max-width:47.99rem){
+    >.grid{align-items:flex-end;padding:15rem 1.35rem 2.25rem;min-height:0}
+    >.grid>div:first-child{width:100%}
+    .home-hero-media img{height:21rem;object-position:55% 50%}
+    .home-hero-media a::after{background:linear-gradient(to bottom,transparent 5rem,#101b1c55 10rem,#101b1c 20rem)}
+    .home-hero-media p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+    .game-art-hero-title{font-size:clamp(2.25rem,10vw,3.25rem)}
+  }
+}
+html[data-wiki-design=field] .shelf>header h2{font-size:clamp(1.85rem,3vw,2.8rem);letter-spacing:-.035em}
+html[data-wiki-design=field] .shelf>header{border-bottom:3px double hsl(var(--border))}
+html[data-wiki-design=field]:not(.dark):not(.black) .shelf{--brand-text:163 50% 24%}
+@media(max-width:30rem){html[data-wiki-design=field] .home-hero-section[data-hero-layout] .grid .flex>a{flex:1 1 8rem;padding-inline:.5rem;font-size:.86rem;justify-content:center;text-align:center;white-space:normal}}
+/* Field journal: open plates, a single metadata line and a stronger reading scale. */
+html[data-wiki-design=field] .shelf[data-layout=grid]{
+  >header{margin-bottom:1.55rem;align-items:center}
+  >header a{display:inline-flex;align-items:center;min-height:44px;gap:.45rem;color:hsl(var(--brand-text));font-size:.94rem}
+  >ol{gap:clamp(1.1rem,2cqi,1.8rem)}
+  >ol>li>a{border:0;border-bottom:1px solid hsl(var(--border));border-radius:0;box-shadow:none;background:none;color:hsl(var(--foreground))}
+  >ol>li>a .shelf-art{border-radius:.28rem;aspect-ratio:1.95}
+  >ol>li>a .copy{padding:1rem 0 1.4rem;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.48rem .65rem}
+  .copy small{margin:0;font:650 .75rem/1.45 ui-sans-serif,system-ui,sans-serif;letter-spacing:.12em}
+  .copy time{grid-area:1/2;margin:0;font-size:.8rem;font-weight:500;font-variant-numeric:tabular-nums}
+  .copy h3,.copy p{grid-column:1/-1;margin:0}
+  .copy h3{font:700 clamp(1.27rem,1.85cqi,1.65rem)/1.18 var(--font-heading);letter-spacing:-.023em;text-wrap:pretty}
+  .copy p{font-size:.96rem;line-height:1.55}
+  >ol>li>a:is(:hover,:focus-visible){border-color:hsl(var(--brand-text))}
+  @media(prefers-reduced-motion:no-preference){.shelf-art img{transition:transform .28s ease}a:is(:hover,:focus-visible) .shelf-art img{transform:scale(1.035)}}
+}

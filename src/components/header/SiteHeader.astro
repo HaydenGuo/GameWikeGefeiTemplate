@@ -160,9 +160,11 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 <script>
   // Mobile menu search entry → open the shared search dialog.
   document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
     btn.addEventListener('click', () => {
       (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
-      document.querySelectorAll('details[open]').forEach((d) => ((d as HTMLDetailsElement).open = false));
+      document.querySelectorAll('header details[open], .wm-sidebar-rail details[open]').forEach((d) => ((d as HTMLDetailsElement).open = false));
     });
   });
 

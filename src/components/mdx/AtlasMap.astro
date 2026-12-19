@@ -1,0 +1,75 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  image: string;
+  alt: string;
+  points: { id: string; name: string; x: number; y: number; description?: string }[];
+  labels?: { locations?: string; back?: string };
+}
+
+const { id, title, image, alt, points, labels } = Astro.props;
+const text = (s: unknown) => typeof s === 'string' && !!s.trim();
+const slug = (s: string) => text(s) && /^[a-zA-Z0-9][\w-]*$/.test(s);
+const percent = (n: number) => Number.isFinite(n) && n >= 0 && n <= 100;
+const locations = labels?.locations ?? 'Locations';
+const back = labels?.back ?? 'Back to map';
+if (!slug(id) || ![title, alt, locations, back].every(text)) {
+  throw new Error('AtlasMap: provide an anchor-safe id and non-empty title, alt and labels');
+}
+if (!text(image) || !/^\/(?:[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\/)*[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.(avif|webp|png|jpe?g|gif|svg)$/iu.test(image)) {
+  throw new Error(`AtlasMap ${id}: expected a root-relative local image path`);
+}
+if (!Array.isArray(points) || !points.length) throw new Error(`AtlasMap ${id}: points required`);
+const seen = new Set<string>();
+const entries = points.map((point, index) => {
+  if (!point || !slug(point.id) || seen.has(point.id) || !text(point.name) ||
+      !percent(point.x) || !percent(point.y) ||
+      (point.description !== undefined && !text(point.description))) {
+    throw new Error(`AtlasMap ${id}: invalid or duplicate point at index ${index}`);
+  }
+  seen.add(point.id);
+  return { ...point, anchor: `${id}-${point.id}`, number: index + 1 };
+});
+---
+
+<section class="atlas not-prose my-6 rounded-xl border border-border bg-background text-foreground" data-atlas-map aria-label={title}>
+  <h2 class="px-4 pt-4 text-xl font-bold">{title}</h2>
+  <div class="frame" id={id} tabindex="-1">
+    <div class="chart">
+      <img src={image} alt={alt} loading="lazy" decoding="async" />
+      {entries.map(({ anchor, x, y, name, number }) => (
+        <a class="pin" href={`#${anchor}`} style={`left:${x}%;top:${y}%`} title={name} aria-label={`${number} · ${name}`}>{number}</a>
+      ))}
+    </div>
+  </div>
+  <h3 class="px-4 text-sm font-semibold text-muted-foreground">{locations} · {entries.length}</h3>
+  <ol class="key">
+    {entries.map(({ anchor, name, number, description, x, y }) => (
+      <li id={anchor} tabindex="-1" class="rounded-lg border border-border p-3">
+        <a href={`#${id}`} aria-label={`${back}: ${name}`} class="return">
+          <span>{number}</span><strong>{name}</strong><small dir="ltr">{x}% · {y}%</small>
+        </a>
+        {description && <p class="mt-2 text-sm text-muted-foreground">{description}</p>}
+      </li>
+    ))}
+  </ol>
+</section>
+
+<style>
+  .atlas { overflow-wrap: anywhere; }
+  .frame, li { scroll-margin-top: 6rem; }
+  .frame { padding: 1.375rem; }
+  .chart { position: relative; isolation: isolate; }
+  .chart img { display: block; width: 100%; height: auto; margin: 0; border-radius: .5rem; }
+  .pin, .return span { display: grid; place-items: center; border-radius: 50%; font: 700 .825rem/1 var(--font-sans); }
+  .pin { position: absolute; transform: translate(-50%, -50%); width: 2rem; height: 2rem; color: #17202a; background: #ffe197; border: 2px solid #17202a; box-shadow: 0 0 0 2px white, 0 3px 10px #0007; text-decoration: none; }
+  .pin::before { content: ''; position: absolute; inset: -8px; }
+  .pin:hover, .pin:focus-visible { z-index: 1; background: white; outline: 3px solid #1764ce; outline-offset: 2px; }
+  .key { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .5rem; list-style: none; margin: 0; padding: .75rem 1rem 1rem; }
+  .return { display: flex; align-items: center; gap: .5rem; color: inherit; min-height: 2.75rem; }
+  .return span { flex: none; width: 1.75rem; height: 1.75rem; background: hsl(var(--foreground)); color: hsl(var(--background)); }
+  .return small { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  li:target, li:focus-within { outline: 2px solid currentColor; background: hsl(var(--muted) / .6); }
+
+</style>

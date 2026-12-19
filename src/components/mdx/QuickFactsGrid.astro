@@ -1,0 +1,13 @@
+---
+interface Fact { label: string; value: string; }
+interface Props { title?: string; facts: Fact[]; }
+const { title, facts = [] } = Astro.props;
+---
+<section class="not-prose my-6" data-mdx-component="QuickFactsGrid">
+  {title && <h3 class="mb-3 text-lg font-extrabold tracking-tight text-foreground">{title}</h3>}
+  <dl class="wm-facts-grid">
+    {facts.map((fact) => (
+      <div class="wm-fact-card"><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+    ))}
+  </dl>
+</section>

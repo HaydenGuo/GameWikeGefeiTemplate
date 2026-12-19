@@ -258,6 +258,30 @@ writeFileSync(
   'utf8',
 );
 step('apply-template re-run (idempotent, keeps user locales)');
+// Exercise a real non-interactive brief as well as the original answers path.
+writeFileSync(join(scratch, 'site-brief.json'), JSON.stringify({
+  gameName: 'Test Game', domain: 'testgame.pages.dev', steamAppId: 123456, steamTitle: 'Test Game',
+  themeColor: '#3b82f6', locales: ['en', 'zh'], categories: ['bosses', 'guides', 'codes'],
+  clearContent: false, preset, removeLanding: true, designProfile: 'field',
+  gameIdentity: {hero:'dispatch', texture:'blueprint'},
+  palette: 'amber', widgetDesign: {layouts:{category:'rows'},components:{QuickStart:'panel'}},
+  homeModules: [{type:'recent', id:'latest', layout:'grid', columns:3, rows:4}, {type:'editorial'}, {type:'start'}],
+}));
+const configured = spawnSync('pnpm', ['apply-template', '--', '--config', 'site-brief.json'],
+  { cwd: scratch, encoding: 'utf8', shell: win, timeout: 90000 });
+if (configured.status !== 0 || !/Base config complete/.test(configured.stdout || '')) {
+  console.error(configured.stderr);
+  fail('site-brief initialization failed');
+  process.exit(1);
+}
+const selectedDesign = () => JSON.parse(readFileSync(join(scratch, 'src/config/wiki-design.json'), 'utf8')).profile;
+const checkDesignExtras = () => {
+  const config = name => JSON.parse(readFileSync(join(scratch,'src/config',name+'.json'),'utf8'));
+  if (config('palette').palette !== 'amber' || config('widget-design').layouts?.category !== 'rows' ||
+      config('widget-design').components?.QuickStart !== 'panel') fail('lost palette or widget selection');
+};
+checkDesignExtras();
+if (selectedDesign() !== 'field') fail('brief did not select field');
 const rerun = spawnSync(
   'pnpm',
   ['apply-template', '--answers', 'e2e-answers.json'],
@@ -268,6 +292,10 @@ const rerun = spawnSync(
     timeout: 5 * 60 * 1000,
   },
 );
+if (selectedDesign() !== 'field') fail('answers rerun reset the selected design');
+checkDesignExtras();
+const composition = JSON.parse(readFileSync(join(scratch,'src/config/home-composition.json'),'utf8'));
+if (composition.homeModules?.[0]?.columns !== 3 || composition.gameIdentity?.hero !== 'dispatch') fail('lost composition');
 if (rerun.status !== 0) {
   if (rerun.stderr) console.error(rerun.stderr);
   fail(`apply-template RE-RUN exited ${rerun.status}${rerun.error ? ` (${rerun.error.message})` : ''}`);
@@ -347,7 +375,7 @@ if (!generatedDealsSource.includes('`/api/game-deals?appid=')) {
 
 // 5. The fork's first build must succeed.
 step("pnpm build (the fork's first build must succeed)");
-execSync('pnpm build', { cwd: scratch, stdio: 'inherit', shell: win });
+execSync('pnpm build', { cwd: scratch, stdio: 'inherit', shell: win, env: { ...process.env, PUBLIC_GA_ID: '', PUBLIC_ADSENSE_CLIENT: '' } });
 
 const auditHtml = readFileSync(join(scratch, 'dist/guides/template-audit-markers/index.html'), 'utf8');
 for (const [label, marker] of [
@@ -376,7 +404,11 @@ for (const p of ['dist/index.html', 'dist/zh/index.html']) {
   if (!html.includes(`href=\"${expectedDealsHref}\"`)) fail(`${p}: Deals is missing from the rendered primary navigation`);
   if (!html.includes('<title>Test Game Wiki')) fail(`${p}: homepage <title> missing`);
   if (html.includes('object Object')) fail(`${p}: an object was rendered as [object Object]`);
-  if (html.includes('homepage_nav_click')) fail(`${p}: optional GA click listener emitted while PUBLIC_GA_ID is empty`);
+  // GeFeiSites PVUV owns the same event without GA. Check the tracker itself.
+  if (!html.includes('homepage_nav_click') || !html.includes('window.pvuv')) fail(`${p}: missing native PVUV navigation`);
+  if (/googletagmanager\.com\/gtag\/js|window\.gtag\s*=|window\.__awAnalyticsReady\s*=\s*true/.test(html)) {
+    fail(`${p}: GA bootstrapped while tracking is disabled`);
+  }
 }
 if (failed) process.exit(1);
 

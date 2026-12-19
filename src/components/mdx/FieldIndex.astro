@@ -1,0 +1,177 @@
+---
+interface Entry {
+  id: string;
+  name: string;
+  group: string;
+  condition: string;
+  answer: string;
+  steps?: string[];
+  image?: { src: string; alt: string };
+}
+
+interface Props {
+  /** Unique on the page. Entry links use #<id>--<entry.id>. */
+  id: string;
+  title: string;
+  items: Entry[];
+  labels: { group: string; condition: string; all: string; clear: string; empty: string };
+}
+
+const { id, title, items, labels } = Astro.props;
+const validId = (value: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value);
+const ids = new Set<string>();
+if (!validId(id) || !id) throw new Error('FieldIndex requires a page-unique slug');
+for (const item of items) {
+  if (!item.id || !validId(item.id) || ids.has(item.id)) {
+    throw new Error(`FieldIndex ${id}: invalid or duplicate entry slug: ${item.id}`);
+  }
+  ids.add(item.id);
+  if (![item.name, item.group, item.condition, item.answer].every((text) => text?.trim())) {
+    throw new Error(`FieldIndex ${id}: missing entry text for ${item.id}`);
+  }
+}
+const filters = ['group', 'condition'] as const;
+---
+
+<section class="field-index not-prose" id={id} aria-label={title} data-field-index>
+  <header>
+    <h2>{title}</h2>
+    <span role="status" aria-atomic="true" data-field-count>{items.length} / {items.length}</span>
+  </header>
+  <div class="controls" data-field-controls hidden>
+    {filters.map((key) => (
+      <label>
+        {labels[key]}
+        <select data-field-filter={key}>
+          <option value="">{labels.all}</option>
+          {Array.from(new Set(items.map((item) => item[key]))).map((value) => (
+            <option value={value}>{value}</option>
+          ))}
+        </select>
+      </label>
+    ))}
+    <button type="button" data-field-clear>{labels.clear}</button>
+  </div>
+  <div class="entries">
+    {items.map((item) => (
+      <article id={`${id}--${item.id}`} data-field-entry data-group={item.group} data-condition={item.condition}>
+        <div class="identity">
+          {item.image && (
+            <img src={item.image.src} alt={item.image.alt} width="96" height="96" loading="lazy" decoding="async" />
+          )}
+          <div>
+            <h3><a href={`#${id}--${item.id}`}>{item.name}</a></h3>
+            <dl>
+              {filters.map((key) => (
+                <div><dt>{labels[key]}</dt><dd>{item[key]}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+        <p>{item.answer}</p>
+        {item.steps?.length ? <ol>{item.steps.map((step) => <li>{step}</li>)}</ol> : null}
+      </article>
+    ))}
+  </div>
+  <p data-field-empty hidden={items.length > 0}>{labels.empty}</p>
+  <script is:inline>
+    (() => {
+      const root = document.currentScript.parentElement;
+      const controls = root.querySelector('[data-field-controls]');
+      const filters = Array.from(controls.querySelectorAll('[data-field-filter]'));
+      const entries = root.querySelectorAll('[data-field-entry]');
+      const count = root.querySelector('[data-field-count]');
+      const empty = root.querySelector('[data-field-empty]');
+      function update() {
+        let visible = 0;
+        for (const entry of entries) {
+          entry.hidden = !filters.every((filter) =>
+            !filter.value || entry.dataset[filter.dataset.fieldFilter] === filter.value
+          );
+          if (!entry.hidden) visible++;
+        }
+        count.textContent = `${visible} / ${entries.length}`;
+        empty.hidden = visible !== 0;
+      }
+      controls.addEventListener('change', update);
+      controls.querySelector('[data-field-clear]').addEventListener('click', () => {
+        for (const filter of filters) filter.value = '';
+        update();
+      });
+      update();
+      controls.hidden = !entries.length;
+    })();
+  </script>
+</section>
+
+<style>
+  .field-index {
+    container-type: inline-size;
+    margin-block: 2rem;
+    overflow-wrap: anywhere;
+    color: hsl(var(--foreground));
+    --line: hsl(var(--border));
+    --accent: hsl(var(--brand-text));
+  }
+  .field-index [hidden] { display: none !important; }
+  header, .controls, .identity, dl { display: flex; gap: .75rem; }
+  header { align-items: baseline; justify-content: space-between; }
+  h2, h3 { font-weight: 700; line-height: 1.25; }
+  h2 { font-size: 1.35rem; }
+  h3 { font-size: 1.1rem; }
+  a { text-decoration: underline; text-underline-offset: .2em; text-decoration-color: var(--accent); }
+  [role='status'] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .controls { align-items: end; flex-wrap: wrap; margin-block: 1rem; }
+  label { display: grid; gap: .25rem; flex: 1 1 10rem; min-width: 0; font-size: .875rem; }
+  select, button {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--line);
+    border-radius: .5rem;
+    background: hsl(var(--background));
+    color: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  :is(a, button, select):focus-visible, article:target { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .entries { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+  article {
+    display: grid;
+    align-content: start;
+    gap: .85rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: hsl(var(--card));
+    scroll-margin-top: 6rem;
+  }
+  .identity { align-items: center; min-width: 0; }
+  img { width: min(30%, 5rem); height: auto; aspect-ratio: 1; object-fit: contain; border-radius: .75rem; }
+  dl { flex-wrap: wrap; margin-top: .5rem; font-size: .875rem; }
+  dt { color: hsl(var(--muted-foreground)); font-size: .75rem; }
+  dd { font-weight: 600; }
+  ol { list-style: decimal; padding-inline-start: 1.4rem; font-size: .9375rem; }
+  li + li { margin-top: .35rem; }
+  li::marker { color: var(--accent); font-weight: 700; }
+  [data-field-empty] { padding: 1rem; border: 1px dashed var(--line); }
+
+  :global([data-wiki-design="tactical"]) .entries { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :global([data-wiki-design="tactical"]) article {
+    border-radius: 0;
+    border-width: 0 0 1px;
+    border-inline-start: 3px solid var(--accent);
+    padding: .85rem;
+  }
+  :global([data-wiki-design="tactical"]) img { width: min(25%, 3rem); border-radius: 0; }
+  @container (min-width: 42rem) {
+    :global([data-wiki-design="tactical"]) article {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr);
+      align-items: start;
+    }
+    :global([data-wiki-design="tactical"]) article p:last-child { grid-column: 2 / -1; }
+  }
+</style>

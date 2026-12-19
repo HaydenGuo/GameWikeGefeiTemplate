@@ -19,7 +19,10 @@ import InContentAd from '~/components/ads/InContentAd.astro';
 import SidebarAd from '~/components/ads/SidebarAd.astro';
 import AffiliateSuggestion from '~/components/ads/AffiliateSuggestion.astro';
 import Comments from '~/components/article/Comments.astro';
-import TableOfContents from '~/components/article/TableOfContents.astro';
+import DefaultTableOfContents from '~/components/article/TableOfContents.astro';
+import PanelTableOfContents from '~/themes/PanelTableOfContents.astro';
+import { widgets } from '~/themes/design';
+import { pageLayout, resolveWidget } from '~/lib/widget-registry';
 import ShareButton from '~/components/article/ShareButton.astro';
 import BossStatCard from '~/components/article/BossStatCard.astro';
 import CodesTable from '~/components/article/CodesTable.astro';
@@ -31,6 +34,7 @@ import TaskPlanner from '~/components/mdx/TaskPlanner.astro';
 import ArticleFieldNote from '~/components/mdx/ArticleFieldNote.astro';
 import ArticleReadinessDashboard from '~/components/mdx/ArticleReadinessDashboard.astro';
 import { NAVIGATION_CONFIG } from '~/config/navigation';
+import { getArticleIndex } from '~/lib/content';
 import { siteUrl } from '~/config/site';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
@@ -95,6 +99,7 @@ const lcpCover =
   typeof coverSource === 'string'
     ? null
     : await getImage({ src: coverSource, width: Math.min(coverSource.width, 800), format: 'webp' });
+const coverImgSrc = typeof coverSource === 'string' ? coverSource : lcpCover?.src ?? coverSource?.src;
 const coverUrl = typeof coverSource === 'string'
   ? new URL(coverSource, siteUrl).href
   : ogCover
@@ -177,11 +182,24 @@ const jsonLd = [
   // merged — a single FAQPage per page, every question visibly rendered).
   ...(faqJsonLdItems.length > 0 ? [faqPageJsonLd(faqJsonLdItems)] : []),
 ];
+const articleLayout = pageLayout(widgets, 'article');
+const wikiNavCounts = articleLayout === 'wiki-rail' ? new Map<string, number>() : null;
+if (wikiNavCounts) {
+  for (const item of await getArticleIndex(locale)) {
+    const p = parseEntryId(item.id);
+    if (p) wikiNavCounts.set(p.category, (wikiNavCounts.get(p.category) ?? 0) + 1);
+  }
+}
+const wikiRailCategories = wikiNavCounts ? NAVIGATION_CONFIG.filter((item) => item.isContentType && item.showInPrimaryNavigation !== false).map((item) => ({
+  key: item.key, label: (nav as Record<string, string>)[item.key] ?? item.key, icon: item.icon, count: wikiNavCounts.get(item.key) ?? 0,
+})) : [];
+const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOfContents, { panel: PanelTableOfContents });
 ---
 
 <LocaleLayout
   locale={locale}
   wide
+  pageKind="article"
   title={pageTitle(entry.data.title)}
   description={entry.data.description}
   keywords={entry.data.keywords}
@@ -204,13 +222,110 @@ const jsonLd = [
     <div id="reading-progress" class="h-full bg-nav opacity-80" style="width: 0%"></div>
   </div>
 
+  {articleLayout === 'hero-banner' && (
+    <section class="wm-article-banner" data-article-layout="hero-banner">
+      {coverImgSrc && (
+        <img
+          class="wm-article-banner-img"
+          src={coverImgSrc}
+          alt={entry.data.title}
+          width="1280"
+          height="720"
+          loading="eager"
+          decoding="async"
+        />
+      )}
+      <div class="wm-article-banner-scrim" aria-hidden="true"></div>
+      <div class="wm-article-banner-inner">
+        <nav class="wm-article-banner-crumb" aria-label={shared.breadcrumbAria ?? 'Breadcrumb'}>
+          <a href={homeUrl(locale)}>{nav.home}</a>
+          <span aria-hidden="true">/</span>
+          <a href={listPath(category, locale)}>{categoryLabel}</a>
+        </nav>
+
+        <header class="wm-article-banner-header" data-pagefind-meta={`category:${category}`}>
+          <div class="wm-article-banner-pill">
+            {navItem && <Icon name={navItem.icon} class="h-3.5 w-3.5" />}
+            <span>{categoryLabel}</span>
+          </div>
+          <h1
+            class="wm-article-banner-title"
+            data-pagefind-meta={`title:${entry.data.title}`}
+          >
+            {entry.data.title}
+          </h1>
+          {entry.data.description && (
+            <p class="wm-article-banner-desc">{entry.data.description}</p>
+          )}
+          <div class="wm-article-banner-meta">
+            <span class="inline-flex items-center gap-1">
+              <Icon name="lucide:calendar" class="h-3.5 w-3.5" />
+              {entry.data.date.toLocaleDateString(locale, { timeZone: 'UTC' })}
+            </span>
+            {entry.data.gameVersion && (
+              <span class="wm-article-banner-version" title={shared.gameVersion}>
+                <Icon name="lucide:git-branch" class="h-3 w-3" />
+                {entry.data.gameVersion}
+              </span>
+            )}
+            {author && (
+              <span class="inline-flex items-center gap-1">
+                <Icon name="lucide:user" class="h-3.5 w-3.5" />
+                {authorInfo?.url ? (
+                  <a
+                    href={authorInfo.url}
+                    rel="author noopener"
+                    target={authorInfo.url.startsWith('http') ? '_blank' : undefined}
+                  >
+                    {author}
+                  </a>
+                ) : (
+                  author
+                )}
+              </span>
+            )}
+            {entry.data.lastModified && (
+              <span class="inline-flex items-center gap-1">
+                <Icon name="lucide:refresh-cw" class="h-3.5 w-3.5" />
+                {shared.lastUpdated}:{' '}
+                {entry.data.lastModified.toLocaleDateString(locale, { timeZone: 'UTC' })}
+              </span>
+            )}
+            {isFallback && servedLocale !== locale && (
+              <span class="wm-article-banner-fallback">
+                <Icon name="lucide:alert-circle" class="h-3 w-3" />
+                {shared.fallbackNotice ?? 'English fallback'}
+              </span>
+            )}
+            <span class="inline-flex items-center gap-1">
+              <Icon name="lucide:clock" class="h-3.5 w-3.5" />
+              {readMinutes}
+              {shared.minuteRead}
+            </span>
+            <span class="wm-article-banner-share">
+              <ShareButton
+                title={entry.data.title}
+                labels={{
+                  share: (shared.share as string) ?? 'Share',
+                  copyLink: (shared.copyLink as string) ?? 'Copy link',
+                  copied: (shared.copied as string) ?? 'Copied!',
+                }}
+              />
+            </span>
+          </div>
+        </header>
+      </div>
+    </section>
+  )}
+
   <div
+    data-widget-layout={articleLayout}
     data-article-layout={layoutPreset}
     class:list={[
       'grid w-full gap-8 lg:gap-12',
-      layoutPreset === 'editorial'
+      articleLayout !== 'wiki-rail' && layoutPreset === 'editorial'
         ? 'lg:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_14rem_160px]'
-        : layoutPreset === 'databank'
+        : articleLayout !== 'wiki-rail' && layoutPreset === 'databank'
           ? 'lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_160px]'
           : 'lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[12rem_minmax(0,1fr)_160px]',
     ]}
@@ -219,19 +334,32 @@ const jsonLd = [
     <aside
       class:list={[
         'hidden min-w-0 lg:block',
-        layoutPreset === 'editorial' ? 'lg:order-2' : '',
+        articleLayout !== 'wiki-rail' && layoutPreset === 'editorial' ? 'lg:order-2' : '',
       ]}
       aria-label={shared.onThisPage}
     >
-      <div class="sticky top-24">
+      <div class="sticky top-24 space-y-4">
         <TableOfContents headings={headings} heading={shared.onThisPage} />
+        {articleLayout === 'wiki-rail' && wikiRailCategories.length > 0 && (
+          <nav class="wm-rail-card" aria-label="Wiki directory">
+            <p class="wm-rail-title">Wiki Directory</p>
+            <div class="wm-rail-list">
+              {wikiRailCategories.map((cat) => (
+                <a href={listPath(cat.key, locale)} class="wm-rail-link">
+                  <span class="truncate">{cat.label}</span>
+                  <span class="wm-rail-count">{cat.count}</span>
+                </a>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
     </aside>
 
     <article
       class:list={[
         'w-full min-w-0',
-        layoutPreset === 'editorial' ? 'lg:order-1' : '',
+        articleLayout !== 'wiki-rail' && layoutPreset === 'editorial' ? 'lg:order-1' : '',
       ]}
       data-page-id={entry.data.auditPageId ?? entry.id}
     >
@@ -258,96 +386,198 @@ const jsonLd = [
           </div>
         </div>
       )}
-      {/* Breadcrumb */}
-      <nav class="text-sm text-muted-foreground" aria-label={shared.breadcrumbAria ?? 'Breadcrumb'}>
-        <a href={homeUrl(locale)} class="hover:text-nav">{nav.home}</a>
-        <span class="mx-1">/</span>
-        <a href={listPath(category, locale)} class="hover:text-nav">{categoryLabel}</a>
-      </nav>
+      {articleLayout === 'hero-banner' ? null : articleLayout === 'db-dossier' ? (
+        <header class="wm-article-dossier" data-pagefind-meta={`category:${category}`}>
+          <div class="wm-article-dossier-main">
+            <nav class="text-xs text-muted-foreground" aria-label={shared.breadcrumbAria ?? 'Breadcrumb'}>
+              <a href={homeUrl(locale)} class="hover:text-nav">{nav.home}</a>
+              <span class="mx-1.5">/</span>
+              <a href={listPath(category, locale)} class="hover:text-nav">{categoryLabel}</a>
+            </nav>
 
-      {/* Header */}
-      <header class="mt-3" data-pagefind-meta={`category:${category}`}>
-        <div class="flex items-center gap-2">
-          {navItem && <Icon name={navItem.icon} class="h-5 w-5 text-nav" />}
-          <span class="text-sm font-medium uppercase tracking-wider text-foreground"
-            >{categoryLabel}</span
-          >
-        </div>
-        <h1
-          class="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl"
-          data-pagefind-meta={`title:${entry.data.title}`}
-        >
-          {entry.data.title}
-        </h1>
-        <div class="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          <span class="inline-flex items-center gap-1">
-            <Icon name="lucide:calendar" class="h-3.5 w-3.5" />
-            {entry.data.date.toLocaleDateString(locale, { timeZone: 'UTC' })}
-          </span>
-          {
-            entry.data.gameVersion && (
-              <span
-                class="inline-flex items-center gap-1 rounded-full border border-nav/40 bg-nav/10 px-2 py-0.5 font-medium text-foreground"
-                title={shared.gameVersion}
+            <div class="wm-dossier-pill">
+              {navItem && <Icon name={navItem.icon} class="h-3.5 w-3.5 text-nav" />}
+              <span>{categoryLabel}</span>
+            </div>
+
+            <h1
+              class="wm-dossier-title"
+              data-pagefind-meta={`title:${entry.data.title}`}
+            >
+              {entry.data.title}
+            </h1>
+
+            {entry.data.description && (
+              <p class="wm-dossier-desc">{entry.data.description}</p>
+            )}
+
+            <dl class="wm-dossier-meta">
+              <div>
+                <dt>{shared.published ?? 'Published'}</dt>
+                <dd>{entry.data.date.toLocaleDateString(locale, { timeZone: 'UTC' })}</dd>
+              </div>
+              {entry.data.lastModified && (
+                <div>
+                  <dt>{shared.lastUpdated ?? 'Updated'}</dt>
+                  <dd>{entry.data.lastModified.toLocaleDateString(locale, { timeZone: 'UTC' })}</dd>
+                </div>
+              )}
+              {entry.data.gameVersion && (
+                <div>
+                  <dt>{shared.gameVersion ?? 'Version'}</dt>
+                  <dd>{entry.data.gameVersion}</dd>
+                </div>
+              )}
+              {author && (
+                <div>
+                  <dt>{shared.author ?? 'Author'}</dt>
+                  <dd>
+                    {authorInfo?.url ? (
+                      <a
+                        href={authorInfo.url}
+                        rel="author noopener"
+                        class="hover:text-nav"
+                        target={authorInfo.url.startsWith('http') ? '_blank' : undefined}
+                      >
+                        {author}
+                      </a>
+                    ) : (
+                      author
+                    )}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>{shared.readTime ?? 'Read Time'}</dt>
+                <dd>{readMinutes} {shared.minuteRead}</dd>
+              </div>
+            </dl>
+
+            <div class="wm-dossier-actions">
+              {isFallback && servedLocale !== locale && (
+                <span class="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                  <Icon name="lucide:alert-circle" class="h-3 w-3" />
+                  {shared.fallbackNotice ?? 'English fallback'}
+                </span>
+              )}
+              <ShareButton
+                title={entry.data.title}
+                labels={{
+                  share: (shared.share as string) ?? 'Share',
+                  copyLink: (shared.copyLink as string) ?? 'Copy link',
+                  copied: (shared.copied as string) ?? 'Copied!',
+                }}
+              />
+            </div>
+          </div>
+
+          {coverImgSrc && (
+            <div class="wm-article-dossier-media">
+              <img
+                src={coverImgSrc}
+                alt={entry.data.title}
+                width="1280"
+                height="720"
+                loading="eager"
+                decoding="async"
+              />
+            </div>
+          )}
+        </header>
+      ) : (
+        <>
+          {/* Breadcrumb */}
+          <nav class="text-sm text-muted-foreground" aria-label={shared.breadcrumbAria ?? 'Breadcrumb'}>
+            <a href={homeUrl(locale)} class="hover:text-nav">{nav.home}</a>
+            <span class="mx-1">/</span>
+            <a href={listPath(category, locale)} class="hover:text-nav">{categoryLabel}</a>
+          </nav>
+
+          {/* Header */}
+          <header class="mt-3" data-pagefind-meta={`category:${category}`}>
+            <div class="flex items-center gap-2">
+              {navItem && <Icon name={navItem.icon} class="h-5 w-5 text-nav" />}
+              <span class="text-sm font-medium uppercase tracking-wider text-foreground"
+                >{categoryLabel}</span
               >
-                <Icon name="lucide:git-branch" class="h-3 w-3" />
-                {entry.data.gameVersion}
-              </span>
-            )
-          }
-          {
-            author && (
+            </div>
+            <h1
+              class="mt-2 text-3xl font-extrabold tracking-tight md:text-4xl"
+              data-pagefind-meta={`title:${entry.data.title}`}
+            >
+              {entry.data.title}
+            </h1>
+            <div class="mt-4 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
               <span class="inline-flex items-center gap-1">
-                <Icon name="lucide:user" class="h-3.5 w-3.5" />
-                {authorInfo?.url ? (
-                  <a
-                    href={authorInfo.url}
-                    rel="author noopener"
-                    class="hover:text-nav"
-                    target={authorInfo.url.startsWith('http') ? '_blank' : undefined}
+                <Icon name="lucide:calendar" class="h-3.5 w-3.5" />
+                {entry.data.date.toLocaleDateString(locale, { timeZone: 'UTC' })}
+              </span>
+              {
+                entry.data.gameVersion && (
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full border border-nav/40 bg-nav/10 px-2 py-0.5 font-medium text-foreground"
+                    title={shared.gameVersion}
                   >
-                    {author}
-                  </a>
-                ) : (
-                  author
-                )}
-              </span>
-            )
-          }
-          {
-            entry.data.lastModified && (
+                    <Icon name="lucide:git-branch" class="h-3 w-3" />
+                    {entry.data.gameVersion}
+                  </span>
+                )
+              }
+              {
+                author && (
+                  <span class="inline-flex items-center gap-1">
+                    <Icon name="lucide:user" class="h-3.5 w-3.5" />
+                    {authorInfo?.url ? (
+                      <a
+                        href={authorInfo.url}
+                        rel="author noopener"
+                        class="hover:text-nav"
+                        target={authorInfo.url.startsWith('http') ? '_blank' : undefined}
+                      >
+                        {author}
+                      </a>
+                    ) : (
+                      author
+                    )}
+                  </span>
+                )
+              }
+              {
+                entry.data.lastModified && (
+                  <span class="inline-flex items-center gap-1">
+                    <Icon name="lucide:refresh-cw" class="h-3.5 w-3.5" />
+                    {shared.lastUpdated}:{' '}
+                    {entry.data.lastModified.toLocaleDateString(locale, { timeZone: 'UTC' })}
+                  </span>
+                )
+              }
+              {
+                isFallback && servedLocale !== locale && (
+                  <span class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5">
+                    <Icon name="lucide:alert-circle" class="h-3 w-3" />
+                    {shared.fallbackNotice ?? 'English fallback'}
+                  </span>
+                )
+              }
               <span class="inline-flex items-center gap-1">
-                <Icon name="lucide:refresh-cw" class="h-3.5 w-3.5" />
-                {shared.lastUpdated}:{' '}
-                {entry.data.lastModified.toLocaleDateString(locale, { timeZone: 'UTC' })}
+                <Icon name="lucide:clock" class="h-3.5 w-3.5" />
+                {readMinutes}
+                {shared.minuteRead}
               </span>
-            )
-          }
-          {
-            isFallback && servedLocale !== locale && (
-              <span class="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5">
-                <Icon name="lucide:alert-circle" class="h-3 w-3" />
-                {shared.fallbackNotice ?? 'English fallback'}
+              <span class="ml-auto">
+                <ShareButton
+                  title={entry.data.title}
+                  labels={{
+                    share: (shared.share as string) ?? 'Share',
+                    copyLink: (shared.copyLink as string) ?? 'Copy link',
+                    copied: (shared.copied as string) ?? 'Copied!',
+                  }}
+                />
               </span>
-            )
-          }
-          <span class="inline-flex items-center gap-1">
-            <Icon name="lucide:clock" class="h-3.5 w-3.5" />
-            {readMinutes}
-            {shared.minuteRead}
-          </span>
-          <span class="ml-auto">
-            <ShareButton
-              title={entry.data.title}
-              labels={{
-                share: (shared.share as string) ?? 'Share',
-                copyLink: (shared.copyLink as string) ?? 'Copy link',
-                copied: (shared.copied as string) ?? 'Copied!',
-              }}
-            />
-          </span>
-        </div>
-      </header>
+            </div>
+          </header>
+        </>
+      )}
 
       {/* FIXED REGION: Quick Answer. Content authors edit only summary. */}
       {
@@ -731,5 +961,20 @@ const jsonLd = [
   .prose :global(th) {
     text-align: justify;
     text-justify: inter-word;
+  }
+</style>
+
+<style is:global>
+  @media (min-width: 64rem) {
+    .grid[data-widget-layout="right-rail"],
+    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 15rem; }
+    [data-widget-layout="right-rail"] > article,
+    [data-widget-layout="wiki-rail"] > article { grid-area: 1 / 1; }
+    [data-widget-layout="right-rail"] > aside,
+    [data-widget-layout="wiki-rail"] > aside { grid-area: 1 / 2; }
+  }
+  @media (min-width: 80rem) {
+    .grid[data-widget-layout="right-rail"],
+    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 16rem 160px; }
   }
 </style>

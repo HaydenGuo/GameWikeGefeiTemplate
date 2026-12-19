@@ -1,0 +1,10 @@
+---
+// Adapted from onwidget/astrowind, MIT. See docs/astrowind.md.
+interface Props { id?: string; labelledBy: string; containerClass?: string; as?: 'section'|'aside' }
+const { id, labelledBy, containerClass = '', as = 'section' } = Astro.props;
+const WrapperTag = as;
+---
+<WrapperTag class:list={['section border-t border-border', containerClass, {'relative isolate': Astro.slots.has('bg')}]} id={id} aria-labelledby={labelledBy}>
+  {Astro.slots.has('bg') && <div class="absolute inset-0 pointer-events-none -z-[1]" aria-hidden="true"><slot name="bg" /></div>}
+  <slot />
+</WrapperTag>

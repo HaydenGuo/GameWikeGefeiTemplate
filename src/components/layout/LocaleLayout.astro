@@ -6,8 +6,18 @@
  * Pages under src/pages/[locale]/ pass their content via the default slot.
  */
 import BaseLayout from './BaseLayout.astro';
-import SiteHeader from '~/components/header/SiteHeader.astro';
-import SiteFooter from '~/components/footer/SiteFooter.astro';
+import DefaultSiteHeader from '~/components/header/SiteHeader.astro';
+import GlassSiteHeader from '~/themes/GlassSiteHeader.astro';
+import CompactDbHeader from '~/themes/CompactDbHeader.astro';
+import InkBrandHeader from '~/themes/InkBrandHeader.astro';
+import SidebarRailHeader from '~/themes/SidebarRailHeader.astro';
+import PillDockHeader from '~/themes/PillDockHeader.astro';
+import { widgets } from '~/themes/design';
+import { resolveWidget } from '~/lib/widget-registry';
+import DefaultSiteFooter from '~/components/footer/SiteFooter.astro';
+import CompactSiteFooter from '~/themes/CompactSiteFooter.astro';
+import EditorialSiteFooter from '~/themes/EditorialSiteFooter.astro';
+import AtlasIndexFooter from '~/themes/AtlasIndexFooter.astro';
 import InterfaceMotion from '~/components/interactive/InterfaceMotion.astro';
 import StickyBanner from '~/components/ads/StickyBanner.astro';
 import { type Locale } from '~/i18n/routing';
@@ -20,8 +30,6 @@ interface Props {
   keywords?: string[];
   alternates?: Array<{ hreflang: string; href: string }>;
   image?: string;
-  /** Optional LCP image href forwarded to BaseLayout for <link rel="preload">. */
-  preloadImage?: string;
   jsonLd?: Record<string, unknown>[];
   article?: boolean;
   /** Wider canvas for the homepage; article and utility pages keep the standard reading width. */
@@ -39,10 +47,27 @@ interface Props {
   /** Article dates for og article:published/modified_time — forwarded to BaseLayout. */
   articlePublished?: Date;
   articleModified?: Date;
+  /** Optional hero/LCP image URL to preload — forwarded to BaseLayout. */
+  preloadImage?: string;
+  /** Page category for per-page CSS slice layering — forwarded to BaseLayout. */
+  pageKind?: 'home' | 'article' | 'category' | 'other';
 }
 const { locale, wide = false, flushTop = false, availableLocales, ...rest } = Astro.props;
 const currentPath = Astro.url.pathname;
 const shared = getUi(locale).shared as unknown as Record<string, any>;
+const SiteHeader = resolveWidget(widgets, 'SiteHeader', DefaultSiteHeader, {
+  'glass-bar': GlassSiteHeader,
+  'compact-db': CompactDbHeader,
+  'ink-brand': InkBrandHeader,
+  'sidebar-rail': SidebarRailHeader,
+  'pill-dock': PillDockHeader,
+});
+const SiteFooter = resolveWidget(widgets, 'SiteFooter', DefaultSiteFooter, {
+  'compact-bar': CompactSiteFooter,
+  'editorial-band': EditorialSiteFooter,
+  'atlas-index': AtlasIndexFooter,
+});
+const isSidebarShell = widgets.components?.SiteHeader === 'sidebar-rail';
 ---
 
 <BaseLayout locale={locale} {...rest}>
@@ -53,18 +78,40 @@ const shared = getUi(locale).shared as unknown as Record<string, any>;
   >
     {shared.skipToContent ?? 'Skip to content'}
   </a>
-  <SiteHeader locale={locale} currentPath={currentPath} availableLocales={availableLocales} />
-  <StickyBanner />
-  <main
-    id="main"
-    class:list={[
-      'mx-auto min-h-[calc(100vh-3.5rem)] px-5',
-      flushTop ? 'pb-10 pt-0' : 'py-10',
-      wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
-    ]}
-  >
-    <slot />
-  </main>
-  <SiteFooter locale={locale} />
+  {isSidebarShell ? (
+    <div class="wm-shell" data-shell="sidebar">
+      <SiteHeader locale={locale} currentPath={currentPath} availableLocales={availableLocales} />
+      <div class="wm-shell-content">
+        <StickyBanner />
+        <main
+          id="main"
+          class:list={[
+            'mx-auto min-h-[calc(100vh-3.5rem)] w-full px-5',
+            flushTop ? 'pb-10 pt-0' : 'py-10',
+            wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
+          ]}
+        >
+          <slot />
+        </main>
+        <SiteFooter locale={locale} />
+      </div>
+    </div>
+  ) : (
+    <>
+      <SiteHeader locale={locale} currentPath={currentPath} availableLocales={availableLocales} />
+      <StickyBanner />
+      <main
+        id="main"
+        class:list={[
+          'mx-auto min-h-[calc(100vh-3.5rem)] px-5',
+          flushTop ? 'pb-10 pt-0' : 'py-10',
+          wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
+        ]}
+      >
+        <slot />
+      </main>
+      <SiteFooter locale={locale} />
+    </>
+  )}
   <InterfaceMotion />
 </BaseLayout>

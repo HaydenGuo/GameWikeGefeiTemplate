@@ -1,4 +1,6 @@
 ---
+import WidgetWrapper from '../widgets/WidgetWrapper.astro';
+import Headline from '../widgets/Headline.astro';
 /**
  * QuickStart — prominent icon-card grid of the 4 things a new player needs.
  *
@@ -14,6 +16,8 @@ import type { ImageMetadata } from 'astro';
 import { type Locale } from '~/i18n/routing';
 import { localizePath } from '~/lib/url';
 import { getUi } from '~/i18n/ui';
+
+import { design } from '~/lib/wiki-design';
 
 interface StartCard {
   number: string;
@@ -35,11 +39,39 @@ const sharedStrings = getUi(locale).shared as unknown as Record<string, any>;
 const open = sharedStrings.open ?? 'Open';
 ---
 {cards.length > 0 && (
-  <section class="section border-t border-border" aria-labelledby="quick-start-title">
-    <header class="home-section-heading">
-      <p class="home-section-kicker">{badge}</p>
-      <h2 id="quick-start-title" class="home-section-title">{title}</h2>
-    </header>
+  <WidgetWrapper labelledBy="quick-start-title">
+    <Headline id="quick-start-title" title={title} tagline={badge} />
+    {design === 'field' ? (
+      <ul class="wiki-plates">
+        {cards.map((card) => (
+          <li><a data-home-start-card href={localizePath(card.href, locale)}>
+            {card.image ? (typeof card.image === 'string'
+              ? <img src={card.image} width="480" height="270" loading="lazy" alt={card.title} />
+              : <Image src={card.image} width={480} loading="lazy" alt={card.title} />)
+              : <Icon name={card.icon} class="h-8 w-8" />}
+            <div><span>{card.number}</span><h3>{card.title}</h3><p>{card.description}</p></div>
+          </a></li>
+        ))}
+      </ul>
+    ) : design === 'tactical' ? (
+      <ol class="wiki-routes">
+        {cards.map((card, index) => (
+          <li><a data-home-start-card href={localizePath(card.href, locale)}>
+            <div class="route-art" aria-hidden="true">
+              {card.image && (typeof card.image === 'string'
+                ? <img src={card.image} width="320" height="220" loading="lazy" alt={card.title} />
+                : <Image src={card.image} width={320} loading="lazy" alt={card.title} />)}
+              <span>{String(index + 1).padStart(2, '0')}</span>
+            </div>
+            <div><h3>{card.title}</h3>
+              {card.number && !/^\d+$/.test(card.number) && <small>{card.number}</small>}
+            </div>
+            <p>{card.description}</p>
+            <Icon name="lucide:arrow-right" class="h-5 w-5" />
+          </a></li>
+        ))}
+      </ol>
+    ) : (
     <div class="home-start-board mt-7 grid gap-3 md:grid-cols-12 md:gap-4">
       {cards.map((card: StartCard, index: number) => (
         <a
@@ -96,5 +128,6 @@ const open = sharedStrings.open ?? 'Open';
         </a>
       ))}
     </div>
-  </section>
+    )}
+  </WidgetWrapper>
 )}

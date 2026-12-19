@@ -2,6 +2,7 @@ import { readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+
 import { createRequire } from 'node:module';
 
 let cachedEsbuildTransform = null;
@@ -90,7 +91,83 @@ export function decodeText(value = '') {
   });
 }
 
-export function splitDocument(html) {
+function extractFaqItems(value, out) {
+  if (Array.isArray(value)) {
+    for (const node of value) extractFaqItems(node, out);
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const type = value['@type'];
+  const types = Array.isArray(type) ? type : [type];
+  if (types.includes('FAQPage') && Array.isArray(value.mainEntity)) {
+    for (const q of value.mainEntity) {
+      const question = typeof q?.name === 'string' ? q.name.trim() : '';
+      const answer = typeof q?.acceptedAnswer?.text === 'string' ? q.acceptedAnswer.text.trim() : '';
+      if (question && answer) out.push({ q: question, a: answer });
+    }
+  }
+  if (Array.isArray(value['@graph'])) extractFaqItems(value['@graph'], out);
+}
+
+function faqCovered(node, content) {
+  const questions = node.mainEntity;
+  if (!Array.isArray(questions)) return false;
+  // Legacy splitDocument(html) also removed an empty FAQ placeholder.
+  if (!questions.length) return content === undefined || Boolean(content?.faq?.length);
+  return Array.isArray(content?.faq) && questions.every((question) =>
+    content.faq.some((item) => item?.q && item.a && item.q === question?.name && item.a === question?.acceptedAnswer?.text));
+}
+
+// Only visit document/graph nodes, never embedded entities or @id references.
+function filterSchema(value, content) {
+  if (Array.isArray(value)) {
+    const kept = value.map((node) => filterSchema(node, content)).filter((node) => node !== undefined);
+    if (kept.every((node, i) => node === value[i]) && kept.length === value.length) return value;
+    return kept.length ? kept : undefined;
+  }
+  if (!value || typeof value !== 'object') return value;
+
+  const graph = value['@graph'];
+  const remaining = Array.isArray(graph) ? filterSchema(graph, content) : graph;
+  const type = value['@type'];
+  const types = Array.isArray(type) ? type : [type];
+  const kept = types.filter((name) => {
+    if (name === 'WebSite') return content !== undefined && content?.home_type !== 'index';
+    if (name === 'FAQPage') return !faqCovered(value, content);
+    return true;
+  });
+  if (kept.length === types.length && remaining === graph) return value;
+
+  const result = { ...value };
+  if (remaining === undefined) delete result['@graph'];
+  else result['@graph'] = remaining;
+  if (kept.length !== types.length) {
+    if (kept.length) result['@type'] = kept;
+    else if (remaining?.length) delete result['@type'];
+    else return undefined;
+  }
+  if (remaining === undefined && Object.keys(result).every((key) => ['@context', '@id'].includes(key))) return undefined;
+  return result;
+}
+
+function hasFaq(node) {
+  if (Array.isArray(node)) return node.some(hasFaq);
+  if (!node || typeof node !== 'object') return false;
+  return [node['@type']].flat().includes('FAQPage') || hasFaq(node['@graph']);
+}
+
+// If even one FAQ is unmatched, preserve ALL source FAQs and disable native
+// emission for this page. Otherwise mixed scripts could lose or repeat answers.
+export function splitForExport(html, content) {
+  const source = splitDocument(html, content);
+  if (!source.retainedFaq) return { source, content };
+  const fallback = { ...content };
+  delete fallback.faq;
+  return { source: splitDocument(html, fallback), content: fallback };
+}
+
+// Pass the exact engine fields for this page. Legacy callers assume a home page.
+export function splitDocument(html, content) {
   const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1];
   const body = /<body([^>]*)>([\s\S]*?)<\/body>/i.exec(html);
   const htmlAttributes = /<html([^>]*)>/i.exec(html)?.[1];
@@ -103,30 +180,24 @@ export function splitDocument(html) {
   // Preserve style nodes, stylesheet order, preload links, executable scripts,
   // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
   // Article, VideoGame, Organization, VideoObject). Strip only WebSite and
-  // FAQPage JSON-LD that the engine emits natively from home_type / content.faq
-  // (hoisting extracted FAQ items into content.faq so article pages keep them),
+  // FAQPage JSON-LD that the engine emits natively from home_type / content.faq,
   // plus Google Fonts links that exportSite() hoists into layout.html <head>.
-  const extractedFaq = [];
   const fontLinks = head.match(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi) || [];
+  const extractedFaq = [];
+  let retainedFaq = false;
   const presentationHead = head
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\b[^>]*>/gi, '')
-    .replace(/<script\b(?=[^>]*type=["']application\/ld\+json["'])[^>]*>([\s\S]*?)<\/script>/gi, (full, body) => {
-      try {
-        const parsed = JSON.parse(body);
-        const nodes = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.['@graph']) ? parsed['@graph'] : [parsed];
-        for (const node of nodes) {
-          if (node?.['@type'] === 'FAQPage' && Array.isArray(node.mainEntity)) {
-            for (const q of node.mainEntity) {
-              const question = typeof q?.name === 'string' ? q.name.trim() : '';
-              const answer = typeof q?.acceptedAnswer?.text === 'string' ? q.acceptedAnswer.text.trim() : '';
-              if (question && answer) extractedFaq.push({ q: question, a: answer });
-            }
-          }
-        }
-        if (nodes.some((n) => n?.['@type'] === 'WebSite' || n?.['@type'] === 'FAQPage')) return '';
-      } catch { /* Preserve if unparseable */ }
-      return full;
+    .replace(/(<script\b(?=[^>]*\stype\s*=\s*["']application\/ld\+json["'])[^>]*>)([\s\S]*?)(<\/script>)/gi, (full, open, json, close) => {
+      let parsed;
+      try { parsed = JSON.parse(json); } catch { return full; }
+      extractFaqItems(parsed, extractedFaq);
+      const filtered = filterSchema(parsed, content);
+      if (content?.faq?.length && hasFaq(filtered)) retainedFaq = true;
+      if (filtered === parsed) return full;
+      if (filtered === undefined) return '';
+      // Re-encoding must not turn escaped text into a literal closing script tag.
+      return open + JSON.stringify(filtered).replaceAll('<', '\\u003c') + close;
     })
     .replace(/<link\b(?=[^>]*rel=["'](?:canonical|alternate|icon|apple-touch-icon|manifest)["'])[^>]*>/gi, '')
     .replace(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi, '');
@@ -134,7 +205,7 @@ export function splitDocument(html) {
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified, faq: extractedFaq };
+  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified, faq: extractedFaq };
 }
 
 export function buildSearchIndex(pages) {
@@ -218,14 +289,23 @@ export async function exportSite() {
     const rawHtml = await readFile(htmlPath, 'utf8');
     const html = minifyInlineScripts(rawHtml);
     if (html !== rawHtml) await writeFile(htmlPath, html, 'utf8');
-    const source = splitDocument(html);
+    const pagePath = name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`;
+    let faq = pagePath === '/' ? homeFaqItems : pagePath === '/faq/' ? faqItems : (overviewFaqByPath[pagePath] ?? []);
+    if (!faq.length) {
+      const hoisted = splitDocument(html).faq;
+      if (hoisted.length) faq = hoisted;
+    }
+    const candidateContent = {
+      ...(faq.length ? { faq } : {}),
+      ...(pagePath === '/' ? { home_type: 'index' } : {}),
+    };
+    const { source, content: engineContent } = splitForExport(html, candidateContent);
     for (const tag of source.fontLinks) collectedFontLinks.add(tag);
     let image = source.image;
     try {
       const pathname = new URL(image).pathname;
       if (files.includes(pathname.slice(1))) image = pathname;
     } catch { /* Relative source image paths already use the target site. */ }
-    const pagePath = name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`;
     const page = {
       path: pagePath,
       kind: /^(?:privacy(?:-policy)?|terms(?:-of-service)?|copyright|refund(?:-policy)?)\/index\.html$/.test(name) ? 'legal' : source.article ? 'post' : 'page', template: 'page.html', title: source.title,
@@ -237,11 +317,7 @@ export async function exportSite() {
         html_attributes: source.htmlAttributes,
         body_attributes: source.bodyAttributes,
         image,
-        ...(pagePath === '/faq/' && faqItems.length ? { faq: faqItems } : {}),
-        ...(pagePath === '/' && homeFaqItems.length ? { faq: homeFaqItems } : {}),
-        ...(overviewFaqByPath[pagePath] ? { faq: overviewFaqByPath[pagePath] } : {}),
-        ...(pagePath !== '/faq/' && pagePath !== '/' && !overviewFaqByPath[pagePath] && source.faq?.length ? { faq: source.faq } : {}),
-        ...(pagePath === '/' ? { home_type: 'index' } : {}),
+        ...engineContent,
         ...(source.published ? { published: source.published } : {}),
         ...(source.modified ? { modified: source.modified } : {}),
       },

@@ -7,7 +7,10 @@
  */
 import { Icon } from 'astro-icon/components';
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
-import ArticleCover from '~/components/article/ArticleCover.astro';
+import DefaultArticleCover from '~/components/article/ArticleCover.astro';
+import FramedArticleCover from '~/themes/FramedArticleCover.astro';
+import { widgets } from '~/themes/design';
+import { pageLayout, resolveWidget } from '~/lib/widget-registry';
 import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
@@ -138,6 +141,8 @@ const jsonLd = [
   }),
   ...(overviewFaq.length > 0 ? [faqPageJsonLd(overviewFaq)] : []),
 ];
+const categoryLayout = pageLayout(widgets, 'category');
+const ArticleCover = resolveWidget(widgets, 'ArticleCover', DefaultArticleCover, { framed: FramedArticleCover });
 ---
 
 <!-- An empty list is a ~100-word thin-content page (NMS /starships was indexed
@@ -145,14 +150,15 @@ const jsonLd = [
      sitemap filter excludes the same paths (astro.config.ts). -->
 <LocaleLayout
   locale={locale}
+  pageKind="category"
   title={pageTitle(title)}
   description={description}
   alternates={alternates}
   jsonLd={jsonLd}
   noindex={entries.length === 0}
 >
-  <div class="space-y-5">
-    <header>
+  <div class="space-y-5" data-widget-layout={categoryLayout} data-view="cards">
+    <header class="wiki-list-heading">
       <nav class="text-sm text-muted-foreground" aria-label="breadcrumb">
         <a href={homeUrl(locale)} class="hover:text-nav">{nav.home}</a>
         <span class="mx-1">/</span>
@@ -238,18 +244,52 @@ const jsonLd = [
         </div>
       ) : (
         <div class="space-y-10">
+          {categoryLayout === 'db-catalog' && (
+            <div class="wm-db-toolbar" data-db-toolbar>
+              <div class="wm-db-tabs" role="tablist" aria-label="Filter section">
+                <button type="button" class="wm-db-tab" data-db-filter="all" aria-pressed="true">All ({entries.length})</button>
+                {articleSections.filter((s) => s.key !== 'all').map((s) => (
+                  <button type="button" class="wm-db-tab" data-db-filter={s.key} aria-pressed="false">{s.label} ({s.entries.length})</button>
+                ))}
+              </div>
+              <input type="search" class="wm-db-input" placeholder="Filter entries…" data-db-search aria-label="Filter entries" />
+              <div class="flex gap-1">
+                <button type="button" class="wm-db-tab" data-db-view="cards" aria-pressed="true">Cards</button>
+                <button type="button" class="wm-db-tab" data-db-view="table" aria-pressed="false">Table</button>
+              </div>
+            </div>
+          )}
+          {categoryLayout === 'db-catalog' && (
+            <div class="wm-db-table-wrap overflow-x-auto rounded-lg border border-border bg-card">
+              <table class="wm-db-table">
+                <thead><tr><th>Entry</th><th>Summary</th><th>Updated</th></tr></thead>
+                <tbody>
+                  {entries.map((entry) => {
+                    const slug = parseEntryId(entry.id)?.slug ?? '';
+                    return (
+                      <tr data-db-row data-db-title={entry.data.title.toLowerCase()}>
+                        <td><a href={detailPath(category, slug, locale)} class="font-semibold text-nav hover:underline">{entry.data.title}</a></td>
+                        <td class="text-muted-foreground">{entry.data.description}</td>
+                        <td class="whitespace-nowrap text-xs text-muted-foreground tabular-nums">{(entry.data.lastModified ?? entry.data.date).toLocaleDateString(locale, { timeZone: 'UTC' })}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
           {articleSections.map((section) => (
             <section id={section.key === 'all' ? undefined : section.key} class="scroll-mt-24 space-y-4">
               {section.label && <h2 class="text-2xl font-bold tracking-tight">{section.label}</h2>}
-              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="wiki-entries grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {section.entries.map((entry) => {
                   const slug = parseEntryId(entry.id)?.slug ?? '';
                   const coverRef = extractFirstBodyImage(entry.body ?? '');
                   const cover = coverRef ? resolveArticleImage(coverRef) : undefined;
                   return (
                     <a href={detailPath(category, slug, locale)} class="card group overflow-hidden p-0 transition hover:-translate-y-0.5 hover:border-nav/60 hover:shadow-lg">
-                      {cover ? (
-                        <ArticleCover src={cover} title={entry.data.title} alt={entry.data.title} class="aspect-video w-full transition duration-300 group-hover:scale-[1.02]" />
+                      {cover || widgets.components?.ArticleCover === 'framed' ? (
+                        <ArticleCover src={cover ?? fallbackImage} title={entry.data.title} alt={entry.data.title} class="aspect-video w-full transition duration-300 group-hover:scale-[1.02]" />
                       ) : (
                         <img src={fallbackImage} alt={entry.data.title} width="400" height="225" class="aspect-video w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" />
                       )}
@@ -296,3 +336,38 @@ const jsonLd = [
     }
   </div>
 </LocaleLayout>
+
+<style is:global>
+  [data-widget-layout="rows"] .wiki-entries.grid { grid-template-columns: minmax(0, 1fr); }
+  [data-widget-layout="rows"] .wiki-entries > .card { display: flex; align-items: center; overflow-wrap: anywhere; }
+  [data-widget-layout="rows"] .wiki-entries > .card > :first-child { width: clamp(5rem, 26%, 15rem); flex: none; }
+  [data-widget-layout="rows"] .wiki-entries > .card > :last-child { min-width: 0; padding: clamp(.65rem, 2vw, 1.25rem); }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-widget-layout="db-catalog"]').forEach((root) => {
+    const search = root.querySelector<HTMLInputElement>('[data-db-search]');
+    const viewBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-db-view]')];
+    const filterBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-db-filter]')];
+    viewBtns.forEach((btn) => btn.addEventListener('click', () => {
+      const view = btn.dataset.dbView || 'cards';
+      root.dataset.view = view;
+      viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    }));
+    const applyFilter = () => {
+      const q = (search?.value || '').trim().toLowerCase();
+      root.querySelectorAll<HTMLElement>('.wiki-entries > a, [data-db-row]').forEach((node) => {
+        const txt = (node.dataset.dbTitle || node.textContent || '').toLowerCase();
+        node.style.display = !q || txt.includes(q) ? '' : 'none';
+      });
+    };
+    search?.addEventListener('input', applyFilter);
+    filterBtns.forEach((btn) => btn.addEventListener('click', () => {
+      const key = btn.dataset.dbFilter || 'all';
+      filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      root.querySelectorAll<HTMLElement>('section[id]').forEach((sec) => {
+        sec.style.display = key === 'all' || sec.id === key ? '' : 'none';
+      });
+    }));
+  });
+</script>

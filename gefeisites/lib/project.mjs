@@ -494,12 +494,12 @@ export async function auditProject(project) {
     throw new Error(`Page quality gate failed:\n${qualityIssues.join('\n')}`);
   }
   for (const page of [...project.pages, project.notFound]) {
-    const original = splitDocument(await readFile(path.join(projectRoot, 'dist', page.source.file), 'utf8'));
+    const original = splitDocument(await readFile(path.join(projectRoot, 'dist', page.source.file), 'utf8'), page.content);
     if (original.body !== page.content.html) throw new Error(`Body differs from source ${page.path}`);
     if (original.presentationHead !== page.content.source_head) throw new Error(`Presentation head differs from source ${page.path}`);
     if (original.documentTail !== page.content.document_tail) throw new Error(`Document tail differs from source ${page.path}`);
     if (sha256(original.body) !== page.source.body_sha256) throw new Error(`Source hash mismatch ${page.path}`);
-    const rendered = splitDocument(renderPage(project, page));
+    const rendered = splitDocument(renderPage(project, page), page.content);
     if (rendered.body !== original.body) throw new Error(`Rendered body differs from source ${page.path}`);
     if (rendered.documentTail !== original.documentTail) throw new Error(`Rendered tail differs from source ${page.path}`);
   }

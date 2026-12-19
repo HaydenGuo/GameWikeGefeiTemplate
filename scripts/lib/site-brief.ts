@@ -1,7 +1,16 @@
+import { parseComposition, type Composition } from '../../src/lib/home-composition';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export interface SiteBrief {
+import { parseDesign, type WikiDesign } from '../../src/lib/wiki-design';
+
+import { parsePalette, type Palette } from '../../src/lib/palette';
+import { parseWidgetDesign, type WidgetDesign } from '../../src/lib/widget-registry';
+
+export interface SiteBrief extends Composition {
+  palette?: Palette;
+  widgetDesign?: WidgetDesign;
+  designProfile?: WikiDesign;
   gameName: string;
   shortName?: string;
   domain: string;
@@ -46,6 +55,10 @@ export function briefToAnswers(
   brief: SiteBrief,
   { dryRun = false, keepContent = false, keepLanding = false }: { dryRun?: boolean; keepContent?: boolean; keepLanding?: boolean } = {},
 ): string[] {
+  parseComposition({ homeModules: brief?.homeModules, gameIdentity: brief?.gameIdentity });
+  if (brief?.designProfile !== undefined) parseDesign(brief.designProfile);
+  if (brief?.widgetDesign !== undefined) parseWidgetDesign(brief.widgetDesign);
+  if (brief?.palette !== undefined) parsePalette(brief.palette);
   const gameName = String(brief?.gameName || '').trim();
   const domain = normalizeDomain(brief?.domain || '');
   if (!gameName) throw new Error('Site brief requires a non-empty "gameName".');
@@ -95,6 +108,33 @@ export function applyBriefExtras(
   brief: SiteBrief,
   { dryRun = false }: { dryRun?: boolean } = {},
 ): { updatedLocale: string | null; updatedPackageJson: boolean } {
+  const palette = brief.palette === undefined ? undefined : parsePalette(brief.palette);
+  const widgets = brief.widgetDesign === undefined ? undefined : parseWidgetDesign(brief.widgetDesign);
+  if (brief.homeModules !== undefined || brief.gameIdentity !== undefined) {
+    const file = path.resolve(rootDir, 'src/config/home-composition.json');
+    const next = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    if (brief.homeModules !== undefined) next.homeModules = brief.homeModules;
+    if (brief.gameIdentity !== undefined) next.gameIdentity = brief.gameIdentity;
+    parseComposition(next);
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+    }
+  }
+  if (!dryRun && (palette !== undefined || widgets !== undefined)) {
+    const directory = path.resolve(rootDir, 'src/config');
+    fs.mkdirSync(directory, { recursive: true });
+    if (palette !== undefined) fs.writeFileSync(path.join(directory, 'palette.json'), JSON.stringify({ palette }) + '\n');
+    if (widgets !== undefined) fs.writeFileSync(path.join(directory, 'widget-design.json'), JSON.stringify(widgets, null, 2) + '\n');
+  }
+  if (brief.designProfile !== undefined) {
+    const profile = parseDesign(brief.designProfile);
+    if (!dryRun) {
+      const directory = path.resolve(rootDir, 'src/config');
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, 'wiki-design.json'), JSON.stringify({ profile }) + '\n', 'utf8');
+    }
+  }
   const localeList = toCsv(brief.locales)
     .split(',')
     .map((item) => item.trim())

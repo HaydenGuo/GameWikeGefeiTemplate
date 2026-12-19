@@ -1,0 +1,370 @@
+---
+export type ItemRarity = 'common' | 'magic' | 'rare' | 'epic' | 'unique' | 'legendary';
+
+export interface ItemStat {
+  label: string;
+  value: string;
+}
+
+interface Props {
+  name: string;
+  subtitle?: string;
+  rarity?: ItemRarity;
+  icon?: string;
+  stats?: ItemStat[];
+  mods?: string[];
+  flavor?: string;
+  source?: string;
+  href?: string;
+}
+
+const RARITY_ACCENTS: Record<ItemRarity, string> = {
+  common: '#94a3b8',
+  magic: '#34d399',
+  rare: '#38bdf8',
+  epic: '#a78bfa',
+  unique: '#d97706',
+  legendary: '#f59e0b',
+};
+
+const RARITY_LABELS: Record<ItemRarity, string> = {
+  common: 'Common',
+  magic: 'Magic',
+  rare: 'Rare',
+  epic: 'Epic',
+  unique: 'Unique',
+  legendary: 'Legendary',
+};
+
+const {
+  name,
+  subtitle,
+  rarity = 'rare',
+  icon,
+  stats = [],
+  mods = [],
+  flavor,
+  source,
+  href,
+} = Astro.props;
+
+const safeRarity: ItemRarity = rarity in RARITY_ACCENTS ? rarity : 'rare';
+const accent = RARITY_ACCENTS[safeRarity];
+const rarityLabel = RARITY_LABELS[safeRarity];
+const isImageIcon = Boolean(icon && /^(https?:\/\/|\/|\.\/|\.\.\/|data:)/i.test(icon.trim()));
+const isExternalHref = Boolean(href && /^https?:\/\//i.test(href));
+---
+
+<article
+  class="itc-card not-prose my-6"
+  data-mdx-component="ItemTooltipCard"
+  data-rarity={safeRarity}
+  style={`--itc-accent: ${accent};`}
+>
+  <header class="itc-head">
+    <div class="itc-head-main">
+      {icon && (
+        <span class="itc-icon" aria-hidden="true">
+          {isImageIcon ? (
+            <img src={icon} alt="" width="44" height="44" loading="lazy" />
+          ) : (
+            <span class="itc-glyph">{icon}</span>
+          )}
+        </span>
+      )}
+      <div class="itc-titles">
+        <h3 class="itc-name">
+          {href ? (
+            <a
+              href={href}
+              class="itc-name-link"
+              target={isExternalHref ? '_blank' : undefined}
+              rel={isExternalHref ? 'noopener noreferrer' : undefined}
+            >
+              {name}
+            </a>
+          ) : (
+            name
+          )}
+        </h3>
+        {subtitle && <p class="itc-subtitle">{subtitle}</p>}
+      </div>
+    </div>
+    <span class="itc-rarity-pill">
+      <i class="itc-rarity-dot" aria-hidden="true"></i>
+      {rarityLabel}
+    </span>
+  </header>
+
+  {stats.length > 0 && (
+    <dl class="itc-stats">
+      {stats.map((stat) => (
+        <div class="itc-stat">
+          <dt class="itc-stat-label">{stat.label}</dt>
+          <dd class="itc-stat-value">{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+
+  {mods.length > 0 && (
+    <ul class="itc-mods">
+      {mods.map((mod) => (
+        <li class="itc-mod">{mod}</li>
+      ))}
+    </ul>
+  )}
+
+  {flavor && (
+    <blockquote class="itc-flavor">
+      {flavor}
+    </blockquote>
+  )}
+
+  {(source || href) && (
+    <footer class="itc-foot">
+      {source && (
+        <span class="itc-source">
+          <strong>Source:</strong> {source}
+        </span>
+      )}
+      {href && (
+        <a
+          href={href}
+          class="itc-link"
+          target={isExternalHref ? '_blank' : undefined}
+          rel={isExternalHref ? 'noopener noreferrer' : undefined}
+        >
+          View details →
+        </a>
+      )}
+    </footer>
+  )}
+</article>
+
+<style>
+  .itc-card {
+    --itc-accent: #38bdf8;
+    --itc-title-color: color-mix(in srgb, var(--itc-accent) 52%, hsl(var(--foreground)));
+    --itc-pill-text: color-mix(in srgb, var(--itc-accent) 48%, hsl(var(--foreground)));
+    max-width: 34rem;
+    background: hsl(var(--card));
+    border: 1px solid color-mix(in srgb, var(--itc-accent) 30%, hsl(var(--border)));
+    border-top: 2px solid var(--itc-accent);
+    border-radius: var(--radius, 0.5rem);
+    color: hsl(var(--foreground));
+    overflow: hidden;
+  }
+
+  :global(.dark) .itc-card {
+    --itc-title-color: color-mix(in srgb, var(--itc-accent) 78%, hsl(var(--foreground)));
+    --itc-pill-text: color-mix(in srgb, var(--itc-accent) 82%, hsl(var(--foreground)));
+  }
+
+  .itc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1rem;
+    background: color-mix(in srgb, var(--itc-accent) 7%, hsl(var(--card)));
+    border-bottom: 1px solid color-mix(in srgb, var(--itc-accent) 22%, hsl(var(--border)));
+  }
+
+  .itc-head-main {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .itc-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+    border: 1px solid color-mix(in srgb, var(--itc-accent) 38%, hsl(var(--border)));
+    background: hsl(var(--background, var(--card)));
+    overflow: hidden;
+  }
+
+  .itc-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .itc-glyph {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .itc-titles {
+    min-width: 0;
+  }
+
+  .itc-name {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--itc-title-color);
+  }
+
+  .itc-name-link {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .itc-name-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .itc-subtitle {
+    margin: 0.15rem 0 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .itc-rarity-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--itc-accent) 40%, hsl(var(--border)));
+    background: color-mix(in srgb, var(--itc-accent) 12%, hsl(var(--card)));
+    color: var(--itc-pill-text);
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .itc-rarity-dot {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: var(--itc-accent);
+  }
+
+  .itc-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.55rem 0.85rem;
+    margin: 0;
+    padding: 0.8rem 1rem;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .itc-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .itc-stat-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .itc-stat-value {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--foreground));
+  }
+
+  .itc-mods {
+    margin: 0;
+    padding: 0.8rem 1rem;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .itc-mod {
+    position: relative;
+    padding-left: 0.95rem;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: hsl(var(--foreground));
+  }
+
+  .itc-mod::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.56em;
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 999px;
+    background: var(--itc-accent);
+  }
+
+  .itc-flavor {
+    margin: 0;
+    padding: 0.7rem 1rem;
+    font-size: 0.82rem;
+    font-style: italic;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.25);
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .itc-card:not(:has(.itc-foot)) .itc-mods:last-child,
+  .itc-card:not(:has(.itc-foot)) .itc-stats:last-child,
+  .itc-card:not(:has(.itc-foot)) .itc-flavor:last-child {
+    border-bottom: none;
+  }
+
+  .itc-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.65rem 1rem;
+    background: hsl(var(--muted) / 0.35);
+    font-size: 0.78rem;
+  }
+
+  .itc-source {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .itc-source strong {
+    color: hsl(var(--foreground));
+    font-weight: 700;
+  }
+
+  .itc-link {
+    margin-left: auto;
+    color: hsl(var(--brand-text));
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .itc-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+</style>

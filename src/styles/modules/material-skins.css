@@ -1,0 +1,175 @@
+/* ── 11. Global Material Craft Skins ── */
+
+/* editorial: warm paper / deep charcoal-ink, sharp 0.15rem corners, side-borderless hairline rules */
+html[data-material="editorial"] {
+  --radius: 0.15rem;
+}
+html[data-material="editorial"]:not(.dark):not(.black) {
+  --mod-surface-base: #faf9f5;
+  --mod-surface-subtle: #f2f0e8;
+  --mod-surface-elevated: #fcfbf8;
+  --mod-surface-contrast: #1b1a17;
+  --mod-hairline: rgba(28, 25, 23, 0.14);
+  --mod-shadow: none;
+  --mod-shadow-soft: none;
+}
+html[data-material="editorial"].dark:not(.black) {
+  --mod-surface-base: #111214;
+  --mod-surface-subtle: #16181c;
+  --mod-surface-elevated: #1a1c21;
+  --mod-surface-contrast: #0a0b0d;
+  --mod-hairline: rgba(244, 243, 238, 0.13);
+  --mod-shadow: none;
+  --mod-shadow-soft: none;
+}
+html[data-material="editorial"] body {
+  background-color: var(--mod-surface-base);
+  background-image: none;
+}
+html[data-material="editorial"] :is(
+  [data-surface], .wm-kpi-strip, .wm-dir-list, .wm-rank-col, .wm-tier-row,
+  .wm-code-card, .wm-step-card, .wm-facts-grid, .wm-fan-card, .wm-rarity-card,
+  .wm-portal-card, .wm-rail-card, .wm-db-toolbar, .wm-telemetry-card,
+  .wm-calc-card, .wm-season-card, .wm-kpi-bridge, .wm-article-banner,
+  .wm-article-dossier, .wm-article-dossier-media, .wm-dossier-meta,
+  .wm-btn-main, .wm-btn-ghost, .wm-sidebar-link, .wm-sidebar-drawer,
+  .wm-footer-icon-link
+) {
+  border-radius: 0.15rem;
+  box-shadow: none;
+}
+html[data-material="editorial"] :is([data-surface="elevated"], [data-surface="accent-tint"]) {
+  border-inline: 0;
+  border-block: 1px solid var(--mod-hairline);
+}
+html[data-material="editorial"] :is(.wm-fan-card, .wm-portal-card, .wm-step-card, .wm-rarity-card, .wm-article-dossier) {
+  border-inline: 0;
+  border-top: 1px solid var(--mod-hairline);
+  border-bottom: 1px solid var(--mod-hairline);
+  background: transparent;
+}
+html[data-material="editorial"] .wm-mod-header {
+  border-bottom: 1px solid hsl(var(--foreground) / 0.24);
+}
+html[data-material="editorial"] .wm-btn-main {
+  box-shadow: none;
+}
+
+/* hud: crisp 0.15rem corners, subtle chamfered clip-path corners, high-contrast accent top rules */
+html[data-material="hud"] {
+  --radius: 0.15rem;
+}
+html[data-material="hud"] :is(
+  [data-surface], .wm-dir-list, .wm-rank-col, .wm-tier-row, .wm-code-card,
+  .wm-step-card, .wm-facts-grid, .wm-fan-card, .wm-rarity-card, .wm-portal-card,
+  .wm-rail-card, .wm-db-toolbar, .wm-calc-card, .wm-season-card, .wm-kpi-bridge,
+  .wm-article-banner, .wm-article-dossier, .wm-article-dossier-media,
+  .wm-dossier-meta, .wm-btn-ghost, .wm-db-input, .wm-sidebar-link,
+  .wm-sidebar-drawer, .wm-footer-icon-link
+) {
+  border-radius: 0.15rem;
+}
+html[data-material="hud"] :is(.wm-btn-main, .wm-telemetry-card, .wm-kpi-strip, .wm-fan-card.is-featured) {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+html[data-material="hud"] :is(
+  .wm-telemetry-card, .wm-kpi-strip, .wm-fan-card.is-featured,
+  .wm-article-dossier, .wm-dir-list, .wm-rank-col, .wm-rail-card
+) {
+  border-top: 2px solid hsl(var(--brand));
+}
+html[data-material="hud"] .wm-btn-main {
+  box-shadow: none;
+}
+html[data-material="hud"] .wm-article-banner {
+  border-top: 3px solid hsl(var(--brand));
+}
+
+/* ink: bold 2px solid foreground borders, 3px offset hard shadows, rounded pills, tactile press */
+html[data-material="ink"] :is(
+  .wm-kpi-strip, .wm-dir-list, .wm-rank-col, .wm-tier-row, .wm-code-card,
+  .wm-step-card, .wm-facts-grid, .wm-fan-card, .wm-rarity-card, .wm-portal-card,
+  .wm-rail-card, .wm-db-toolbar, .wm-telemetry-card, .wm-calc-card,
+  .wm-season-card, .wm-kpi-bridge, .wm-article-banner, .wm-article-dossier,
+  .wm-article-dossier-media, .wm-sidebar-drawer, .wm-footer-icon-link
+) {
+  border: 2px solid hsl(var(--foreground));
+  box-shadow: 3px 3px 0 hsl(var(--foreground) / 0.85);
+}
+html[data-material="ink"] :is(
+  .wm-btn-main, .wm-btn-ghost, .wm-code-copy, .wm-db-tab,
+  .wm-tier-chip, .wm-fact-pill, .wm-dossier-pill, .wm-article-banner-pill
+) {
+  border-radius: 9999px;
+  border: 2px solid hsl(var(--foreground));
+  box-shadow: 3px 3px 0 hsl(var(--foreground) / 0.85);
+}
+html[data-material="ink"] .wm-code-card {
+  border-style: solid;
+}
+html[data-material="ink"] :is(.wm-btn-main, .wm-btn-ghost, .wm-code-copy, .wm-db-tab, .wm-tier-chip):active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 hsl(var(--foreground) / 0.85);
+}
+html[data-material="ink"] .wm-tier-row {
+  border-radius: 0.75rem;
+}
+
+/* glass: frosted translucent panels, specular top highlight, 1rem smooth corners, soft ambient aura */
+html[data-material="glass"] {
+  --radius: 0.85rem;
+}
+html[data-material="glass"]:not(.dark):not(.black) body {
+  background-color: var(--mod-surface-base);
+  background-image:
+    radial-gradient(ellipse 70% 42% at 15% -5%, hsl(var(--brand) / 0.14), transparent 62%),
+    radial-gradient(ellipse 62% 38% at 88% 8%, hsl(var(--brand) / 0.1), transparent 60%);
+  background-attachment: fixed;
+}
+html[data-material="glass"].dark body {
+  background-color: var(--mod-surface-base);
+  background-image:
+    radial-gradient(ellipse 72% 45% at 16% -6%, hsl(var(--brand) / 0.19), transparent 64%),
+    radial-gradient(ellipse 64% 40% at 86% 6%, hsl(var(--brand) / 0.13), transparent 62%);
+  background-attachment: fixed;
+}
+html[data-material="glass"] :is(
+  [data-surface="elevated"], .wm-kpi-strip, .wm-dir-list, .wm-rank-col, .wm-tier-row,
+  .wm-code-card, .wm-step-card, .wm-facts-grid, .wm-fan-card, .wm-rarity-card,
+  .wm-portal-card, .wm-rail-card, .wm-db-toolbar, .wm-telemetry-card,
+  .wm-calc-card, .wm-season-card, .wm-kpi-bridge, .wm-article-dossier,
+  .wm-sidebar-drawer, .wm-article-banner
+) {
+  border-radius: 1rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+html[data-material="glass"]:not(.dark):not(.black) :is(
+  [data-surface="elevated"], .wm-dir-list, .wm-rank-col, .wm-tier-row,
+  .wm-code-card, .wm-step-card, .wm-fan-card, .wm-rarity-card,
+  .wm-portal-card, .wm-rail-card, .wm-db-toolbar, .wm-telemetry-card,
+  .wm-calc-card, .wm-season-card, .wm-article-dossier, .wm-sidebar-drawer
+) {
+  background: color-mix(in srgb, var(--mod-surface-elevated) 72%, transparent);
+  border-color: rgba(255, 255, 255, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--mod-shadow-soft);
+}
+html[data-material="glass"].dark :is(
+  [data-surface="elevated"], .wm-dir-list, .wm-rank-col, .wm-tier-row,
+  .wm-code-card, .wm-step-card, .wm-fan-card, .wm-rarity-card,
+  .wm-portal-card, .wm-rail-card, .wm-db-toolbar, .wm-telemetry-card,
+  .wm-calc-card, .wm-season-card, .wm-article-dossier, .wm-sidebar-drawer
+) {
+  background: color-mix(in srgb, var(--mod-surface-elevated) 72%, transparent);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--mod-shadow);
+}
+html[data-material="glass"] :is(.wm-kpi-card, .wm-fact-card, .wm-kpi-cell, .wm-dossier-meta > div) {
+  background: color-mix(in srgb, var(--mod-surface-elevated) 72%, transparent);
+}
+html[data-material="glass"] .wm-shell[data-shell="sidebar"] .wm-sidebar-rail {
+  background: color-mix(in srgb, var(--mod-surface-elevated) 72%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}

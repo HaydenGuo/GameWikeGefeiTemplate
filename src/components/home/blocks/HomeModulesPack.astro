@@ -1,0 +1,589 @@
+---
+import { Icon } from 'astro-icon/components';
+import type { Locale } from '~/i18n/routing';
+import type { Surface, SingleType } from '~/lib/home-composition';
+import { listPath, recentPath, localizePath } from '~/lib/url';
+
+interface NavEntry { key: string; label: string; icon: string; path: string; count: number; description: string; cover?: string; }
+interface EntryRow { title: string; href: string; category: string; description: string; updated: number; cover?: string; }
+
+interface DecisionGroup {
+  label: string;
+  image?: string | { src: string };
+  directions: Array<{ title: string; question?: string; href: string }>;
+}
+interface ClosingCtaData {
+  title?: string;
+  description?: string;
+  primary?: string;
+  primaryHref?: string;
+  primaryExternal?: boolean;
+  secondary?: string;
+  secondaryHref?: string;
+  secondaryExternal?: boolean;
+}
+
+interface Props {
+  type: SingleType;
+  surface?: Surface;
+  title?: string;
+  locale: Locale;
+  gameName: string;
+  version?: string;
+  developer?: string;
+  platform?: string;
+  genre?: string;
+  releaseDate?: string;
+  totalArticles: number;
+  categories: NavEntry[];
+  entries: EntryRow[];
+  heroBackdrop?: string;
+  decisionGroups?: DecisionGroup[];
+  closingCta?: ClosingCtaData;
+}
+
+const {
+  type, surface, title, locale, gameName, version = '1.0',
+  developer, platform, genre, releaseDate,
+  totalArticles, categories, entries, heroBackdrop,
+  decisionGroups, closingCta,
+} = Astro.props;
+
+const heading = title ?? {
+  'kpi-bar': 'Wiki at a Glance',
+  'directory-rows': 'Database Directory',
+  'rank-split': 'Top Meta & Latest',
+  'tier-lanes': 'Tier Overview',
+  'codes-snapshot': 'Codes Snapshot',
+  'roadmap-steps': 'Beginner Roadmap',
+  'quick-facts': `${gameName} Quick Facts`,
+  'flagship-fan': 'Featured Entries',
+  'rarity-strip': 'Browse by Category',
+  'patch-banner': `Patch ${version} Highlights`,
+  'portal-cards': 'Explore the Wiki',
+  'hub-cards': 'Core Wiki Hubs',
+  'asymmetric-desk': 'Recently Verified Entries',
+  'cta-bar': closingCta?.title ?? 'Explore Full Reference',
+}[type] ?? type;
+
+const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const leftRank = entries.slice(0, 5);
+const rightRank = entries.slice(5, 10).length ? entries.slice(5, 10) : entries.slice(0, 5);
+const tierColors = ['#dc2626', '#d97706', '#2563eb', '#059669'];
+const tierLabels = ['S', 'A', 'B', 'C'];
+const rarityColors = ['#94a3b8', '#4ade80', '#38bdf8', '#a78bfa', '#f59e0b'];
+const facts = [
+  { k: 'Title', v: gameName },
+  { k: 'Version', v: version },
+  { k: 'Genre', v: genre || 'Action / Strategy' },
+  { k: 'Platform', v: platform || 'PC' },
+  { k: 'Developer', v: developer || 'Community Wiki' },
+  { k: 'Release', v: releaseDate || 'Active' },
+];
+const codeEntries = entries.filter((e) => e.category === 'codes');
+const flagship = entries.slice(0, 5);
+const populatedCategories = categories.filter((c) => c.count > 0);
+const activeCategories = populatedCategories.length >= 1 ? populatedCategories : categories;
+const steps = activeCategories.slice(0, 4);
+const kpiCategories = activeCategories.slice(0, 5);
+const rawFeaturedEntries = entries.length > 8
+  ? entries.slice(8, 14)
+  : [...entries]
+      .sort((a, b) => a.category.localeCompare(b.category) || b.updated - a.updated)
+      .slice(0, 6);
+const featuredEntries = rawFeaturedEntries.length > 0 ? rawFeaturedEntries : entries.slice(0, 6);
+function shortStageLabel(label: string): string {
+  if (/new\b|beginner|start/i.test(label)) return 'Beginner';
+  if (/mid\b|progress|campaign/i.test(label)) return 'Progressing';
+  if (/endgame|experienc|advanced|late/i.test(label)) return 'Endgame';
+  if (label.length > 14) {
+    const words = label.trim().split(/\s+/);
+    return words.slice(0, 2).join(' ');
+  }
+  return label;
+}
+const fallbackStageTabs = activeCategories.slice(0, 3).map((cat) => {
+  const catEntries = entries.filter((e) => e.category === cat.key).slice(0, 3);
+  return {
+    label: cat.label,
+    image: cat.cover,
+    links: catEntries.length > 0
+      ? catEntries.map((e) => ({ title: e.title, question: e.description, href: e.href }))
+      : [{ title: `Browse ${cat.label}`, question: cat.description, href: listPath(cat.key, locale) }],
+  };
+});
+const stageTabs = decisionGroups && decisionGroups.length >= 2
+  ? decisionGroups.slice(0, 3).map((group) => ({
+      label: group.label,
+      image: typeof group.image === 'string' ? group.image : group.image?.src,
+      links: group.directions.map((dir) => ({
+        title: dir.title,
+        question: dir.question,
+        href: /^https?:\/\//i.test(dir.href) ? dir.href : localizePath(dir.href, locale),
+      })),
+    }))
+  : fallbackStageTabs;
+const ctaTitle = title ?? closingCta?.title ?? 'Explore Full Reference';
+const ctaDesc = closingCta?.description ?? `Browse ${totalArticles} verified guides, stats, and reference entries across ${categories.length} sections of ${gameName}.`;
+const ctaPrimary = closingCta?.primary ?? 'Browse Recent Guides';
+const ctaPrimaryHref = closingCta?.primaryHref || recentPath(locale);
+const ctaPrimaryExternal = Boolean(closingCta?.primaryHref && closingCta?.primaryExternal);
+const ctaSecondary = closingCta?.secondary;
+const ctaSecondaryHref = closingCta?.secondaryHref || '';
+const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.secondaryExternal);
+---
+
+{type === 'kpi-bar' && (
+  <section class="section" data-home-module="kpi-bar" data-surface={surface}>
+    <dl class="wm-kpi-strip" aria-label={heading}>
+      <div class="wm-kpi-card"><strong>{totalArticles}</strong><span>Total Entries</span></div>
+      {kpiCategories.map((cat) => (
+        <div class="wm-kpi-card"><strong>{cat.count}</strong><span>{cat.label}</span></div>
+      ))}
+    </dl>
+  </section>
+)}
+
+{type === 'directory-rows' && (
+  <section class="section" data-home-module="directory-rows" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>Browse all →</a>
+    </div>
+    <div class="wm-dir-list">
+      {categories.map((cat) => (
+        <a href={listPath(cat.key, locale)} class="wm-dir-row">
+          <span class="wm-dir-icon">
+            {cat.cover ? <img src={cat.cover} alt="" width="40" height="40" loading="lazy" /> : <Icon name={cat.icon} class="h-5 w-5" />}
+          </span>
+          <div class="min-w-0">
+            <h3>{cat.label}</h3>
+            <p>{cat.description}</p>
+          </div>
+          <span class:list={['wm-dir-count', { 'is-empty': cat.count === 0 }]}>{cat.count}</span>
+          <span class="wm-dir-arrow text-muted-foreground" aria-hidden="true">›</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'rank-split' && (
+  <section class="section" data-home-module="rank-split" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>Full list →</a>
+    </div>
+    <div class="wm-rank-split">
+      <div class="wm-rank-col">
+        <div class="wm-rank-head"><span>Featured Guides</span><a href={recentPath(locale)} class="text-xs text-nav">View all →</a></div>
+        {leftRank.map((entry, idx) => (
+          <a href={entry.href} class="wm-rank-row">
+            <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
+            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
+            <span class="truncate font-semibold">{entry.title}</span>
+            <span class="wm-rank-chip">{entry.category}</span>
+          </a>
+        ))}
+      </div>
+      <div class="wm-rank-col">
+        <div class="wm-rank-head"><span>Recently Updated</span><a href={recentPath(locale)} class="text-xs text-nav">Archive →</a></div>
+        {rightRank.map((entry, idx) => (
+          <a href={entry.href} class="wm-rank-row">
+            <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
+            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
+            <span class="truncate font-semibold">{entry.title}</span>
+            <span class="wm-rank-date">{fmt.format(entry.updated)}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+)}
+
+{type === 'tier-lanes' && (
+  <section class="section" data-home-module="tier-lanes" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>Explore →</a>
+    </div>
+    <div class="wm-tier-lanes">
+      {tierLabels.map((tier, tIdx) => {
+        const items = entries.slice(tIdx * 3, tIdx * 3 + 3);
+        if (!items.length) return null;
+        return (
+          <div class="wm-tier-row">
+            <div class="wm-tier-badge" style={`--tier-bg:${tierColors[tIdx]}`}>{tier}</div>
+            <div class="wm-tier-items">
+              {items.map((item) => (
+                <a href={item.href} class="wm-tier-chip">
+                  <span>{item.title}</span>
+                  <span class="text-[11px] uppercase text-muted-foreground">{item.category}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+)}
+
+{type === 'codes-snapshot' && (
+  <section class="section" data-home-module="codes-snapshot" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={codeEntries[0]?.href ?? recentPath(locale)}>All codes →</a>
+    </div>
+    <div class="wm-codes-grid">
+      {(codeEntries.length ? codeEntries : entries.slice(0, 3)).slice(0, 4).map((item) => (
+        <div class="wm-code-card">
+          <div class="min-w-0">
+            <a href={item.href} class="wm-code-val block truncate">{item.title}</a>
+            <p class="mt-1 truncate text-xs text-muted-foreground">{item.description}</p>
+          </div>
+          <button type="button" class="wm-code-copy shrink-0" data-wm-copy={item.title}>Copy</button>
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'roadmap-steps' && (
+  <section class="section" data-home-module="roadmap-steps" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>All guides →</a>
+    </div>
+    <ol class="wm-roadmap">
+      {steps.map((cat, idx) => (
+        <li>
+          <a href={listPath(cat.key, locale)} class="wm-step-card h-full">
+            <span class="wm-step-num">{idx + 1}</span>
+            <h3 class="mt-1 font-bold text-base">{cat.label}</h3>
+            <p class="text-sm text-muted-foreground line-clamp-2">{cat.description}</p>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+)}
+
+{type === 'quick-facts' && (
+  <section class="section" data-home-module="quick-facts" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+    </div>
+    <dl class="wm-facts-grid">
+      {facts.map((f) => (
+        <div class="wm-fact-card"><dt>{f.k}</dt><dd>{f.v}</dd></div>
+      ))}
+    </dl>
+  </section>
+)}
+
+{type === 'flagship-fan' && (
+  <section class="section" data-home-module="flagship-fan" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>View catalogue →</a>
+    </div>
+    <div class="wm-fan-grid">
+      {flagship.map((item, idx) => (
+        <a href={item.href} class:list={['wm-fan-card', { 'is-featured': idx === 0 }]}>
+          {item.cover && <img src={item.cover} alt={item.title} width="400" height="250" loading="lazy" />}
+          <small class="text-[11px] font-bold uppercase tracking-wider text-nav">{item.category}</small>
+          <h3 class="font-bold text-sm line-clamp-2">{item.title}</h3>
+          <p class="text-xs leading-relaxed text-muted-foreground line-clamp-2">{item.description}</p>
+          <div class="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-muted-foreground">
+            <span>{fmt.format(item.updated)}</span>
+            <span class="text-nav">Read →</span>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'rarity-strip' && (
+  <section class="section" data-home-module="rarity-strip" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+    </div>
+    <div class="wm-rarity-strip">
+      {activeCategories.slice(0, 5).map((cat, idx) => (
+        <a href={listPath(cat.key, locale)} class="wm-rarity-card" style={`--rar-c:${rarityColors[idx % rarityColors.length]}`}>
+          <span class="inline-flex items-center gap-2"><i class="wm-rarity-dot" aria-hidden="true"></i><strong>{cat.label}</strong></span>
+          <span>{cat.count} entries</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'patch-banner' && (
+  <section class="section" data-home-module="patch-banner" data-surface={surface ?? 'accent-tint'}>
+    <div class="wm-patch-strip-inner">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-nav">Version Highlight · v{version}</p>
+        <h2 class="mt-1 text-2xl font-extrabold tracking-tight">{heading}</h2>
+        <p class="mt-2 max-w-xl text-sm text-muted-foreground">Stay current with {totalArticles} indexed guides, builds, and mechanics notes for {gameName}.</p>
+        <a href={recentPath(locale)} class="wm-btn-main wm-btn-sm mt-4">Read updates →</a>
+      </div>
+      {heroBackdrop && <img src={heroBackdrop} alt={`${gameName} highlight`} width="640" height="360" loading="lazy" class="wm-patch-media" />}
+    </div>
+  </section>
+)}
+
+{type === 'portal-cards' && (
+  <section class="section" data-home-module="portal-cards" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+    </div>
+    <div class="wm-portal-grid">
+      {activeCategories.map((cat) => (
+        <a href={listPath(cat.key, locale)} class="wm-portal-card">
+          <div class="flex items-center justify-between gap-2">
+            <Icon name={cat.icon} class="h-5 w-5 text-nav" />
+            <span class="wm-rail-count">{cat.count}</span>
+          </div>
+          <h3>{cat.label}</h3>
+          <p>{cat.description}</p>
+          <span>Open {cat.label} →</span>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'hub-cards' && populatedCategories.length > 0 && (
+  <section class="section" data-home-module="hub-cards" data-surface={surface}>
+    <div class="wm-mod-header">
+      <h2>{heading}</h2>
+      <a href={recentPath(locale)}>Browse all →</a>
+    </div>
+    <div class="wm-hub-grid">
+      {activeCategories.slice(0, 6).map((cat) => (
+        <a class="wm-hub-card" href={listPath(cat.key, locale)}>
+          <div class="wm-hub-media">
+            {cat.cover ? (
+              <img src={cat.cover} alt="" width="640" height="360" loading="lazy" />
+            ) : (
+              <span class="wm-hub-fallback">
+                <Icon name={cat.icon} class="h-8 w-8" />
+              </span>
+            )}
+            <div class="wm-hub-scrim" aria-hidden="true"></div>
+            <span class="wm-hub-count">{`${cat.count} ${cat.count === 1 ? 'guide' : 'guides'}`}</span>
+          </div>
+          <div class="wm-hub-body">
+            <div class="wm-hub-title-row">
+              <Icon name={cat.icon} class="h-4 w-4 shrink-0" />
+              <h3>{cat.label}</h3>
+            </div>
+            <p class="wm-hub-desc">{cat.description}</p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+
+{type === 'asymmetric-desk' && entries.length > 0 && (
+  <section class="section" data-home-module="asymmetric-desk" data-surface={surface}>
+    <div class="wm-desk-grid">
+      <div class="wm-desk-main">
+        <div class="wm-mod-header">
+          <h2>{heading}</h2>
+          <a href={recentPath(locale)}>Browse all →</a>
+        </div>
+        <div class="wm-desk-feed">
+          {entries.slice(0, 8).map((entry) => (
+            <a class="wm-desk-card" href={entry.href}>
+              <span class="wm-desk-thumb">
+                {entry.cover ? (
+                  <img src={entry.cover} alt="" width="320" height="180" loading="lazy" />
+                ) : (
+                  <Icon name="lucide:file-text" class="h-5 w-5" />
+                )}
+              </span>
+              <span class="wm-desk-copy">
+                <span class="wm-desk-kicker">{entry.category}</span>
+                <h3>{entry.title}</h3>
+                <p>{entry.description}</p>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <aside class="wm-desk-rail">
+        <div class="wm-desk-panel">
+          <div class="wm-desk-panel-head">
+            <h3>Featured Pages</h3>
+            <Icon name="lucide:flame" class="h-4 w-4 wm-desk-accent" />
+          </div>
+          <ol class="wm-desk-rank-list">
+            {featuredEntries.map((entry, idx) => (
+              <li>
+                <a class="wm-desk-rank-link" href={entry.href}>
+                  <span class="wm-desk-rank-num">{String(idx + 1).padStart(2, '0')}</span>
+                  <span class="wm-desk-rank-label">{entry.title}</span>
+                  <span class="wm-desk-rank-arrow" aria-hidden="true">↗</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {stageTabs.length > 0 && (
+          <div class="wm-desk-panel" data-wm-stage-switcher>
+            <h3>Where Should You Start?</h3>
+            <div role="tablist" class="wm-stage-tabs" aria-label="Player stage guide">
+              {stageTabs.map((tab, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  class="wm-stage-tab"
+                  data-wm-stage-tab={idx}
+                  id={`wm-stage-tab-${idx}`}
+                  title={tab.label}
+                  aria-selected={idx === 0 ? 'true' : 'false'}
+                  aria-controls={`wm-stage-panel-${idx}`}
+                >
+                  {shortStageLabel(tab.label)}
+                </button>
+              ))}
+            </div>
+            {stageTabs.map((tab, idx) => (
+              <div
+                role="tabpanel"
+                class="wm-stage-panel"
+                data-wm-stage-panel={idx}
+                id={`wm-stage-panel-${idx}`}
+                aria-labelledby={`wm-stage-tab-${idx}`}
+                hidden={idx !== 0}
+              >
+                {tab.image && (
+                  <div class="wm-stage-banner">
+                    <img src={tab.image} alt="" width="640" height="240" loading="lazy" />
+                    <div class="wm-stage-scrim" aria-hidden="true"></div>
+                    <span>{tab.label}</span>
+                  </div>
+                )}
+                <ul class="wm-stage-links">
+                  {tab.links.map((link) => {
+                    const isExternal = /^https?:\/\//i.test(link.href);
+                    return (
+                      <li>
+                        <a
+                          class="wm-stage-link"
+                          href={link.href}
+                          target={isExternal ? '_blank' : undefined}
+                          rel={isExternal ? 'noopener noreferrer' : undefined}
+                        >
+                          <span>
+                            <strong>{link.title}</strong>
+                            {link.question && <small>{link.question}</small>}
+                          </span>
+                          <span aria-hidden="true">→</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </aside>
+    </div>
+  </section>
+)}
+
+{type === 'cta-bar' && (
+  <section class="section" data-home-module="cta-bar" data-surface={surface}>
+    <div class="wm-cta-bar">
+      <div class="wm-cta-ring" aria-hidden="true"></div>
+      <div class="wm-cta-inner">
+        <div class="wm-cta-copy">
+          <h2>{ctaTitle}</h2>
+          <p>{ctaDesc}</p>
+        </div>
+        <div class="wm-cta-actions">
+          <a
+            class="wm-btn-main"
+            href={ctaPrimaryHref}
+            target={ctaPrimaryExternal ? '_blank' : undefined}
+            rel={ctaPrimaryExternal ? 'noopener noreferrer' : undefined}
+            data-home-slot="closing_cta"
+            data-home-item={ctaPrimaryExternal ? 'official' : 'primary_guide'}
+          >
+            {ctaPrimary}
+          </a>
+          {ctaSecondary && ctaSecondaryHref && (
+            <a
+              class="wm-codex-ghost"
+              href={ctaSecondaryHref}
+              target={ctaSecondaryExternal ? '_blank' : undefined}
+              rel={ctaSecondaryExternal ? 'noopener noreferrer' : undefined}
+              data-home-slot="closing_cta"
+              data-home-item={ctaSecondaryExternal ? 'discord' : 'secondary_guide'}
+            >
+              {ctaSecondary}
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+)}
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-wm-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const value = btn.dataset.wmCopy || '';
+      const orig = btn.textContent || 'Copy';
+      try {
+        await navigator.clipboard.writeText(value);
+        btn.textContent = 'Copied';
+        btn.classList.add('is-copied');
+      } catch {
+        btn.textContent = 'Press Ctrl+C';
+      }
+      window.setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove('is-copied');
+      }, 1500);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-wm-stage-switcher]').forEach((root) => {
+    if (root.dataset.stageSwitcherBound) return;
+    root.dataset.stageSwitcherBound = 'true';
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-wm-stage-tab]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-wm-stage-panel]')];
+    const activate = (nextIdx: number) => {
+      tabs.forEach((tab, idx) => {
+        const active = idx === nextIdx;
+        tab.setAttribute('aria-selected', String(active));
+        tab.tabIndex = active ? 0 : -1;
+      });
+      panels.forEach((panel, idx) => {
+        panel.hidden = idx !== nextIdx;
+      });
+    };
+    tabs.forEach((tab, idx) => {
+      tab.tabIndex = idx === 0 ? 0 : -1;
+      tab.addEventListener('click', () => activate(idx));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        const delta = event.key === 'ArrowRight' ? 1 : -1;
+        const nextIdx = (idx + delta + tabs.length) % tabs.length;
+        activate(nextIdx);
+        tabs[nextIdx]?.focus();
+      });
+    });
+  });
+</script>

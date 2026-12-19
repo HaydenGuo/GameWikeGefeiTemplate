@@ -1,0 +1,109 @@
+---
+import { Icon } from 'astro-icon/components';
+import { site } from '~/config/site';
+import { type Locale } from '~/i18n/routing';
+import { getUi } from '~/i18n/ui';
+import { getDynamicNavigation } from '~/lib/navigation';
+import { localeSwitchPath, localizePath } from '~/lib/url';
+import ThemeToggle from '~/components/header/ThemeToggle.astro';
+import SearchButton from '~/components/header/SearchButton.astro';
+import LanguageSwitcher from '~/components/header/LanguageSwitcher.astro';
+
+interface Props {
+  locale: Locale;
+  currentPath: string;
+  availableLocales?: readonly Locale[];
+}
+const { locale, currentPath, availableLocales } = Astro.props;
+const ui = getUi(locale);
+const nav: Record<string, string> = ui.nav as Record<string, string>;
+const headerIcon = '/brand-mark-512.png';
+const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group) => group.showInPrimaryNavigation);
+---
+<header class="wm-header-glass w-full" data-widget="SiteHeader:glass-bar">
+  <div class="mx-auto flex h-full max-w-[90rem] items-center gap-4 px-5">
+    <a href={localizePath('/', locale)} class="flex items-center gap-2.5 font-extrabold tracking-tight" aria-label={site.name}>
+      <img src={headerIcon} alt="" width="512" height="512" aria-hidden="true" data-game-icon class="h-8 w-8 shrink-0 rounded-md object-cover" />
+      <span class="game-art-wordmark hidden sm:inline">{site.shortName}</span>
+    </a>
+    <nav class="hidden flex-1 items-center gap-1 lg:flex" aria-label={nav.primaryNavigation ?? 'Primary navigation'}>
+      {navigationGroups.map((group) => {
+        const path = localizePath(group.path, locale);
+        const activePrefix = path.endsWith('/') ? path : path + '/';
+        const isActive = currentPath === path || currentPath.startsWith(activePrefix);
+        return group.hasDropdown ? (
+          <details class="group relative" data-nav-dropdown>
+            <summary class:list={['flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition [&::-webkit-details-marker]:hidden', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-80 hover:opacity-100']} data-nav-summary aria-haspopup="menu" aria-expanded="false">
+              <span>{group.label}</span>
+              <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+            </summary>
+            <div class="absolute left-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-2xl" role="menu">
+              {group.subnavigations.map((sub) => (
+                <a href={`${path}#${sub.key}`} class="block border-b border-border/70 px-4 py-2.5 text-sm font-medium transition last:border-0 hover:bg-muted" role="menuitem">{sub.label}</a>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <a href={path} aria-current={isActive ? 'page' : undefined} class:list={['inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium transition', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-80 hover:opacity-100']}>{group.label}</a>
+        );
+      })}
+    </nav>
+    <div class="ml-auto flex items-center gap-1.5">
+
+      <SearchButton locale={locale} />
+      <LanguageSwitcher locale={locale} availableLocales={availableLocales} pathFor={(targetLocale) => localeSwitchPath(currentPath, locale, targetLocale)} />
+      <ThemeToggle />
+      
+      <details class="relative lg:hidden">
+        <summary class="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md transition hover:bg-black/10 [&::-webkit-details-marker]:hidden">
+          <Icon name="lucide:menu" class="h-5 w-5" />
+        </summary>
+        <div class="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-2xl">
+          <button type="button" data-open-search class="flex w-full items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium text-nav hover:bg-muted">
+            <Icon name="lucide:search" class="h-4 w-4" />
+            <span>{nav.search ?? 'Search'}</span>
+          </button>
+          {navigationGroups.map((group) => (
+            <a href={localizePath(group.path, locale)} class="flex items-center border-b border-border px-4 py-2.5 text-sm last:border-0 hover:bg-muted">{group.label}</a>
+          ))}
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
+    btn.addEventListener('click', () => {
+      (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
+      document.querySelectorAll('header details[open], .wm-sidebar-rail details[open]').forEach((d) => ((d as HTMLDetailsElement).open = false));
+    });
+  });
+  document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown]').forEach((menu) => {
+    menu.addEventListener('toggle', () => {
+      const summary = menu.querySelector<HTMLElement>('[data-nav-summary]');
+      summary?.setAttribute('aria-expanded', String(menu.open));
+      if (!menu.open) return;
+      document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((other) => {
+        if (other !== menu) other.open = false;
+      });
+    });
+  });
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+      if (!menu.contains(target)) menu.open = false;
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+      menu.open = false;
+      menu.querySelector<HTMLElement>('[data-nav-summary]')?.focus();
+    });
+  });
+</script>
+

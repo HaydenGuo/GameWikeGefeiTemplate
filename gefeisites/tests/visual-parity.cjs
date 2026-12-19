@@ -31,8 +31,10 @@ async function resolveParityConfig() {
   const migratedPort = Number(process.env.PARITY_MIGRATED_PORT || 4336);
   const pagesPath = path.resolve('gefeisites/export/pages.json');
   const pages = JSON.parse(await fs.readFile(pagesPath, 'utf8'));
-  const firstCategory = pages.find((page) => page.kind !== 'legal' && page.path.split('/').filter(Boolean).length === 1);
   const firstPost = pages.find((page) => page.kind === 'post');
+  const firstCategory = pages.filter(page => page.kind === 'page' && page.path !== '/'
+    && page.path.endsWith('/') && firstPost?.path.startsWith(page.path))
+    .sort((a, b) => b.path.length - a.path.length)[0];
   const envRoutes = process.env.PARITY_ROUTES
     ? process.env.PARITY_ROUTES.split(',').map((item) => item.trim()).filter(Boolean)
     : null;
@@ -62,12 +64,12 @@ async function main() {
       for (const route of routes) {
         const shots = [];
         for (const [label, port] of [['original', originalPort], ['migrated', migratedPort]]) {
-          const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+          const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce', colorScheme: 'light' });
           try {
             const fixedTime = new Date('2026-12-06T00:00:00Z');
             await page.clock.install({ time: fixedTime });
             await page.clock.pauseAt(fixedTime);
-            await page.addInitScript(() => { localStorage.setItem('theme', 'light'); });
+            await page.addInitScript(() => { localStorage.removeItem('theme'); });
             // Compare the same static fallback for GPU content. The separate
             // interactive-showcase test covers real GLB rendering and controls.
             await page.addInitScript(() => {
@@ -118,10 +120,15 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     try {
       await page.goto(`http://127.0.0.1:${migratedPort}/`);
-      await page.locator('#theme-toggle').click();
-      assert.ok(await page.locator('html').evaluate((html) => html.classList.contains('dark')));
-      await page.locator('#theme-toggle').click();
-      assert.ok(await page.locator('html').evaluate((html) => html.classList.contains('black')));
+      const htmlMode = () => page.locator('html').evaluate((html) =>
+        html.classList.contains('black') ? 'black' : html.classList.contains('dark') ? 'dark' : 'light');
+      const seenModes = new Set([await htmlMode()]);
+      for (let step = 0; step < 3; step++) {
+        await page.locator('#theme-toggle').click();
+        seenModes.add(await htmlMode());
+      }
+      assert.ok(seenModes.has('dark'), `dark mode missing: ${[...seenModes].join(',')}`);
+      assert.ok(seenModes.has('black'), `black mode missing: ${[...seenModes].join(',')}`);
       await page.locator('#search-trigger').click();
       await page.locator('.pagefind-ui__search-input').fill(searchTerm);
       await page.locator('.pagefind-ui__result-link').first().waitFor();

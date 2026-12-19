@@ -1,0 +1,896 @@
+---
+export type ProgressState = 'unknown' | 'not_reached' | 'claimed' | 'missed';
+
+export interface ProgressMetric {
+  key: string;
+  label: string;
+  total?: number;
+}
+
+export interface ProgressItem {
+  id: string;
+  group: string;
+  zone?: string;
+  title: string;
+  href?: string;
+  reward: string;
+  howTo?: string;
+  weights?: Record<string, number>;
+}
+
+interface Props {
+  id: string;
+  title: string;
+  description?: string;
+  storageKey: string;
+  groups?: string[];
+  summaryMetrics?: ProgressMetric[];
+  items: ProgressItem[];
+}
+
+const {
+  id,
+  title,
+  description,
+  storageKey,
+  groups,
+  summaryMetrics = [],
+  items = [],
+} = Astro.props;
+
+const isNonEmpty = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+if (!isNonEmpty(id) || !isNonEmpty(title) || !isNonEmpty(storageKey)) {
+  throw new Error('ProgressTracker: id, title, and storageKey are required non-empty strings.');
+}
+
+if (!Array.isArray(items) || items.length === 0) {
+  throw new Error('ProgressTracker: items must be a non-empty array.');
+}
+
+const seenIds = new Set<string>();
+for (const item of items) {
+  if (!item || !isNonEmpty(item.id) || !isNonEmpty(item.group) || !isNonEmpty(item.title) || !isNonEmpty(item.reward)) {
+    throw new Error('ProgressTracker: each item requires non-empty id, group, title, and reward.');
+  }
+  const normalizedId = item.id.trim();
+  if (seenIds.has(normalizedId)) {
+    throw new Error(`ProgressTracker: duplicate item id "${normalizedId}".`);
+  }
+  seenIds.add(normalizedId);
+}
+
+const derivedGroups = Array.from(new Set(items.map((item) => item.group.trim())));
+const filterGroups = Array.isArray(groups) && groups.length > 0
+  ? Array.from(new Set(groups.map((g) => g.trim()).filter(Boolean)))
+  : derivedGroups;
+
+const showZoneColumn = items.some((item) => isNonEmpty(item.zone));
+const showHowToColumn = items.some((item) => isNonEmpty(item.howTo));
+
+function idHash(raw: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    h ^= raw.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+const baseSafeId = id.trim().replace(/[^a-zA-Z0-9_-]+/g, '-');
+const safeId = `${baseSafeId}-${idHash(id.trim())}`;
+const safeInstanceId = `pt-state-${safeId}`;
+const headingId = `pt-heading-${safeId}`;
+const profileInputId = `pt-profile-${safeId}`;
+const groupSelectId = `pt-group-${safeId}`;
+
+const stateOptions: Array<{ value: ProgressState; label: string }> = [
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'not_reached', label: 'Not reached' },
+  { value: 'claimed', label: 'Claimed' },
+  { value: 'missed', label: 'Missed' },
+];
+---
+
+<section
+  class="pt-root not-prose my-6"
+  id={`pt-${safeId}`}
+  aria-labelledby={headingId}
+  data-progress-tracker
+  data-pt-id={id.trim()}
+  data-pt-storage-key={storageKey.trim()}
+>
+  <header class="pt-head">
+    <div class="pt-title-wrap">
+      <h3 id={headingId} class="pt-title">{title}</h3>
+      {description && <p class="pt-desc">{description}</p>}
+    </div>
+    <span class="pt-total-badge" data-pt-total-badge>{items.length} tracked</span>
+  </header>
+
+  <noscript>
+    <p class="pt-noscript">
+      JavaScript is disabled. Showing the full static checklist reference below; interactive profile saving and filters require JavaScript.
+    </p>
+  </noscript>
+
+  <p class="pt-warning" role="alert" data-pt-warning hidden>
+    Browser storage is unavailable in this session. Selections apply only until you close or reload this page.
+  </p>
+
+  <div class="pt-controls" data-pt-controls>
+    <div class="pt-field">
+      <label for={profileInputId} class="pt-label">Profile</label>
+      <input
+        id={profileInputId}
+        type="text"
+        class="pt-input"
+        value="Default"
+        maxlength="48"
+        autocomplete="off"
+        placeholder="Default"
+        data-pt-profile
+      />
+    </div>
+
+    <div class="pt-field">
+      <label for={groupSelectId} class="pt-label">Group</label>
+      <select id={groupSelectId} class="pt-select" data-pt-group-filter>
+        <option value="__all__">All groups ({items.length})</option>
+        {filterGroups.map((groupName) => (
+          <option value={groupName}>{groupName}</option>
+        ))}
+      </select>
+    </div>
+
+    <div class="pt-field pt-field-action">
+      <button type="button" class="pt-reset-btn" data-pt-reset>
+        Reset Profile
+      </button>
+    </div>
+  </div>
+
+  <div class="pt-summary" aria-live="polite" aria-atomic="false" data-pt-summary>
+    {summaryMetrics.map((metric) => (
+      <div
+        class="pt-kpi pt-kpi-metric"
+        data-pt-metric={metric.key}
+        data-pt-metric-total={metric.total !== undefined ? String(metric.total) : ''}
+      >
+        <span class="pt-kpi-label">{metric.label}</span>
+        <strong class="pt-kpi-value">
+          <span data-pt-metric-val={metric.key}>0</span>
+          {metric.total !== undefined && <span class="pt-kpi-denom"> / {metric.total}</span>}
+        </strong>
+      </div>
+    ))}
+    <div class="pt-kpi pt-kpi-claimed">
+      <span class="pt-kpi-label">Claimed</span>
+      <strong class="pt-kpi-value" data-pt-count-claimed>0</strong>
+    </div>
+    <div class="pt-kpi pt-kpi-missed">
+      <span class="pt-kpi-label">Missed</span>
+      <strong class="pt-kpi-value" data-pt-count-missed>0</strong>
+    </div>
+    <div class="pt-kpi pt-kpi-unknown">
+      <span class="pt-kpi-label">Unknown</span>
+      <strong class="pt-kpi-value" data-pt-count-unknown>{items.length}</strong>
+    </div>
+  </div>
+
+  <p class="pt-live-status" role="status" aria-live="polite" data-pt-status>
+    Static checklist loaded with {items.length} entries.
+  </p>
+
+  <div class="pt-table-wrap">
+    <table class="pt-table">
+      <caption class="sr-only">{title}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Group</th>
+          {showZoneColumn && <th scope="col">Zone</th>}
+          <th scope="col">Entry</th>
+          <th scope="col">Reward</th>
+          {showHowToColumn && <th scope="col">How to claim</th>}
+          <th scope="col" class="pt-col-state">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item, idx) => {
+          const itemId = item.id.trim();
+          const itemGroup = item.group.trim();
+          const rowSelectId = `${safeInstanceId}-row-${idx}`;
+          const serializedWeights = item.weights ? JSON.stringify(item.weights) : '{}';
+          const isExternalHref = Boolean(item.href && /^https?:\/\//i.test(item.href));
+          return (
+            <tr
+              class="pt-row"
+              data-pt-row
+              data-pt-item-id={itemId}
+              data-pt-group={itemGroup}
+              data-pt-weights={serializedWeights}
+              data-pt-state="unknown"
+            >
+              <td class="pt-cell-group">
+                <span class="pt-group-pill">{itemGroup}</span>
+              </td>
+              {showZoneColumn && (
+                <td class="pt-cell-zone">{item.zone ?? '—'}</td>
+              )}
+              <td class="pt-cell-entry">
+                {item.href ? (
+                  <a
+                    href={item.href}
+                    class="pt-entry-link"
+                    target={isExternalHref ? '_blank' : undefined}
+                    rel={isExternalHref ? 'noopener noreferrer' : undefined}
+                  >
+                    {item.title}
+                  </a>
+                ) : (
+                  <span class="pt-entry-title">{item.title}</span>
+                )}
+              </td>
+              <td class="pt-cell-reward">{item.reward}</td>
+              {showHowToColumn && (
+                <td class="pt-cell-howto">{item.howTo ?? '—'}</td>
+              )}
+              <td class="pt-cell-state">
+                <label class="sr-only" for={rowSelectId}>
+                  Status for {item.title}
+                </label>
+                <select
+                  id={rowSelectId}
+                  class="pt-state-select"
+                  data-pt-state-select
+                  data-pt-item-id={itemId}
+                >
+                  {stateOptions.map((opt) => (
+                    <option value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+  .pt-root {
+    --pt-claimed: #059669;
+    --pt-missed: #dc2626;
+    --pt-not-reached: hsl(var(--brand-text));
+    --pt-unknown: hsl(var(--muted-foreground));
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-top: 2px solid hsl(var(--brand) / 0.6);
+    border-radius: var(--radius, 0.5rem);
+    color: hsl(var(--foreground));
+    overflow: hidden;
+    padding: 1.125rem 1.25rem;
+  }
+
+  :global(.dark) .pt-root {
+    --pt-claimed: #34d399;
+    --pt-missed: #f87171;
+  }
+
+  .pt-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+
+  .pt-title-wrap {
+    min-width: 0;
+  }
+
+  .pt-title {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: hsl(var(--foreground));
+  }
+
+  .pt-desc {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .pt-total-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.55);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pt-noscript,
+  .pt-warning {
+    margin: 0.875rem 0 0;
+    padding: 0.625rem 0.75rem;
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.55);
+    color: hsl(var(--foreground));
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .pt-warning {
+    border-color: color-mix(in srgb, #d97706 45%, hsl(var(--border)));
+    background: color-mix(in srgb, #d97706 10%, hsl(var(--card)));
+  }
+
+  .pt-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: end;
+    margin-top: 0.875rem;
+  }
+
+  .pt-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .pt-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .pt-input,
+  .pt-select,
+  .pt-state-select {
+    min-height: 2.35rem;
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--background, var(--card)));
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    padding: 0.35rem 0.65rem;
+    transition: border-color 120ms ease;
+  }
+
+  .pt-input:focus-visible,
+  .pt-select:focus-visible,
+  .pt-state-select:focus-visible,
+  .pt-reset-btn:focus-visible {
+    outline: 2px solid hsl(var(--brand));
+    outline-offset: 1px;
+  }
+
+  .pt-reset-btn {
+    min-height: 2.35rem;
+    padding: 0.35rem 0.875rem;
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.45);
+    color: hsl(var(--foreground));
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  .pt-reset-btn:hover {
+    background: hsl(var(--muted) / 0.85);
+    border-color: hsl(var(--brand) / 0.5);
+  }
+
+  .pt-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 0.55rem;
+    margin-top: 0.875rem;
+  }
+
+  .pt-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.28);
+  }
+
+  .pt-kpi-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .pt-kpi-value {
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--foreground));
+  }
+
+  .pt-kpi-denom {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .pt-kpi-metric .pt-kpi-value {
+    color: hsl(var(--brand-text));
+  }
+
+  .pt-kpi-claimed .pt-kpi-value {
+    color: var(--pt-claimed);
+  }
+
+  .pt-kpi-missed .pt-kpi-value {
+    color: var(--pt-missed);
+  }
+
+  .pt-kpi-unknown .pt-kpi-value {
+    color: var(--pt-unknown);
+  }
+
+  .pt-live-status {
+    margin: 0.65rem 0 0;
+    font-size: 0.78rem;
+    color: hsl(var(--muted-foreground));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pt-table-wrap {
+    margin-top: 0.75rem;
+    overflow-x: auto;
+    border: 1px solid hsl(var(--border));
+    border-radius: calc(var(--radius, 0.5rem) * 0.75);
+  }
+
+  .pt-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    min-width: 600px;
+  }
+
+  .pt-table thead th {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: hsl(var(--muted-foreground));
+    background: hsl(var(--muted) / 0.55);
+    border-bottom: 1px solid hsl(var(--border));
+    white-space: nowrap;
+  }
+
+  .pt-table tbody td {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid hsl(var(--border));
+    vertical-align: middle;
+    color: hsl(var(--foreground));
+  }
+
+  .pt-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .pt-row[data-pt-state='claimed'] {
+    background: color-mix(in srgb, var(--pt-claimed) 7%, transparent);
+  }
+
+  .pt-row[data-pt-state='missed'] {
+    background: color-mix(in srgb, var(--pt-missed) 7%, transparent);
+  }
+
+  .pt-row[data-pt-state='not_reached'] {
+    background: hsl(var(--brand) / 0.05);
+  }
+
+  .pt-group-pill {
+    display: inline-block;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.4);
+    color: hsl(var(--muted-foreground));
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .pt-entry-link {
+    color: hsl(var(--brand-text));
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: hsl(var(--brand) / 0.4);
+    text-underline-offset: 2px;
+  }
+
+  .pt-entry-link:hover {
+    text-decoration-color: hsl(var(--brand-text));
+  }
+
+  .pt-entry-title {
+    font-weight: 700;
+  }
+
+  .pt-cell-zone,
+  .pt-cell-howto {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8125rem;
+  }
+
+  .pt-cell-reward {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pt-col-state,
+  .pt-cell-state {
+    width: 9.5rem;
+    white-space: nowrap;
+  }
+
+  .pt-state-select {
+    width: 100%;
+    min-height: 2.1rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .pt-row[data-pt-state='claimed'] .pt-state-select {
+    border-color: color-mix(in srgb, var(--pt-claimed) 55%, hsl(var(--border)));
+    color: var(--pt-claimed);
+  }
+
+  .pt-row[data-pt-state='missed'] .pt-state-select {
+    border-color: color-mix(in srgb, var(--pt-missed) 55%, hsl(var(--border)));
+    color: var(--pt-missed);
+  }
+
+  .pt-row[data-pt-state='not_reached'] .pt-state-select {
+    border-color: hsl(var(--brand) / 0.55);
+    color: var(--pt-not-reached);
+  }
+
+  @media (max-width: 640px) {
+    .pt-root {
+      padding: 0.9rem;
+    }
+
+    .pt-controls {
+      grid-template-columns: 1fr;
+    }
+
+    .pt-reset-btn {
+      width: 100%;
+    }
+  }
+</style>
+
+<script is:inline>
+  (() => {
+    const VALID_STATES = new Set(['unknown', 'not_reached', 'claimed', 'missed']);
+    const DEFAULT_PROFILE = 'Default';
+    const dict = () => Object.create(null);
+    const own = (obj, k) => Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, k);
+    const toPlainObject = (src) => {
+      const out = {};
+      if (!src || typeof src !== 'object') return out;
+      Object.entries(src).forEach(([k, v]) => {
+        Object.defineProperty(out, k, {
+          value: v,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      });
+      return out;
+    };
+
+    const sanitizeProfile = (value) => {
+      const cleaned = typeof value === 'string' ? value.trim() : '';
+      return cleaned.length > 0 ? cleaned.slice(0, 48) : DEFAULT_PROFILE;
+    };
+
+    const normalizeState = (value) => (VALID_STATES.has(value) ? value : 'unknown');
+
+    const formatNumber = (value) => {
+      if (Number.isInteger(value)) return String(value);
+      return Number(value.toFixed(2)).toString();
+    };
+
+    document.querySelectorAll('[data-progress-tracker]').forEach((root) => {
+      if (root.dataset.ptReady === '1') return;
+      root.dataset.ptReady = '1';
+
+      const storageKeySuffix = (root.dataset.ptStorageKey || root.dataset.ptId || '').trim();
+      const storageKey = storageKeySuffix ? 'wiki:progress:v1:' + storageKeySuffix : '';
+
+      const profileInput = root.querySelector('[data-pt-profile]');
+      const groupFilter = root.querySelector('[data-pt-group-filter]');
+      const resetBtn = root.querySelector('[data-pt-reset]');
+      const warningEl = root.querySelector('[data-pt-warning]');
+      const statusEl = root.querySelector('[data-pt-status]');
+      const claimedOut = root.querySelector('[data-pt-count-claimed]');
+      const missedOut = root.querySelector('[data-pt-count-missed]');
+      const unknownOut = root.querySelector('[data-pt-count-unknown]');
+      const metricEls = Array.from(root.querySelectorAll('[data-pt-metric]'));
+      const rows = Array.from(root.querySelectorAll('[data-pt-row]'));
+
+      const rowMeta = rows.map((row) => {
+        let weights = dict();
+        try {
+          const parsed = JSON.parse(row.dataset.ptWeights || '{}');
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            Object.entries(parsed).forEach(([k, v]) => {
+              weights[k] = v;
+            });
+          }
+        } catch {
+          weights = dict();
+        }
+        return {
+          row,
+          id: row.dataset.ptItemId || '',
+          group: row.dataset.ptGroup || '',
+          select: row.querySelector('[data-pt-state-select]'),
+          weights,
+        };
+      });
+
+      const knownIds = new Set(rowMeta.map((entry) => entry.id));
+
+      let store = { profile: DEFAULT_PROFILE, profiles: dict() };
+
+      const showWarning = (visible) => {
+        if (warningEl) warningEl.hidden = !visible;
+      };
+
+      const readStore = () => {
+        if (!storageKey) return;
+        try {
+          const raw = window.localStorage.getItem(storageKey);
+          if (!raw) {
+            showWarning(false);
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            const profiles = dict();
+            if (parsed.profiles && typeof parsed.profiles === 'object' && !Array.isArray(parsed.profiles)) {
+              Object.keys(parsed.profiles).forEach((profileName) => {
+                if (!own(parsed.profiles, profileName)) return;
+                const rawEntries = parsed.profiles[profileName];
+                if (!rawEntries || typeof rawEntries !== 'object' || Array.isArray(rawEntries)) return;
+                const cleanEntries = dict();
+                Object.keys(rawEntries).forEach((itemId) => {
+                  if (own(rawEntries, itemId) && knownIds.has(itemId)) {
+                    const state = normalizeState(rawEntries[itemId]);
+                    if (state !== 'unknown') {
+                      cleanEntries[itemId] = state;
+                    }
+                  }
+                });
+                if (Object.keys(cleanEntries).length > 0) {
+                  profiles[sanitizeProfile(profileName)] = cleanEntries;
+                }
+              });
+            }
+            store = {
+              profile: sanitizeProfile(parsed.profile),
+              profiles,
+            };
+          }
+          showWarning(false);
+        } catch {
+          showWarning(true);
+        }
+      };
+
+      const writeStore = () => {
+        if (!storageKey) return;
+        try {
+          const plainProfiles = {};
+          Object.entries(store.profiles).forEach(([profileName, entries]) => {
+            if (!entries || typeof entries !== 'object') return;
+            const plainEntries = toPlainObject(entries);
+            if (Object.keys(plainEntries).length > 0) {
+              Object.defineProperty(plainProfiles, profileName, {
+                value: plainEntries,
+                enumerable: true,
+                writable: true,
+                configurable: true,
+              });
+            }
+          });
+          const payload = {
+            profile: getCurrentProfile(),
+            profiles: plainProfiles,
+          };
+          window.localStorage.setItem(storageKey, JSON.stringify(payload));
+          showWarning(false);
+        } catch {
+          showWarning(true);
+        }
+      };
+
+      const getCurrentProfile = () => sanitizeProfile(store.profile);
+
+      const getProfileMap = (profileName) => {
+        if (own(store.profiles, profileName)) {
+          const existing = store.profiles[profileName];
+          if (existing && typeof existing === 'object') return existing;
+        }
+        return dict();
+      };
+
+      const updateSummary = () => {
+        const profileName = getCurrentProfile();
+        const profileMap = getProfileMap(profileName);
+        let claimedCount = 0;
+        let missedCount = 0;
+        let unknownCount = 0;
+        const metricTotals = dict();
+
+        metricEls.forEach((el) => {
+          const key = el.dataset.ptMetric;
+          if (key) metricTotals[key] = 0;
+        });
+
+        rowMeta.forEach((entry) => {
+          const state = own(profileMap, entry.id) ? normalizeState(profileMap[entry.id]) : 'unknown';
+          if (state === 'claimed') {
+            claimedCount += 1;
+            Object.keys(metricTotals).forEach((metricKey) => {
+              const rawWeight = own(entry.weights, metricKey) ? Number(entry.weights[metricKey]) : NaN;
+              if (Number.isFinite(rawWeight) && rawWeight > 0) {
+                metricTotals[metricKey] += rawWeight;
+              }
+            });
+          } else if (state === 'missed') {
+            missedCount += 1;
+          } else if (state === 'unknown') {
+            unknownCount += 1;
+          }
+        });
+
+        if (claimedOut) claimedOut.textContent = String(claimedCount);
+        if (missedOut) missedOut.textContent = String(missedCount);
+        if (unknownOut) unknownOut.textContent = String(unknownCount);
+
+        metricEls.forEach((el) => {
+          const key = el.dataset.ptMetric;
+          if (!key) return;
+          const out = el.querySelector('[data-pt-metric-val]');
+          if (out) out.textContent = formatNumber(metricTotals[key] || 0);
+        });
+
+        if (statusEl) {
+          statusEl.textContent =
+            'Profile "' + profileName + '": ' +
+            claimedCount + ' claimed, ' +
+            missedCount + ' missed, ' +
+            unknownCount + ' unknown.';
+        }
+      };
+
+      const applyProfileToRows = () => {
+        const profileName = getCurrentProfile();
+        const profileMap = getProfileMap(profileName);
+        if (profileInput && profileInput.value !== profileName) {
+          profileInput.value = profileName;
+        }
+        rowMeta.forEach((entry) => {
+          const state = own(profileMap, entry.id) ? normalizeState(profileMap[entry.id]) : 'unknown';
+          entry.row.dataset.ptState = state;
+          if (entry.select) entry.select.value = state;
+        });
+        updateSummary();
+      };
+
+      const applyGroupFilter = () => {
+        const selected = groupFilter ? groupFilter.value : '__all__';
+        rowMeta.forEach((entry) => {
+          entry.row.hidden = selected !== '__all__' && entry.group !== selected;
+        });
+      };
+
+      const switchProfile = (nextRawName) => {
+        const nextProfile = sanitizeProfile(nextRawName);
+        if (nextProfile === store.profile && profileInput && profileInput.value === nextProfile) {
+          return;
+        }
+        store.profile = nextProfile;
+        writeStore();
+        applyProfileToRows();
+      };
+
+      readStore();
+      applyProfileToRows();
+      applyGroupFilter();
+
+      if (profileInput) {
+        profileInput.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            switchProfile(profileInput.value);
+            profileInput.blur();
+          }
+        });
+        profileInput.addEventListener('change', () => {
+          switchProfile(profileInput.value);
+        });
+        profileInput.addEventListener('blur', () => {
+          switchProfile(profileInput.value);
+        });
+      }
+
+      if (groupFilter) {
+        groupFilter.addEventListener('change', applyGroupFilter);
+      }
+
+      rowMeta.forEach((entry) => {
+        if (!entry.select) return;
+        entry.select.addEventListener('change', () => {
+          const profileName = getCurrentProfile();
+          const nextState = normalizeState(entry.select.value);
+          if (!own(store.profiles, profileName)) {
+            store.profiles[profileName] = dict();
+          }
+          if (nextState === 'unknown') {
+            delete store.profiles[profileName][entry.id];
+            if (Object.keys(store.profiles[profileName]).length === 0) {
+              delete store.profiles[profileName];
+            }
+          } else {
+            store.profiles[profileName][entry.id] = nextState;
+          }
+          entry.row.dataset.ptState = nextState;
+          writeStore();
+          updateSummary();
+        });
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          const profileName = getCurrentProfile();
+          if (own(store.profiles, profileName)) {
+            delete store.profiles[profileName];
+          }
+          writeStore();
+          applyProfileToRows();
+        });
+      }
+    });
+  })();
+</script>

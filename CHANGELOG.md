@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.0] - 2026-12-19
+
+- **Deconstructed Benchmark Module Library**: Merge 3 new `SiteHeader` variants (`glass-bar`, `compact-db`, `ink-brand`), 7 new `Hero` layouts (`telemetry-split`, `tool-split`, `wiki-rail`, `banner-patch`, `search-season`, `wash-kpi`, `comic-split`), 11 new functional home blocks (`kpi-bar`, `directory-rows`, `rank-split`, `tier-lanes`, `codes-snapshot`, `roadmap-steps`, `quick-facts`, `flagship-fan`, `rarity-strip`, `patch-banner`, `portal-cards`), 3 new `ArticleShelf` layouts (`bento`, `stat-grid`, `badge-feed`), `db-catalog` category view, `wiki-rail` article layout, and 3 MDX components (`StatBarsCard`, `TierBoard`, `QuickFactsGrid`).
+- **Cohesion Guardrails & Visual Fixes**: Add `polarity` (`dark`/`light`), `fontPair` (5 curated pairings + `default`), and alternating `surface` bands (`base`/`subtle`/`elevated`/`contrast`/`accent-tint`); fix `overlay` heavy dark veil, `poster` framing, and `field.css` overriding `layouts.home: stacked`.
+- **Visual "看着调用" System**: Add offline [docs/module-catalog.html](docs/module-catalog.html) with one-click copy snippets and upgrade [docs/home-composer.html](docs/home-composer.html) for full round-trip (`designProfile`, `palette`, `widgetDesign`, `polarity`, `fontPair`, `surface`).
+
+- Compose reusable recent, category and curated feeds in five layouts with custom capacities and offsets. Add an offline drag-and-drop editor, game identities, maps, loadout comparisons, recipes and checklists.
+
+- Optional field and tactical design profiles via the existing JSON brief. Classic remains the default. Keep page metadata, player routes and localized links independent of the presentation.
+- Check built SEO and exported presentation before fast shipping; cover both profiles on the real rendering path.
+
 ## [1.3.0](https://github.com/HaydenGuo/GameWikeGefeiTemplate/compare/v1.2.2...v1.3.0) - 2026-12-16
 
 - **Template Hygiene & Legal Defaults (`LegalContent.astro`, `LegalPage.astro`, `site.ts`, `llms.txt.ts`, legal routes)**: Remove hardcoded Boss/Crafting/Codes/Discord/open-source PR copy from legal pages, parse Reddit handle from `site.social.reddit`, gate the giscus privacy bullet on the 4 `PUBLIC_GISCUS_*` env vars, support optional `site.legalLastUpdated` (with current-date fallback instead of hardcoded `2026-08-11`), and remove generic demo category copy from `src/pages/llms.txt.ts` while honoring `site.llmsBrief`.

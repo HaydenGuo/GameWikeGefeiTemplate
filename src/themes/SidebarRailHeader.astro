@@ -1,0 +1,125 @@
+---
+import { Icon } from 'astro-icon/components';
+import { site } from '~/config/site';
+import { type Locale } from '~/i18n/routing';
+import { getUi } from '~/i18n/ui';
+import { getDynamicNavigation } from '~/lib/navigation';
+import { localeSwitchPath, localizePath } from '~/lib/url';
+import ThemeToggle from '~/components/header/ThemeToggle.astro';
+import SearchButton from '~/components/header/SearchButton.astro';
+import LanguageSwitcher from '~/components/header/LanguageSwitcher.astro';
+
+interface Props {
+  locale: Locale;
+  currentPath: string;
+  availableLocales?: readonly Locale[];
+}
+const { locale, currentPath, availableLocales } = Astro.props;
+const ui = getUi(locale);
+const nav: Record<string, string> = ui.nav as Record<string, string>;
+const headerIcon = '/brand-mark-512.png';
+const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group) => group.showInPrimaryNavigation);
+---
+<header class="wm-sidebar-rail" data-widget="SiteHeader:sidebar-rail">
+  <div class="wm-sidebar-head">
+    <a href={localizePath('/', locale)} class="wm-sidebar-brand" aria-label={site.name}>
+      <img src={headerIcon} alt="" width="512" height="512" aria-hidden="true" data-game-icon class="h-8 w-8 shrink-0 rounded-md object-cover" />
+      <span class="game-art-wordmark truncate">{site.shortName}</span>
+    </a>
+    <div class="wm-sidebar-actions">
+      <SearchButton locale={locale} />
+      <LanguageSwitcher locale={locale} availableLocales={availableLocales} pathFor={(targetLocale) => localeSwitchPath(currentPath, locale, targetLocale)} />
+      <ThemeToggle />
+      <details class="wm-sidebar-mobile-menu">
+        <summary class="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md transition hover:bg-muted [&::-webkit-details-marker]:hidden" aria-label={nav.primaryNavigation ?? 'Open menu'}>
+          <Icon name="lucide:menu" class="h-5 w-5" />
+        </summary>
+        <div class="wm-sidebar-drawer" role="menu">
+          {navigationGroups.map((group) => {
+            const path = localizePath(group.path, locale);
+            const activePrefix = path.endsWith('/') ? path : path + '/';
+            const isActive = currentPath === path || currentPath.startsWith(activePrefix);
+            return (
+              <a href={path} aria-current={isActive ? 'page' : undefined} class:list={['wm-sidebar-drawer-link', { 'is-active': isActive }]} role="menuitem">
+                <Icon name={group.icon} class="h-4 w-4 shrink-0" />
+                <span class="truncate">{group.label}</span>
+              </a>
+            );
+          })}
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <nav class="wm-sidebar-nav" aria-label={nav.primaryNavigation ?? 'Primary navigation'}>
+    <p class="wm-sidebar-section-label">Directory</p>
+    {navigationGroups.map((group) => {
+      const path = localizePath(group.path, locale);
+      const activePrefix = path.endsWith('/') ? path : path + '/';
+      const isActive = currentPath === path || currentPath.startsWith(activePrefix);
+      return group.hasDropdown ? (
+        <details class="wm-sidebar-group" open={isActive || undefined} data-nav-dropdown>
+          <summary class:list={['wm-sidebar-link', { 'is-active': isActive }]} data-nav-summary aria-haspopup="menu" aria-expanded={String(isActive)}>
+            <Icon name={group.icon} class="h-4 w-4 shrink-0" />
+            <span class="min-w-0 flex-1 truncate">{group.label}</span>
+            <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 shrink-0 opacity-70 transition-transform" />
+          </summary>
+          <div class="wm-sidebar-sublist" role="menu">
+            <a href={path} aria-current={currentPath === path ? 'page' : undefined} class="wm-sidebar-sublink" role="menuitem">Overview</a>
+            {group.subnavigations.map((sub) => (
+              <a href={`${path}#${sub.key}`} class="wm-sidebar-sublink" role="menuitem">{sub.label}</a>
+            ))}
+          </div>
+        </details>
+      ) : (
+        <a href={path} aria-current={isActive ? 'page' : undefined} class:list={['wm-sidebar-link', { 'is-active': isActive }]}>
+          <Icon name={group.icon} class="h-4 w-4 shrink-0" />
+          <span class="min-w-0 flex-1 truncate">{group.label}</span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <div class="wm-sidebar-foot">
+    <p class="truncate text-[11px] font-semibold text-muted-foreground">{site.name}</p>
+    <p class="mt-0.5 truncate text-[10px] text-muted-foreground/80">{site.tagline}</p>
+  </div>
+</header>
+
+<script>
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
+    btn.addEventListener('click', () => {
+      (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
+      document.querySelectorAll<HTMLDetailsElement>('header details[open], .wm-sidebar-rail details[open]').forEach((d) => {
+        d.open = false;
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLDetailsElement>('.wm-sidebar-rail [data-nav-dropdown]').forEach((menu) => {
+    if (menu.dataset.navDropdownBound) return;
+    menu.dataset.navDropdownBound = 'true';
+    const syncExpanded = () => {
+      const summary = menu.querySelector<HTMLElement>('[data-nav-summary]');
+      summary?.setAttribute('aria-expanded', String(menu.open));
+    };
+    syncExpanded();
+    menu.addEventListener('toggle', syncExpanded);
+  });
+
+  document.querySelectorAll<HTMLDetailsElement>('.wm-sidebar-mobile-menu').forEach((drawer) => {
+    document.addEventListener('click', (event) => {
+      if (drawer.open && event.target instanceof Node && !drawer.contains(event.target)) {
+        drawer.open = false;
+      }
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && drawer.open) {
+        drawer.open = false;
+        drawer.querySelector('summary')?.focus();
+      }
+    });
+  });
+</script>

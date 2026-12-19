@@ -366,3 +366,78 @@ pnpm template-audit
 - [内容格式](./content-format.md)：MDX 文章怎么写
 - [SEO 说明](./seo.md)：SEO 工程化细节
 - 回到 [README](../README.md)
+
+## 任务型 Wiki 外观（1.4.0）
+
+新站在原有 site-brief.json 增加 `"designProfile": "field"`，一次执行 `pnpm apply-template -- --config site-brief.json`。仅在新站副本执行，先确认 clearContent、removeLanding；不要对有自有内容的老站重跑初始化。`preset` 选首页内容，`themeColor` 选品牌色，`designProfile` 决定任务结构，不是布局预设。默认 classic；未传保留已有选择。已有站只改 `src/config/wiki-design.json` 为 `{"profile":"tactical"}`（操作清单）、`{"profile":"field"}`（图鉴）或 `{"profile":"classic"}`（回退）。更换外观不需要改 URL 或删除正文。
+
+示例仅演示结构，真实数据、来源和语言由站点提供。两维数据可靠时才用筛选，单一问题直接展示答案。
+
+```mdx
+import FieldIndex from '~/components/mdx/FieldIndex.astro'
+
+<FieldIndex id="counters" title="Counters"
+  labels={{ group: 'Action', condition: 'Phase', all: 'All', clear: 'Clear', empty: 'No match' }}
+  items={[
+    { id: 'rings', name: 'Rings', group: 'Dodge', condition: 'Opening', answer: 'Jump over the rings.', steps: ['Watch the floor.', 'Jump.'] },
+    { id: 'frost', name: 'Frost', group: 'Prepare', condition: 'Enrage', answer: 'Equip frost protection.' }
+  ]} />
+```
+
+实例 id 页内唯一，条目 id 实例内唯一，锚点如 `#counters--rings`。可选 `image: { src, alt }` 使用已核实可用的路径与替代文本。禁用 JS 仍要读到完整答案。保留首页、实际栏目、文章的元信息、内链、FAQ、语言链接和审阅标记；另查移动端断词、断图、搜索与纯黑模式。正常本地验收 `pnpm check:fast && pnpm gefei:check`，只构建一次。`gefei:ship-fast` 自带前置检查且会写远端，未获授权不要运行；勿以旧本地内容覆盖线上优化。
+## 首页自由组合（可选）
+
+打开 [中文编排器](home-composer.html)，增删、复制与排序模块，导出字段合入已有 site-brief。预览为示意，最终用真实文章验图。旧站不重跑初始化，直接编辑 `src/config/home-composition.json`；仅含下方两项，`{}` 恢复默认结构。确认所用版本已支持参数；规划器的 auto 必须先解析成实际数组。
+
+```json
+{
+  "gameIdentity":{"hero":"panorama","texture":"contours","lettering":"gothic"},
+  "homeModules":[
+    {"type":"start"},
+    {"type":"recent","id":"updates","layout":"grid","columns":3,"rows":4},
+    {"type":"category","id":"bosses","category":"bosses","layout":"feature","columns":2,"rows":2},
+    {"type":"editorial"}
+  ]
+}
+```
+
+4列×5行：updates 改为 columns=4、rows=5。每源容量=列×行，数据不足不填充；feature首条跨栏，实际视觉行数随卡片改变。容器变窄时降两列或单列，条目数量保留。
+
+- 数组顺序即页面顺序，1–24模块，保留editorial及至少一个文章源。单例：steam/start/decisions/showcase/editorial/popular/explore/closing，需对应内容。
+- 可重复文章源：recent 更新倒序；category 加 category slug；picks 加 paths（真实文章路径，如 `/bosses/emberfang/`，按输入顺序）。每个源需唯一短横线 id、layout、columns（1–6）、rows（1–10）；可选 offset（0–500）用于分段，如前12条之后填12。不同栏目独立取数，跨栏目可有重叠。
+- layout：grid/list/feature/compact/timeline。标题按各语言 home.moduleTitles[id]、模块title、默认标题依次取值；核对各语言手选路径、分类都能命中。空分类与空手选不显示。
+- gameIdentity 可选 hero split/panorama/dispatch，texture none/contours/blueprint/halftone，lettering poster/arcade/gothic/playful，emblem 为自有 `/images/` 下 svg/webp/png/avif。
+- 攻略组件见 [配方与清单](task-tools.md)、[地图与配装](atlas-loadout.md)。键盘、无脚本、真实图片、窄屏及迁移导出分别验收。
+
+### 一次配置外观、极性、顶栏、Hero 与可自由组合模组（1.4.0）
+
+先打开离线可视化画廊 [docs/module-catalog.html](module-catalog.html) 选定组件，再在 [docs/home-composer.html](home-composer.html) 编排并导出完整片段，合入新站 `site-brief.json` 顶层（先 dry-run；已有老站不要重新初始化）：
+
+```json
+{
+  "designProfile": "tactical",
+  "palette": "amber",
+  "widgetDesign": {
+    "layouts": { "category": "db-catalog", "article": "wiki-rail" },
+    "components": { "SiteHeader": "glass-bar" }
+  },
+  "gameIdentity": {
+    "hero": "telemetry-split",
+    "polarity": "dark",
+    "fontPair": "tactical",
+    "texture": "blueprint"
+  },
+  "homeModules": [
+    { "type": "kpi-bar", "surface": "subtle" },
+    { "type": "directory-rows" },
+    { "type": "recent", "id": "featured", "layout": "bento", "columns": 4, "rows": 1 },
+    { "type": "editorial" }
+  ]
+}
+```
+
+- **10 种文章架版式**：`grid / list / feature / compact / timeline / overlay / poster / bento / stat-grid / badge-feed`（已修复 `overlay` 过黑遮罩与 `poster` 裸图问题）。
+- **10 种 Hero 首屏**：`split / panorama / dispatch / telemetry-split / tool-split / wiki-rail / banner-patch / search-season / wash-kpi / comic-split`。
+- **19 种首页单例与功能块**：原有 8 个 + 新增 `kpi-bar / directory-rows / rank-split / tier-lanes / codes-snapshot / roadmap-steps / quick-facts / flagship-fan / rarity-strip / patch-banner / portal-cards`。
+- **语义说明**：`widgetDesign` 在 `site-brief` 中采用整对象替换（与 `homeModules` / `gameIdentity` 区分）。
+- 另见：[widget-registry.md](widget-registry.md) · [palettes.md](palettes.md) · [composer-preview.md](composer-preview.md) · [component-sources.md](component-sources.md) · [astrowind.md](astrowind.md)。
