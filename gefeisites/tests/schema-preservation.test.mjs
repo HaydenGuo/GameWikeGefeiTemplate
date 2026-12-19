@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { splitDocument } from '../export.mjs';
+import { auditProject, loadProject } from '../lib/project.mjs';
 
 const website = { '@type': 'WebSite', '@id': '#site' };
 const faqPage = {
@@ -60,4 +61,15 @@ test('unchanged and malformed scripts stay verbatim; filtered text cannot close 
   const head = render(String.raw`[{"@type":"WebSite"},{"@type":"Article","name":"\u003c/script>"}]`, home);
   assert.equal(head.match(/<\/script>/g).length, 1);
   assert.equal(JSON.parse(head.slice(open.length, -9))[0].name, '</script>');
+});
+
+test('auditProject requires exact FAQ source head and matching replacement data', async () => {
+  const project = await loadProject();
+  const page = project.pages.find((entry) => entry.path === '/faq/');
+  assert.ok(page?.content.faq?.length, 'built FAQ fixture must supply engine questions');
+  const audit = (content) => auditProject({ ...project, pages: [{ ...page, content }] });
+  await audit(page.content);
+  const mismatch = { message: 'Presentation head differs from source /faq/' };
+  await assert.rejects(audit({ ...page.content, source_head: page.content.source_head + ' ' }), mismatch);
+  await assert.rejects(audit({ ...page.content, faq: [] }), mismatch);
 });
