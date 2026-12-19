@@ -30,6 +30,28 @@ async function main() {
     const active = page.locator('.block[aria-pressed=true] .tiles');
     const columns = () => active.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
     assert.equal(await page.locator('.hero').count(),1);
+    // Exercise the real handle with pointer input, not synthetic Sortable callbacks.
+    assert.equal(await page.evaluate(()=>window.Sortable?.version),'1.15.7');
+    const drag = async (from,to) => {
+      const rows=page.locator('#order button');
+      const grip=await rows.nth(from).locator('.grip').boundingBox();
+      const dest=await rows.nth(to).boundingBox();
+      await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(dest.x+dest.width/2,dest.y+dest.height*(to>from?0.8:0.2),{steps:20});
+        await page.locator('#order > button.moving:nth-child('+(to+1)+')').waitFor({state:'visible'});
+      } finally { await page.mouse.up(); }
+    };
+    const initial=await read();
+    await drag(0,2);
+    assert.deepEqual(await read(),[initial[1],initial[2],initial[0]]);
+    assert.equal(await el('kind').innerText(),'start');
+    assert.equal(await page.locator('#canvas > :first-child').getAttribute('class'),'hero');
+    assert.equal(await page.locator('.block').last().getAttribute('aria-pressed'),'true');
+    await drag(2,0);
+    assert.deepEqual(await read(),initial);
+    await page.locator('#order button').nth(1).click();
     await disabled('remove');
     await page.getByText('4 × 5 · 20 位').click();
     assert.equal(await active.locator('i').count(),20);
@@ -111,6 +133,14 @@ async function main() {
     const [download]=await Promise.all([page.waitForEvent('download'),click('download')]);
     assert.equal(download.suggestedFilename(),'home-modules.json');
     assert.equal(await download.failure(),null);
+    // Simulate opening the HTML by itself, without the vendor directory.
+    await page.route('**/vendor/Sortable.min.js',route=>route.abort());
+    await page.reload();
+    assert.equal(await page.locator('.grip').count(),0);
+    await click('up');
+    assert.deepEqual(await read(),[initial[1],initial[0],initial[2]]);
+    await click('down');
+    assert.deepEqual(await read(),initial);
     assert.deepEqual(errors,[]);
     console.log('Home composer: Chromium checks passed');
   } finally { await browser.close(); }

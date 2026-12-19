@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; base-uri 'none'; form-action 'none'">
 <title>首页编排器 · Wiki Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf1f5;color:#192c40;font:14px/1.55 system-ui,'Microsoft YaHei',sans-serif;--line:#dae2e9;--ink:#006b61}
@@ -14,13 +14,17 @@ main{display:grid;grid-template-columns:254px minmax(0,1fr) 300px;gap:18px;paddi
 dialog{width:min(590px,94vw);color:inherit}dialog::backdrop{background:#11283b88}#json{font:13px/1.6 monospace;height:45vh;margin:12px 0}dialog p{margin-top:8px}
 @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 300px}aside{grid-column:1/-1}#order{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
 @media(max-width:730px){main{grid-template-columns:100%;padding:12px;gap:12px}article{grid-row:2}header .push{margin:0}header{gap:8px;padding:12px}header small{display:none}#order{grid-template-columns:repeat(2,minmax(0,1fr));max-height:210px;overflow:auto}#canvas{max-height:70vh}#order button{padding:6px}header .row{width:100%}header button{flex:1}}
+#order .grip{margin-left:auto;flex:none;width:24px;height:32px;cursor:grab;touch-action:none;user-select:none;background:radial-gradient(circle,#647b8f 1.5px,transparent 1.7px) center/7px 7px;background-clip:content-box;padding:5px}
+#order .grip:hover{background-color:#c5efe6}
+#order .moving{opacity:.35;border:1px dashed var(--ink)}
+body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 </style>
 <header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
 <main>
 <aside>
 <div class="row"><h2>模块顺序</h2><small class="push" id="count"></small></div>
 <div class="row"><select id="types" aria-label="添加类型"></select><button class="primary" id="add">＋ 添加</button></div>
-<small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><div id="order"></div>
+<small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><small id="dragHint">使用上移、下移调整顺序</small><div id="order"></div>
 </aside>
 <section><div class="row"><h2>布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
 <p class="hint">仅示意顺序与容量，不读取文章或还原实站。窄屏最多两列。</p><div id="canvas"></div></section>
@@ -30,6 +34,7 @@ dialog{width:min(590px,94vw);color:inherit}dialog::backdrop{background:#11283b88
 </main>
 <dialog aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" class="push">关闭</button></div>
 <p class="hint" id="help"></p><textarea spellcheck="false" aria-label="JSON" id="json"></textarea><div class="row"><button id="apply" class="primary">应用导入</button><button id="copy" class="primary">复制 JSON</button><button id="download">下载 JSON</button></div><p id="feedback" role="status"></p></dialog>
+<script src="vendor/Sortable.min.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -104,6 +109,12 @@ function preview() {
     const label=make('span',m.title || names[m.type]);
     label.append(make('small',m.id || m.type));
     row.append(make('b',String(i+1).padStart(2,'0'),'num'),label);
+    if (window.Sortable) {
+      const grip=make('span',undefined,'grip');
+      grip.title='拖动调整顺序';
+      grip.setAttribute('aria-hidden','true');
+      row.append(grip);
+    }
     $('order').append(row);
     block.append(make('strong',m.title || names[m.type]));
     const tiles=make('span',undefined,'tiles');
@@ -186,8 +197,7 @@ $('clone').onclick=()=>insert(modules[index].type,modules[index]);
 $('remove').onclick=()=>{ modules.splice(index,1); select(Math.min(index,modules.length-1)); };
 for (const [key,delta] of [['up',-1],['down',1]]) $(key).onclick=()=>{
   const target=index+delta;
-  [modules[index],modules[target]]=[modules[target],modules[index]];
-  select(target);
+  move(index,target);
 };
 for (const key of ['wide','phone']) $(key).onclick=()=>{
   $('canvas').classList.toggle('phone',key==='phone');
@@ -228,6 +238,20 @@ $('download').onclick=()=>{
   link.download='home-modules.json'; link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
+function move(from,to) {
+  const [item]=modules.splice(from,1);
+  modules.splice(to,0,item);
+  select(to);
+}
+if (window.Sortable) {
+  $('dragHint').textContent='拖动右侧点阵排序，或用上移、下移';
+  new Sortable($('order'),{
+    handle:'.grip', draggable:'button', animation:140,
+    ghostClass:'moving', fallbackClass:'dragging',
+    forceFallback:true, fallbackTolerance:4,
+    onUpdate({oldIndex,newIndex}) { move(oldIndex,newIndex); }
+  });
+}
 render();
 </script>
 </html>
