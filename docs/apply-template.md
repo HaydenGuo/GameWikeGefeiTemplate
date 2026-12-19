@@ -385,3 +385,26 @@ import FieldIndex from '~/components/mdx/FieldIndex.astro'
 ```
 
 实例 id 页内唯一，条目 id 实例内唯一，锚点如 `#counters--rings`。可选 `image: { src, alt }` 使用已核实可用的路径与替代文本。禁用 JS 仍要读到完整答案。保留首页、实际栏目、文章的元信息、内链、FAQ、语言链接和审阅标记；另查移动端断词、断图、搜索与纯黑模式。正常本地验收 `pnpm check:fast && pnpm gefei:check`，只构建一次。`gefei:ship-fast` 自带前置检查且会写远端，未获授权不要运行；勿以旧本地内容覆盖线上优化。
+## 首页自由组合（可选）
+
+打开 [中文编排器](home-composer.html)，增删、复制与排序模块，导出字段合入已有 site-brief。预览为示意，最终用真实文章验图。旧站不重跑初始化，直接编辑 `src/config/home-composition.json`；仅含下方两项，`{}` 恢复默认结构。确认所用版本已支持参数；规划器的 auto 必须先解析成实际数组。
+
+```json
+{
+  "gameIdentity":{"hero":"panorama","texture":"contours","lettering":"gothic"},
+  "homeModules":[
+    {"type":"start"},
+    {"type":"recent","id":"updates","layout":"grid","columns":3,"rows":4},
+    {"type":"category","id":"bosses","category":"bosses","layout":"feature","columns":2,"rows":2},
+    {"type":"editorial"}
+  ]
+}
+```
+
+4列×5行：updates 改为 columns=4、rows=5。每源容量=列×行，数据不足不填充；feature首条跨栏，实际视觉行数随卡片改变。容器变窄时降两列或单列，条目数量保留。
+
+- 数组顺序即页面顺序，1–24模块，保留editorial及至少一个文章源。单例：steam/start/decisions/showcase/editorial/popular/explore/closing，需对应内容。
+- 可重复文章源：recent 更新倒序；category 加 category slug；picks 加 paths（真实文章路径，如 `/bosses/emberfang/`，按输入顺序）。每个源需唯一短横线 id、layout、columns（1–6）、rows（1–10）；可选 offset（0–500）用于分段，如前12条之后填12。不同栏目独立取数，跨栏目可有重叠。
+- layout：grid/list/feature/compact/timeline。标题按各语言 home.moduleTitles[id]、模块title、默认标题依次取值；核对各语言手选路径、分类都能命中。空分类与空手选不显示。
+- gameIdentity 可选 hero split/panorama/dispatch，texture none/contours/blueprint/halftone，lettering poster/arcade/gothic/playful，emblem 为自有 `/images/` 下 svg/webp/png/avif。
+- 攻略组件见 [配方与清单](task-tools.md)、[地图与配装](atlas-loadout.md)。键盘、无脚本、真实图片、窄屏及迁移导出分别验收。
