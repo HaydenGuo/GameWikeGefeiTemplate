@@ -170,6 +170,88 @@ async function main() {
     assert.deepEqual(await readConfig(),config);
     await click('load'); await apply({homeModules:initial,gameIdentity:{}});
     assert.deepEqual(await readConfig(),{homeModules:initial,gameIdentity:{}});
+    await page.setViewportSize({width:1366,height:850});
+    await page.reload();
+    await page.locator('#sources summary').click();
+    const upload = text=>el('homepage').setInputFiles({name:'index.html',mimeType:'text/html',buffer:Buffer.from(text)});
+    const titles = ()=>page.locator('.sample b').allTextContents();
+    const choose = index=>el('scheme').selectOption({index});
+    const built=path.resolve(__dirname,'../dist/index.html');
+    if (process.env.CI || require('node:fs').existsSync(built)) {
+      await el('homepage').setInputFiles(built);
+      await page.locator('.sample b').first().waitFor();
+      assert.ok((await titles())[0].trim());
+      assert.match(await page.locator('.sample').first().innerText(),/\/[\w-]+\/[\w-]+\//);
+      console.log('Imported built homepage');
+    }
+    const requests=[];
+    page.on('request',req=>{if(req.url().includes('probe.invalid')) requests.push(req.url());});
+    await upload(`<base href="https://probe.invalid/"><script>window.executed=true</script>
+      <iframe src="https://probe.invalid/frame"></iframe><img src="https://probe.invalid/pixel" onerror="window.executed=true">
+      <a data-shelf="a" href="javascript:alert(1)"><h3>Reject</h3></a>
+      <a data-home-slot="recent_update" href="/zh/guides/a/"><h3>Old</h3><img src="/images/a.png"></a>
+      <a data-shelf="b" href="/zh/guides/a/"><h3>Old</h3><time datetime="2026-01-01"></time></a>
+      <a data-shelf="b" href="/zh/items/b/"><h3>新 &lt;img&gt;</h3><time datetime="2026-02-01"></time><img src="https://probe.invalid/cover"></a>
+      <a data-home-slot="recent_update" href="/zh/items/c/" data-home-item="Undated"></a>`);
+    await page.getByText(/去重 3 篇/).waitFor();
+    assert.deepEqual(await titles(),['新 <img>','Old','Undated']);
+    assert.match(await el('canvas').innerText(),/显示 3 \/ 12 · 样本不足/);
+    assert.match(await el('canvas').innerText(),/2026-02-01/);
+    assert.match(await el('canvas').innerText(),/\/zh\/items\/b\//);
+    assert.equal(await page.locator('img,iframe').count(),0);
+    assert.deepEqual(requests,[]);
+    assert.equal(await page.evaluate(()=>!!window.executed),false);
+    // Emulate a directory selection without writing a fixture to disk.
+    await el('assets').evaluate(input=>{
+      const canvas=document.createElement('canvas');
+      const pixels=Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0));
+      const file=new File([pixels],'a.png',{type:'image/png'});
+      Object.defineProperty(file,'webkitRelativePath',{value:'dist/images/a.png'});
+      const dt=new DataTransfer(); dt.items.add(file); input.files=dt.files;
+      input.dispatchEvent(new Event('change'));
+    });
+    const cover=page.locator('.sample img');
+    await cover.scrollIntoViewIfNeeded();
+    assert.ok(await cover.evaluate(async img=>{await img.decode();return img.src.startsWith('blob:') && img.naturalWidth>0;}));
+    for (const layout of ['overlay','poster','list','feature','compact','timeline','grid']) {
+      await el('layout').selectOption(layout);
+      assert.equal(await page.locator('.tiles.'+layout+' .sample').count(),3);
+    }
+    await click('phone');
+    await page.setViewportSize({width:390,height:850});
+    assert.equal(await columns(),1);
+    assert.equal(await active.locator('.sample').count(),3);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.setViewportSize({width:1366,height:850});
+    await click('wide');
+    await el('offset').fill('1'); await el('columns').fill('1'); await el('rows').fill('1');
+    assert.deepEqual(await titles(),['Old']);
+    const draftA=await readConfig();
+    await choose(1);
+    assert.equal(await el('layout').inputValue(),'list');
+    const draftB={homeModules:[{...recent,type:'category',category:'items'},editorial],gameIdentity};
+    await click('load'); await apply(draftB);
+    assert.deepEqual(await titles(),['新 <img>','Undated']);
+    await choose(2);
+    assert.equal(await el('layout').inputValue(),'feature');
+    const draftC={homeModules:[{...recent,type:'picks',paths:['/items/c/','/items/missing/','/guides/a/']},editorial]};
+    await click('load'); await apply(draftC);
+    assert.deepEqual(await titles(),['Undated','Old']);
+    assert.match(await el('canvas').innerText(),/手选未命中 1/);
+    for (const [index,draft] of [draftA,draftB,draftC].entries()) {
+      await choose(index); assert.deepEqual(await readConfig(),draft);
+      await click('save');
+      const [file]=await Promise.all([page.waitForEvent('download'),click('download')]);
+      assert.deepEqual(JSON.parse(await require('node:fs/promises').readFile(await file.path(),'utf8')),draft);
+      await click('close');
+    }
+    await upload('<h1>No articles</h1>');
+    await page.getByText(/未识别到文章/).waitFor();
+    assert.deepEqual(await titles(),[]);
+    assert.match(await el('canvas').innerText(),/样本无匹配/);
+    await click('clearData');
+    assert.match(await el('notice').innerText(),/未导入数据/);
+    assert.deepEqual(await readConfig(),draftC);
     // Simulate opening the HTML by itself, without the vendor directory.
     await page.route('**/vendor/Sortable.min.js',route=>route.abort());
     await page.reload();

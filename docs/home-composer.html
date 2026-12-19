@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; base-uri 'none'; form-action 'none'">
 <title>首页编排器 · Wiki Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf1f5;color:#192c40;font:14px/1.55 system-ui,'Microsoft YaHei',sans-serif;--line:#dae2e9;--ink:#006b61}
@@ -18,6 +18,17 @@ dialog{width:min(590px,94vw);color:inherit}dialog::backdrop{background:#11283b88
 #order .grip:hover{background-color:#c5efe6}
 #order .moving{opacity:.35;border:1px dashed var(--ink)}
 body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
+#sources{padding:10px;background:white;border:1px solid var(--line);border-radius:10px;margin-bottom:12px;display:grid;gap:6px;overflow-wrap:anywhere}
+#sources select{width:auto}#sources input{padding:4px;font-size:12px}#sources summary{cursor:pointer}
+#sources output,.coverage{display:block;color:var(--ink);font-size:13px}.coverage.low{color:#994400}
+.sample{display:flex;min-width:0;flex-direction:column;gap:4px;background:#eef3f6;color:#18334c;border-radius:6px;padding:7px;font-size:12px;overflow-wrap:anywhere;text-align:left}
+.sample img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}.sample small{display:block;font-size:11px;overflow-wrap:anywhere}.sample span{min-width:0}
+.list .sample{flex-direction:row}.list .sample img{width:32%;align-self:flex-start;aspect-ratio:1}
+.timeline .sample{border-left:3px solid var(--ink)}.compact .sample{padding:4px}
+.feature .sample:first-child{grid-column:1/-1}.poster .sample img{aspect-ratio:2/3}
+.overlay .sample,.feature .sample:first-child{position:relative;isolation:isolate;justify-content:end;background:#142638;color:white;min-height:145px}
+.overlay .sample img,.feature .sample:first-child img{position:absolute;inset:0;height:100%;z-index:-1;opacity:.36}
+.overlay .sample small,.feature .sample:first-child small{color:white}
 </style>
 <header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
 <main>
@@ -26,8 +37,17 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 <div class="row"><select id="types" aria-label="添加类型"></select><button class="primary" id="add">＋ 添加</button></div>
 <small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><small id="dragHint">使用上移、下移调整顺序</small><div id="order"></div>
 </aside>
-<section><div class="row"><h2>布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
-<p class="hint">仅示意顺序与容量，不读取文章或还原实站。手机示意为单列，保留全部位置。</p><div id="canvas"></div></section>
+<section><div class="row"><h2 id="viewTitle">布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
+<div id="sources">
+  <div class="row"><label for="scheme">方案</label><select id="scheme"><option>A · 网格起稿</option><option>B · 列表起稿</option><option>C · 焦点起稿</option></select><small>分别编辑，导出当前方案</small></div>
+  <details><summary>导入构建首页与本地封面</summary>
+    <label>首页 HTML（单一语言）<input id="homepage" type="file" accept=".html,.htm"></label>
+    <label>可选：构建根目录（仅按路径读取封面）<input id="assets" type="file" webkitdirectory multiple></label>
+    <button id="clearData">清除样本</button>
+  </details>
+  <output id="notice" role="status">未导入数据，以下仅为容量占位。</output>
+  <small>只预览首页文章样本，不代表全站或实站样式。首屏与单例为示意，手机单列。刷新前逐一导出。</small>
+</div><div id="canvas"></div></section>
 <article><div class="row"><h2 id="name"></h2><small class="push" id="kind"></small></div>
 <div class="row equal"><button id="up">↑ 上移</button><button id="down">↓ 下移</button><button id="clone">重复</button><button class="danger" id="remove">删除</button></div>
 <hr><div id="fields"></div><div role="alert" id="error"></div><small>仅在本页编辑，刷新会重置。导出后将配置合入 site-brief，勿覆盖整个文件。<span id="identityStatus"></span></small></article>
@@ -39,7 +59,7 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 'use strict';
 const $ = id => document.getElementById(id);
 const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam'};
-const layouts = {grid:'网格',list:'列表',feature:'焦点',compact:'紧凑',timeline:'时间线'};
+const layouts = {grid:'网格',list:'列表',feature:'焦点',compact:'紧凑',timeline:'时间线',overlay:'叠图',poster:'海报'};
 const repeatable = type => ['recent','category','picks'].includes(type);
 const numberFields = {columns:6,rows:10,offset:500};
 let modules = [{type:'start'},{type:'recent',id:'recent-1',layout:'grid',columns:3,rows:4},{type:'editorial'}];
@@ -110,6 +130,127 @@ function select(i) {
     if (rect.top<frame.top || rect.bottom>frame.bottom) box.scrollTop+=rect.top-frame.top-4;
   }
 }
+// Drafts own configuration, not article data.
+const drafts=['grid','list','feature'].map(layout=>({
+  items:modules.map(m=>repeatable(m.type)?{...m,layout}:{...m}), selected:1
+}));
+let scheme=0;
+$('scheme').onchange=()=>{
+  drafts[scheme]={items:modules,identity:gameIdentity,selected:index};
+  scheme=$('scheme').selectedIndex;
+  const draft=drafts[scheme];
+  modules=draft.items;
+  gameIdentity=draft.identity;
+  showIdentity();
+  select(draft.selected);
+};
+function showIdentity() {
+  $('identityStatus').textContent=gameIdentity ? ' 已保留 gameIdentity（不参与示意）。' : '';
+}
+let sample=null, revision=0;
+const files=new Map(), covers=new Map();
+function releaseCovers() {
+  for (const src of covers.values()) URL.revokeObjectURL(src);
+  covers.clear();
+  files.clear();
+}
+function coverURL(path) {
+  const file=files.get(path);
+  if (!file) return;
+  if (!covers.has(path)) covers.set(path,URL.createObjectURL(file));
+  return covers.get(path);
+}
+function extractPage(text) {
+  // Inert template only: never adopt imported nodes, handlers, styles or URLs.
+  const template=document.createElement('template');
+  template.innerHTML=text;
+  const pool=new Map();
+  const cards=template.content.querySelectorAll('a[data-shelf],a[data-home-slot="recent_update"]');
+  for (const link of cards) {
+    const path=(link.getAttribute('href')||'').split(/[?#]/)[0];
+    if (!/^\/(?:[\w-]+\/)+[\w-]+\/?$/.test(path)) continue;
+    const title=link.querySelector('h3')?.textContent.trim() || link.getAttribute('data-home-item')?.trim();
+    if (!title) continue;
+    const parts=path.split('/').filter(Boolean);
+    const key='/'+parts.slice(-2).join('/')+'/';
+    const previous=pool.get(key);
+    const raw=link.querySelector('img')?.getAttribute('src')?.split(/[?#]/)[0] || '';
+    const cover=/^\/(?:[\w.-]+\/)*[\w.-]+\.(?:avif|webp|png|gif|jpe?g)$/i.test(raw) && !raw.split('/').some(s=>s==='.'||s==='..') ? raw : previous?.cover;
+    const date=link.querySelector('time[datetime]')?.getAttribute('datetime') || '';
+    const updated=Number.isFinite(Date.parse(date)) ? Date.parse(date) : previous?.updated;
+    pool.set(key,{key,path,category:parts.at(-2),title,cover,updated});
+  }
+  return [...pool.values()];
+}
+function showSample(message) {
+  $('viewTitle').textContent=sample===null?'布局示意':'文章样本预览';
+  $('notice').textContent=message || (sample===null ? '未导入数据，以下仅为容量占位。' : !sample.length ? '未识别到文章。请选择包含文章卡片的构建首页。' :
+    `去重 ${sample.length} 篇 · 本地封面匹配 ${sample.filter(item=>files.has(item.cover)).length} 篇 · 缺日期 ${sample.filter(item=>item.updated===undefined).length} 篇（排在末尾，沿用页面顺序）`);
+  preview();
+}
+$('homepage').onchange=async event=>{
+  const file=event.target.files[0];
+  if (!file) return;
+  event.target.value='';
+  const token=++revision;
+  sample=[];
+  showSample('正在读取首页…');
+  try {
+    if (file.size>8*1024*1024) throw Error();
+    const text=await file.text();
+    if (token!==revision) return;
+    sample=extractPage(text);
+    showSample();
+  } catch {
+    if (token===revision) showSample('读取失败，请选择不超过 8 MiB 的 UTF-8 首页。');
+  }
+};
+$('assets').onchange=event=>{
+  releaseCovers();
+  for (const file of event.target.files) {
+    const relative=file.webkitRelativePath;
+    if (relative.includes('/') && /^image\/(png|jpeg|webp|avif|gif)$/.test(file.type)) files.set(relative.slice(relative.indexOf('/')),file);
+  }
+  event.target.value='';
+  showSample();
+};
+$('clearData').onclick=()=>{
+  revision++;
+  sample=null;
+  releaseCovers();
+  showSample();
+};
+// Match selectArticles in src/lib/home-composition.ts for available metadata.
+function renderFeed(m,block,tiles,size) {
+  const byPath=new Map(sample.map(item=>[item.key,item]));
+  const ordered=m.type==='picks' ? m.paths.flatMap(path=>byPath.get(path)??[]) :
+    sample.filter(item=>m.type==='recent'||item.category===m.category).sort((a,b)=>{
+      if (a.updated===undefined || b.updated===undefined) return Number(a.updated===undefined)-Number(b.updated===undefined);
+      return b.updated-a.updated || a.key.localeCompare(b.key);
+    });
+  const offset=Number.isInteger(m.offset)&&m.offset>=0?m.offset:0;
+  const entries=ordered.slice(offset,offset+size);
+  const missing=m.type==='picks' ? m.paths.length-ordered.length : 0;
+  const note=entries.length===0?'样本无匹配，请核对分类、路径或偏移':entries.length<size?'样本不足，不补位':'已满';
+  block.append(make('span',`显示 ${entries.length} / ${size} · ${note}`+(missing?` · 手选未命中 ${missing}`:''),'coverage'+(entries.length<size||missing?' low':'')));
+  for (const entry of entries) {
+    const card=make('span',undefined,'sample');
+    const copy=make('span');
+    if (!['timeline','compact'].includes(m.layout)) {
+      const src=coverURL(entry.cover);
+      if (src) {
+        const image=new Image();
+        image.alt=''; image.loading='lazy';
+        image.onerror=()=>image.replaceWith(make('small','封面无法解码'));
+        image.src=src;
+        card.append(image);
+      } else copy.append(make('small',entry.cover?'封面未载入：'+entry.cover:'无本地封面'));
+    }
+    copy.append(make('b',entry.title),make('small',entry.updated===undefined?'无日期':new Date(entry.updated).toISOString().slice(0,10)),make('small',entry.path));
+    card.append(copy);
+    tiles.append(card);
+  }
+}
 function preview() {
   const error=validate(modules);
   $('error').textContent=error;
@@ -145,7 +286,8 @@ function preview() {
       block.append(make('small',[layouts[m.layout],n+' × '+size/n,'容量 '+size,m.category,m.offset?'跳过 '+m.offset:'',m.type==='picks'?'已选 '+m.paths.length+' 篇':''].filter(Boolean).join(' · ')));
     }
     tiles.style.setProperty('--n',n);
-    for (let j=0;j<size;j++) tiles.append(make('i'));
+    if (sample!==null && repeatable(m.type)) renderFeed(m,block,tiles,size);
+    else for (let j=0;j<size;j++) tiles.append(make('i'));
     block.append(tiles);
     $('canvas').append(block);
   });
@@ -245,7 +387,7 @@ $('apply').onclick=()=>{
   const error=validateImport(data);
   if (error) { $('feedback').textContent=error; return; }
   if (Object.hasOwn(data,'gameIdentity')) gameIdentity=data.gameIdentity;
-  $('identityStatus').textContent=gameIdentity ? ' 已保留 gameIdentity（不参与示意）。' : '';
+  showIdentity();
   modules=items;
   dialog.close(); select(0);
 };
@@ -256,7 +398,7 @@ $('copy').onclick=async()=>{
 $('download').onclick=()=>{
   const link=make('a');
   link.href=URL.createObjectURL(new Blob([$('json').value],{type:'application/json'}));
-  link.download='home-modules.json'; link.click();
+  link.download=scheme===0?'home-modules.json':'home-modules-'+['A','B','C'][scheme]+'.json'; link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 function move(from,to) {
