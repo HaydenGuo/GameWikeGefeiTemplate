@@ -48,3 +48,5 @@ html[data-wiki-design=tactical] .home-hero-section[data-hero-layout=dispatch]{
   &::after{opacity:.06}
   @media(min-width:48rem){>.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
 }
+html[data-wiki-design=tactical]:not(.dark):not(.black) :is(.wiki-routes,.shelf,.home-section-heading){--brand-text:172 70% 22%}
+@media(max-width:30rem){html[data-wiki-design=tactical] .home-hero-section[data-hero-layout] .grid .flex>a{flex:1 1 8rem;padding-inline:.5rem;font-size:.86rem;min-height:46px;justify-content:center;text-align:center;white-space:normal}}

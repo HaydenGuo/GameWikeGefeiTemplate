@@ -28,7 +28,7 @@ html[data-wiki-design="field"] .home-hero-backdrop::after { background:linear-gr
 html[data-wiki-design=field] .home-hero-section[data-hero-layout=panorama]:has([data-home-slot=hero_cover]) {
   isolation:isolate; background:#101b1c; min-height:0;
   >.grid{position:relative;isolation:isolate;display:flex;align-items:center;max-width:none;min-height:clamp(32rem,43vw,44rem);padding:clamp(3rem,6vw,7rem) max(5vw,calc((100% - 78rem)/2));text-align:start}
-  >.grid>div:first-child{position:relative;z-index:2;width:min(49%,40rem);pointer-events:none}
+  >.grid>div:first-child{position:relative;z-index:2;width:min(49%,40rem);pointer-events:auto}
   .home-hero-media{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;border-radius:0;box-shadow:none;max-width:none;background:#101b1c}
   .home-hero-media a,.home-hero-media img{display:block;width:100%;height:100%;border-radius:0;object-fit:cover;object-position:62% 52%}
   .home-hero-media a:focus-visible{outline:3px solid #ffe3a3;outline-offset:-6px}
@@ -48,9 +48,11 @@ html[data-wiki-design=field] .home-hero-section[data-hero-layout=panorama]:has([
     >.grid>div:first-child{width:100%}
     .home-hero-media img{height:21rem;object-position:55% 50%}
     .home-hero-media a::after{background:linear-gradient(to bottom,transparent 5rem,#101b1c55 10rem,#101b1c 20rem)}
-    .home-hero-media p{top:.7rem;bottom:auto;max-width:90%;background:#071415c9;padding:.38rem .6rem;border-radius:.25rem}
+    .home-hero-media p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
     .game-art-hero-title{font-size:clamp(2.25rem,10vw,3.25rem)}
   }
 }
 html[data-wiki-design=field] .shelf>header h2{font-size:clamp(1.85rem,3vw,2.8rem);letter-spacing:-.035em}
 html[data-wiki-design=field] .shelf>header{border-bottom:3px double hsl(var(--border))}
+html[data-wiki-design=field]:not(.dark):not(.black) .shelf{--brand-text:163 50% 24%}
+@media(max-width:30rem){html[data-wiki-design=field] .home-hero-section[data-hero-layout] .grid .flex>a{flex:1 1 8rem;padding-inline:.5rem;font-size:.86rem;justify-content:center;text-align:center;white-space:normal}}
