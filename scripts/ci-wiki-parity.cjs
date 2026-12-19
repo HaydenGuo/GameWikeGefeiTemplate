@@ -27,7 +27,7 @@ async function ready(port) {
 async function checkPage(page, url, expected) {
   const response = await page.goto(url);
   assert.equal(response.status(), 200, url);
-  if (expected) assert.equal(await page.locator('html').getAttribute('data-wiki-design'), expected, url);
+  assert.equal(await page.locator('html').getAttribute('data-wiki-design'), expected, url);
   const health = await page.evaluate(async () => {
     const failed = [];
     await Promise.all([...document.images].map(async img => {
@@ -58,19 +58,62 @@ async function interact(page, base, post, searchTerm) {
   return { themes: ['dark', 'black'], result: new URL(result, base).pathname, toc };
 }
 
+async function checkIndex(browser, url, javaScriptEnabled, expected) {
+  const page = await browser.newPage({ javaScriptEnabled, viewport: { width: 390, height: 900 } });
+  const mode = javaScriptEnabled ? 'filtered' : 'no-js';
+  try {
+    await checkPage(page, url, expected);
+    const root = page.locator('#ci-field-index');
+    await root.waitFor();
+    const controls = root.locator('[data-field-controls]');
+    const group = root.locator('[data-field-filter="group"]');
+    const condition = root.locator('[data-field-filter="condition"]');
+    async function verify(ids) {
+      const visible = root.locator('[data-field-entry]:visible');
+      assert.deepEqual(await visible.evaluateAll(nodes => nodes.map(n => n.id)), ids.map(id => `ci-field-index--${id}`));
+      assert.equal(await root.locator('[data-field-count]').innerText(), `${ids.length} / 3`);
+    }
+    const all = ['volley', 'rings', 'frost'];
+    await verify(all);
+    assert.equal(await controls.count(), 1);
+    assert.equal(await controls.isVisible(), javaScriptEnabled);
+    if (javaScriptEnabled) {
+      await group.selectOption('Dodge');
+      await verify(['volley', 'rings']);
+      await condition.selectOption('Enrage');
+      await verify(['rings']);
+      await root.screenshot({ path: `${out}/index-${mode}.png` });
+      await group.selectOption('Prepare');
+      await condition.selectOption('Opening');
+      await verify([]);
+      assert.ok(await root.locator('[data-field-empty]').isVisible());
+      await root.locator('[data-field-clear]').click();
+      assert.equal(await group.inputValue(), '');
+      assert.equal(await condition.inputValue(), '');
+      assert.ok(await root.locator('[data-field-empty]').isHidden());
+      await verify(all);
+    } else {
+      assert.deepEqual(await root.locator('[data-field-entry] > p:visible').allInnerTexts(), [
+        'Strafe right to avoid the volley.', 'Jump over the fire rings.', 'Drink a frost potion.',
+      ]);
+      await root.screenshot({ path: `${out}/index-${mode}.png` });
+    }
+    console.log(`FieldIndex ${mode} passed`, url);
+  } finally { await page.close(); }
+}
+
 async function main() {
   const post = read('gefeisites/export/pages.json').find(entry => entry.kind === 'post')?.path;
   assert.ok(post && post !== '/', 'Missing article fixture');
-  const config = 'src/config/wiki-design.json';
   const profile = process.argv[2];
-  const expected = profile !== 'default' ? profile : (fs.existsSync(config) ? read(config).profile : null);
+  const expected = profile === 'default' ? null : profile;
   for (const route of ['/', post]) {
     const file = path.join('dist', route, 'index.html');
     const tag = fs.readFileSync(file, 'utf8').match(/<html\b[^>]*>/i)?.[0];
     assert.ok(tag, file);
     const design = tag.match(/\sdata-wiki-design=["']?([^\s"'>]+)/i)?.[1];
     console.log(file, { design, expected });
-    if (expected) assert.equal(design, expected, file);
+    assert.equal(design ?? null, expected, file);
   }
 
   const servers = previews.map(([label, port]) => spawn(process.execPath,
@@ -78,6 +121,14 @@ async function main() {
     { stdio: 'inherit' }));
   try {
     await Promise.all(previews.map(([, port]) => ready(port)));
+    if (expected) {
+      const url = `${origin(4336)}/bosses/emberfang/`;
+      const browser = await chromium.launch();
+      try {
+        await checkIndex(browser, url, false, expected);
+        await checkIndex(browser, url, true, expected);
+      } finally { await browser.close(); }
+    }
     await new Promise((resolve, reject) => {
       const test = spawn(process.execPath, ['gefeisites/tests/visual-parity.cjs'], { stdio: 'inherit' });
       test.on('error', reject);

@@ -31,11 +31,13 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Select wiki design for this build
         if: matrix.profile != 'default'
-        run: |
-          node -e "require('node:fs').writeFileSync('src/config/wiki-design.json', JSON.stringify({ profile: process.argv[1] }))" ${{ matrix.profile }}
+        run: node scripts/ci-prepare-design.cjs ${{ matrix.profile }}
       - name: Build original template and export engine pages
+        id: build
         run: pnpm build
       - name: Compare migrated DOM and presentation with source
+        run: node gefeisites/cli.mjs check
+      - name: Verify GeFei package command
         run: pnpm gefei:check
       - name: Run built-HTML SEO gates
         run: pnpm check-seo
@@ -49,6 +51,8 @@ jobs:
         if: matrix.profile == 'default'
         run: pnpm test:e2e
       - name: Install isolated visual test dependencies and Chromium
+        id: visual_tools
+        if: '!cancelled() && steps.build.outcome == ''success'''
         shell: pwsh
         run: |
           $tools = Join-Path $env:RUNNER_TEMP 'wiki-visual'
@@ -56,6 +60,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node "$tools/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Compare original and migrated previews
+        if: '!cancelled() && steps.visual_tools.outcome == ''success'''
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/wiki-visual/node_modules/playwright
           PNG_MODULE: ${{ runner.temp }}/wiki-visual/node_modules/pngjs
