@@ -1,0 +1,117 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { pathToFileURL } = require('node:url');
+const path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+
+async function main() {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: {width:1366,height:850} });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../docs/home-composer.html')).href);
+    const el = id => page.locator('#'+id);
+    const click = id => el(id).click();
+    const disabled = async id => assert.ok(await el(id).isDisabled(), id);
+    const add = async type => { await el('types').selectOption(type); await click('add'); };
+    const apply = async value => {
+      await el('json').fill(JSON.stringify(value));
+      await click('apply');
+    };
+    const read = async () => {
+      await click('save');
+      const data = JSON.parse(await el('json').inputValue());
+      await click('close');
+      return data.homeModules;
+    };
+    const active = page.locator('.block[aria-pressed=true] .tiles');
+    const columns = () => active.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
+    assert.equal(await page.locator('.hero').count(),1);
+    await disabled('remove');
+    await page.getByText('4 × 5 · 20 位').click();
+    assert.equal(await active.locator('i').count(),20);
+    assert.equal(await columns(),4);
+    await click('phone'); assert.equal(await columns(),2);
+    await click('wide');
+    await page.getByText('3 × 4 · 12 位').click();
+    assert.equal(await active.locator('i').count(),12);
+    await click('clone');
+    assert.equal(await el('id').inputValue(),'recent-2');
+    await click('down'); await disabled('down');
+    assert.equal((await read()).at(-1).id,'recent-2');
+    await click('up'); await click('remove');
+    await disabled('remove'); await disabled('clone');
+    await add('category'); await disabled('save');
+    await el('category').fill('how-to');
+    await el('id').fill('recent-1'); await disabled('save');
+    await el('id').fill('guides');
+    await el('columns').fill('6'); await el('rows').fill('10');
+    await el('offset').fill('501'); await disabled('save');
+    await el('offset').fill('500');
+    const title = '<img src=x onerror="window.executed=true">';
+    await el('title').fill(title);
+    for (const layout of ['list','timeline','feature','compact','grid']) {
+      await el('layout').selectOption(layout);
+      assert.ok(await active.evaluate((node,key)=>node.classList.contains(key),layout));
+    }
+    assert.equal(await active.locator('i').count(),60);
+    await add('picks'); await disabled('save');
+    await el('paths').fill('/tips/a/\n/tips/b/');
+    const before = await read();
+    assert.deepEqual(before.at(-1).paths,['/tips/a/','/tips/b/']);
+    assert.deepEqual(before.at(-2),{type:'category',id:'guides',category:'how-to',title,offset:500,layout:'grid',columns:6,rows:10});
+    const recent=before[1], editorial={type:'editorial'};
+    await click('load');
+    await el('json').fill('{'); await click('apply');
+    assert.match(await el('feedback').innerText(),/JSON/);
+    for (const bad of [null,[],[recent],[editorial],[...before,editorial],[...before,recent],
+      ...[{columns:7},{rows:0},{rows:1.5},{layout:'unknown'},{id:'Bad'},{type:'hero'},
+        {category:'extra'},{paths:['/a/b/']},
+        {type:'category',category:'abc',paths:['/a/b/']},{type:'picks',category:'abc',paths:['/a/b/']},
+        {type:'picks',paths:['//outside.example/']},{type:'picks',paths:['/a/b/','/a/b/']}
+      ].map(change=>[{...recent,...change},editorial])]) {
+      await apply(bad);
+      assert.ok(await el('apply').isVisible());
+      assert.ok(await el('feedback').innerText());
+    }
+    await click('close'); assert.deepEqual(await read(),before);
+    for (const feed of before.slice(-2)) {
+      await click('load'); await apply([recent,feed,editorial]);
+      await click('remove'); await disabled('remove');
+      assert.deepEqual(await read(),[feed,editorial]);
+      await click('load'); await apply([feed,editorial]);
+      await disabled('remove');
+      await add('recent');
+      const fresh=(await read())[1];
+      assert.equal(fresh.type,'recent');
+      assert.ok(!('category' in fresh) && !('paths' in fresh));
+      await click('up'); await disabled('up');
+      await click('remove'); await disabled('remove');
+    }
+    const full=[editorial,...Array.from({length:23},(_,i)=>({...recent,id:'news-'+i}))];
+    await click('load'); await apply([...full,{type:'steam'}]);
+    assert.ok(await el('apply').isVisible());
+    await apply(full); await disabled('add');
+    await page.locator('#order button').nth(1).click(); await disabled('clone');
+    await click('load'); await apply({homeModules:before,ignored:'not exported'});
+    assert.deepEqual(await read(),before);
+    assert.equal(await page.locator('img').count(),0);
+    assert.equal(await page.evaluate(()=>!!window.executed),false);
+    assert.equal(await page.locator('.block strong').nth(3).innerText(),title);
+    for (const width of [1024,390,320]) {
+      await page.setViewportSize({width,height:780});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width));
+    }
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
+    await click('save'); await click('copy');
+    assert.deepEqual(JSON.parse(await page.evaluate(()=>window.copied)),{homeModules:before});
+    const [download]=await Promise.all([page.waitForEvent('download'),click('download')]);
+    assert.equal(download.suggestedFilename(),'home-modules.json');
+    assert.equal(await download.failure(),null);
+    assert.deepEqual(errors,[]);
+    console.log('Home composer: Chromium checks passed');
+  } finally { await browser.close(); }
+}
+main().catch(error=>{ console.error(error); process.exitCode=1; });

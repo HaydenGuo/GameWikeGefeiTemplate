@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>首页编排器 · Wiki Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f5;color:#192c40;font:14px/1.55 system-ui,'Microsoft YaHei',sans-serif;--line:#dae2e9;--ink:#006b61}
+header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{background:#132638;color:white;padding:16px 3%;gap:14px}h1,h2,p{margin:0}h1{font-size:19px}h2{font-size:16px}small,.hint{color:#586b7e;font-size:12px}header small{color:#a6c5d1;letter-spacing:2px}.push{margin-left:auto}
+.logo{width:34px;height:34px;background:linear-gradient(90deg,#53ddbd 42%,transparent 42%),linear-gradient(#cef6ec 44%,transparent 44% 56%,#53ddbd 56%);border-radius:7px;border-left:3px solid #53ddbd;background-size:100%,46% 100%;background-position:right;background-repeat:no-repeat}
+button,input,textarea,select{min-width:0;font:inherit;color:inherit;border:1px solid #cbd6df;background:white;border-radius:7px;padding:8px 11px}button{cursor:pointer;font-weight:550}button:hover:not(:disabled),[aria-pressed=true]{background:#e2f7f1;border-color:#159889;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--ink);color:white;border-color:transparent}header button{background:#20384d;border-color:#506374}header button.primary{background:#60e3c4;color:#102e32}:focus-visible{outline:3px solid #2ea7db;outline-offset:2px}
+main{display:grid;grid-template-columns:254px minmax(0,1fr) 300px;gap:18px;padding:22px 3%;max-width:1680px;margin:auto;align-items:start}aside,article,dialog{border:1px solid var(--line);background:white;border-radius:14px;padding:18px;min-width:0;box-shadow:0 4px 15px #21354806}aside,article{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}hr{border:0;border-top:1px solid var(--line);margin:0}#types{flex:1;width:0}#order,#fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}#order button{display:flex;gap:10px;align-items:center;text-align:left;overflow-wrap:anywhere;min-width:0;border-color:transparent}#order button[aria-pressed=true]{border-color:#75caba}#order span{min-width:0}#order small{display:block;font-weight:400}b.num{font:12px monospace;color:#647b8f}label{display:grid;gap:4px;font-size:13px}input,textarea,select{width:100%;font-size:14px}textarea{resize:vertical}#fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#fields>*{grid-column:1/-1}#fields .half{grid-column:auto}.row.equal button{flex:1;padding-inline:6px}.danger,#error,#feedback{color:#aa302a}#error:empty{display:none}#error{background:#fff0ed;padding:9px;border-radius:7px}#error,#feedback{overflow-wrap:anywhere}
+@media(min-width:1081px){#order{max-height:calc(100vh - 285px);overflow:auto}}section{min-width:0;background:radial-gradient(#cbd6e0 1px,transparent 1px) 0 0/15px 15px}section>.row{background:#edf1f5;padding-bottom:12px}section p{padding-bottom:12px;background:#edf1f5}#canvas{grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:auto;max-width:100%;display:grid;gap:10px;max-height:max(300px,calc(100vh - 205px));overflow:auto;padding:4px;scrollbar-width:thin}#canvas.phone{width:360px}.hero{background:linear-gradient(115deg,#172c43 50%,#166e70);border-radius:11px;color:white;padding:22px;position:relative;overflow:hidden}.hero:after{content:'';position:absolute;right:-4%;top:-45%;width:46%;aspect-ratio:1;transform:rotate(25deg);background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#59d3c449 11px 12px);border-radius:35%}.hero small{display:block;color:#91e4cf;letter-spacing:2px}.hero strong{font-size:21px}.block{text-align:left;padding:14px;border-radius:11px;overflow-wrap:anywhere;min-width:0}.block small{display:block;font-weight:400}.tiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:7px;margin-top:12px}.tiles i{height:44px;border-radius:5px;background:linear-gradient(#aec3cd,#aec3cd) 9px 65%/55% 4px no-repeat,linear-gradient(#c5d5df,#c5d5df) 9px 85%/36% 3px no-repeat,#e8eff4}.block[aria-pressed=true] i{filter:hue-rotate(-26deg)}.list i{height:32px;background:linear-gradient(90deg,#b9ced7 18%,#e7eef3 18%)}.compact i{height:15px;background:#d7e3eb}.feature i:first-child{grid-column:1/-1;height:70px}.timeline i{height:24px;border-left:3px solid #34978b;background:#e7eef3}@container(max-width:420px){.tiles{grid-template-columns:repeat(min(2,var(--n)),minmax(0,1fr))}}
+dialog{width:min(590px,94vw);color:inherit}dialog::backdrop{background:#11283b88}#json{font:13px/1.6 monospace;height:45vh;margin:12px 0}dialog p{margin-top:8px}
+@media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 300px}aside{grid-column:1/-1}#order{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
+@media(max-width:730px){main{grid-template-columns:100%;padding:12px;gap:12px}article{grid-row:2}header .push{margin:0}header{gap:8px;padding:12px}header small{display:none}#order{grid-template-columns:repeat(2,minmax(0,1fr));max-height:210px;overflow:auto}#canvas{max-height:70vh}#order button{padding:6px}header .row{width:100%}header button{flex:1}}
+</style>
+<header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
+<main>
+<aside>
+<div class="row"><h2>模块顺序</h2><small class="push" id="count"></small></div>
+<div class="row"><select id="types" aria-label="添加类型"></select><button class="primary" id="add">＋ 添加</button></div>
+<small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><div id="order"></div>
+</aside>
+<section><div class="row"><h2>布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
+<p class="hint">仅示意顺序与容量，不读取文章或还原实站。窄屏最多两列。</p><div id="canvas"></div></section>
+<article><div class="row"><h2 id="name"></h2><small class="push" id="kind"></small></div>
+<div class="row equal"><button id="up">↑ 上移</button><button id="down">↓ 下移</button><button id="clone">重复</button><button class="danger" id="remove">删除</button></div>
+<hr><div id="fields"></div><div role="alert" id="error"></div><small>仅在本页编辑，刷新会重置。导出后将 homeModules 合入 site-brief。</small></article>
+</main>
+<dialog aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" class="push">关闭</button></div>
+<p class="hint" id="help"></p><textarea spellcheck="false" aria-label="JSON" id="json"></textarea><div class="row"><button id="apply" class="primary">应用导入</button><button id="copy" class="primary">复制 JSON</button><button id="download">下载 JSON</button></div><p id="feedback" role="status"></p></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam'};
+const layouts = {grid:'网格',list:'列表',feature:'焦点',compact:'紧凑',timeline:'时间线'};
+const repeatable = type => ['recent','category','picks'].includes(type);
+const numberFields = {columns:6,rows:10,offset:500};
+let modules = [{type:'start'},{type:'recent',id:'recent-1',layout:'grid',columns:3,rows:4},{type:'editorial'}];
+let index = 1;
+function validate(items) {
+  if (!Array.isArray(items) || !items.length || items.length>24) return 'homeModules 须为 1–24 个模块的数组。';
+  const singles = new Set(), ids = new Set();
+  for (const [i,m] of items.entries()) {
+    const at = '第 '+(i+1)+' 项：';
+    if (!m || typeof m.type!=='string' || !Object.hasOwn(names,m.type)) return at+'未知模块类型。';
+    const many = repeatable(m.type);
+    const keys = many ? ['type','id','layout','columns','rows','offset','title',...(m.type==='category'?['category']:m.type==='picks'?['paths']:[])] : ['type'];
+    if (Object.keys(m).some(k=>!keys.includes(k))) return at+'含不支持的字段。';
+    if (!many) {
+      if (singles.has(m.type)) return at+names[m.type]+'只能出现一次。';
+      singles.add(m.type);
+      continue;
+    }
+    if (typeof m.id!=='string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(m.id) || ids.has(m.id)) return at+'实例 ID 须唯一，使用小写字母、数字及分隔用短横线。';
+    ids.add(m.id);
+    if (typeof m.layout!=='string' || !Object.hasOwn(layouts,m.layout)) return at+'布局无效。';
+    for (const [k,max] of Object.entries(numberFields)) {
+      if (k==='offset' && m[k]===undefined) continue;
+      const min = k==='offset'?0:1;
+      if (!Number.isInteger(m[k]) || m[k]<min || m[k]>max) return at+k+' 须为 '+min+'–'+max+' 的整数。';
+    }
+    for (const k of ['title','category']) if (k in m && typeof m[k]!=='string') return at+k+' 须为文本。';
+    if (m.type==='category' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(m.category || '')) return at+'分类须为小写短名，如 game-guides。';
+    if ('title' in m && !m.title.trim()) return at+'标题不能全为空格。';
+    if (m.type==='picks' && !m.paths?.length) return at+'至少填写一条文章路径。';
+    if ('paths' in m && (!Array.isArray(m.paths) || new Set(m.paths).size!==m.paths.length || m.paths.some(p=>typeof p!=='string' || !/^\/(?:[a-zA-Z0-9_-]+\/){2,}$/.test(p)))) return at+'请使用不重复的站内文章目录路径，如 /guide/start/。';
+  }
+  if (!singles.has('editorial') || !items.some(m=>repeatable(m.type))) return '须保留编辑推荐，以及最新、分类或手选文章中的至少一组。';
+  return '';
+}
+function make(tag,text,css) {
+  const el=document.createElement(tag);
+  if (text!==undefined) el.textContent=text;
+  if (css) el.className=css;
+  return el;
+}
+for (const [key,label] of Object.entries(names)) $('types').add(new Option(label,key));
+function select(i) {
+  index=i;
+  render();
+  for (const id of ['order','canvas']) {
+    const box=$(id), active=box.querySelector('[aria-pressed=true]');
+    const rect=active.getBoundingClientRect(), frame=box.getBoundingClientRect();
+    if (rect.top<frame.top || rect.bottom>frame.bottom) box.scrollTop+=rect.top-frame.top-4;
+  }
+}
+function preview() {
+  const error=validate(modules);
+  $('error').textContent=error;
+  $('save').disabled=!!error;
+  const hero=make('div',undefined,'hero');
+  hero.append(make('small','HERO  /  固定'),make('strong','游戏首页'));
+  const scroll=$('canvas').scrollTop, listScroll=$('order').scrollTop;
+  $('canvas').replaceChildren(hero);
+  $('order').replaceChildren();
+  modules.forEach((m,i)=>{
+    const row=make('button'), block=make('button',undefined,'block');
+    for (const el of [row,block]) {
+      el.setAttribute('aria-pressed',String(i===index));
+      el.onclick=()=>select(i);
+    }
+    const label=make('span',m.title || names[m.type]);
+    label.append(make('small',m.id || m.type));
+    row.append(make('b',String(i+1).padStart(2,'0'),'num'),label);
+    $('order').append(row);
+    block.append(make('strong',m.title || names[m.type]));
+    const tiles=make('span',undefined,'tiles');
+    let n=3, size=3;
+    if (repeatable(m.type)) {
+      n=Number.isInteger(m.columns)&&m.columns>=1&&m.columns<=6?m.columns:1;
+      size=n*(Number.isInteger(m.rows)&&m.rows>=1&&m.rows<=10?m.rows:1);
+      tiles.classList.add(m.layout);
+      block.append(make('small',[layouts[m.layout],n+' × '+size/n,'容量 '+size,m.category,m.offset?'跳过 '+m.offset:'',m.type==='picks'?'已选 '+m.paths.length+' 篇':''].filter(Boolean).join(' · ')));
+    }
+    tiles.style.setProperty('--n',n);
+    for (let j=0;j<size;j++) tiles.append(make('i'));
+    block.append(tiles);
+    $('canvas').append(block);
+  });
+  $('canvas').scrollTop=scroll;
+  $('order').scrollTop=listScroll;
+}
+function field(key,label,css) {
+  const m=modules[index], wrap=make('label',label,css);
+  const el=make(key==='layout'?'select':key==='paths'?'textarea':'input');
+  el.id=key;
+  if (key==='layout') for (const [value,text] of Object.entries(layouts)) el.add(new Option(text,value));
+  if (key in numberFields) {
+    el.type='number'; el.min=key==='offset'?0:1; el.max=numberFields[key];
+  }
+  if (key==='category') el.placeholder='game-guides';
+  if (key==='paths') { el.rows=4; el.placeholder='/guide/start/'; }
+  el.value=key==='paths'?m.paths.join('\n'):m[key]??'';
+  el.oninput=()=>{
+    if (key==='paths') m.paths=el.value.split('\n').map(x=>x.trim()).filter(Boolean);
+    else if (!el.value && ['title','category','offset'].includes(key) && !el.validity.badInput) delete m[key];
+    else m[key]=el.type==='number'?el.valueAsNumber:el.value;
+    preview();
+  };
+  wrap.append(el);
+  $('fields').append(wrap);
+}
+function render() {
+  const m=modules[index], full=modules.length>=24;
+  $('count').textContent=modules.length+' / 24';
+  $('name').textContent=names[m.type]; $('kind').textContent=m.type;
+  $('up').disabled=index===0; $('down').disabled=index===modules.length-1;
+  $('clone').disabled=full || !repeatable(m.type);
+  $('remove').disabled=m.type==='editorial' || (repeatable(m.type) && modules.filter(x=>repeatable(x.type)).length===1);
+  for (const option of $('types').options) option.disabled=!repeatable(option.value) && modules.some(x=>x.type===option.value);
+  if ($('types').selectedOptions[0].disabled) $('types').value='recent';
+  $('add').disabled=full;
+  $('fields').replaceChildren();
+  if (repeatable(m.type)) {
+    const presets=make('div',undefined,'row equal');
+    for (const [columns,rows] of [[3,4],[4,5]]) {
+      const btn=make('button',columns+' × '+rows+' · '+columns*rows+' 位');
+      btn.onclick=()=>{ Object.assign(m,{columns,rows}); select(index); };
+      presets.append(btn);
+    }
+    $('fields').append(presets);
+    field('columns','列数 · 1–6','half'); field('rows','行数 · 1–10','half');
+    field('layout','布局','half'); field('offset','跳过篇数 · 0–500','half');
+    field('id','实例 ID *'); field('title','自定义标题');
+    if (m.type==='category') field('category','分类短名 *');
+    if (m.type==='picks') field('paths','文章路径（每行一条）'+(m.type==='picks'?' *':''));
+    $('fields').append(make('small','最新、分类、手选文章合计至少保留一组。重复模块会生成新 ID。'));
+  } else $('fields').append(make('p',m.type==='editorial'?'编辑推荐必须保留，可调整顺序。':'单例模块，可移动或删除。','hint'));
+  preview();
+}
+function insert(type,original) {
+  let next={type};
+  if (repeatable(type)) {
+    let serial=1;
+    while (modules.some(x=>x.id===type+'-'+serial)) serial++;
+    next={layout:'grid',columns:3,rows:4,type,...original,id:type+'-'+serial};
+    if (type==='picks' && !original) next.paths=[];
+  }
+  modules.splice(index+1,0,next);
+  select(index+1);
+}
+$('add').onclick=()=>insert($('types').value);
+$('clone').onclick=()=>insert(modules[index].type,modules[index]);
+$('remove').onclick=()=>{ modules.splice(index,1); select(Math.min(index,modules.length-1)); };
+for (const [key,delta] of [['up',-1],['down',1]]) $(key).onclick=()=>{
+  const target=index+delta;
+  [modules[index],modules[target]]=[modules[target],modules[index]];
+  select(target);
+};
+for (const key of ['wide','phone']) $(key).onclick=()=>{
+  $('canvas').classList.toggle('phone',key==='phone');
+  for (const mode of ['wide','phone']) $(mode).setAttribute('aria-pressed',String(key===mode));
+  select(index);
+};
+const dialog=document.querySelector('dialog');
+function openJSON(readOnly) {
+  $('heading').textContent=readOnly?'导出首页配置':'导入首页配置';
+  $('help').textContent=readOnly?'只含 homeModules，请合并到原配置，勿覆盖整个文件。':'粘贴数组或含 homeModules 的 JSON 对象。应用后替换当前编排，其他字段不导入。';
+  $('json').readOnly=readOnly;
+  $('json').value=readOnly?JSON.stringify({homeModules:modules},null,2):'';
+  $('apply').hidden=readOnly;
+  $('copy').hidden=$('download').hidden=!readOnly;
+  $('feedback').textContent='';
+  dialog.showModal(); $('json').focus();
+}
+$('load').onclick=()=>openJSON(false);
+$('save').onclick=()=>openJSON(true);
+$('close').onclick=()=>dialog.close();
+$('apply').onclick=()=>{
+  let data;
+  try { data=JSON.parse($('json').value); }
+  catch { $('feedback').textContent='JSON 格式有误，请检查引号和逗号。'; return; }
+  const items=Array.isArray(data)?data:data?.homeModules;
+  const error=validate(items);
+  if (error) { $('feedback').textContent=error; return; }
+  modules=items;
+  dialog.close(); select(0);
+};
+$('copy').onclick=async()=>{
+  try { await navigator.clipboard.writeText($('json').value); $('feedback').textContent='已复制。'; }
+  catch { $('json').select(); $('feedback').textContent='浏览器未允许自动复制，请按 Ctrl/Cmd + C。'; }
+};
+$('download').onclick=()=>{
+  const link=make('a');
+  link.href=URL.createObjectURL(new Blob([$('json').value],{type:'application/json'}));
+  link.download='home-modules.json'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+render();
+</script>
+</html>
