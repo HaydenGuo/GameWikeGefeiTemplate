@@ -6,7 +6,12 @@
  * Pages under src/pages/[locale]/ pass their content via the default slot.
  */
 import BaseLayout from './BaseLayout.astro';
-import SiteHeader from '~/components/header/SiteHeader.astro';
+import DefaultSiteHeader from '~/components/header/SiteHeader.astro';
+import GlassSiteHeader from '~/themes/GlassSiteHeader.astro';
+import CompactDbHeader from '~/themes/CompactDbHeader.astro';
+import InkBrandHeader from '~/themes/InkBrandHeader.astro';
+import { widgets } from '~/themes/design';
+import { resolveWidget } from '~/lib/widget-registry';
 import SiteFooter from '~/components/footer/SiteFooter.astro';
 import InterfaceMotion from '~/components/interactive/InterfaceMotion.astro';
 import StickyBanner from '~/components/ads/StickyBanner.astro';
@@ -41,6 +46,11 @@ interface Props {
 const { locale, wide = false, flushTop = false, availableLocales, ...rest } = Astro.props;
 const currentPath = Astro.url.pathname;
 const shared = getUi(locale).shared as unknown as Record<string, any>;
+const SiteHeader = resolveWidget(widgets, 'SiteHeader', DefaultSiteHeader, {
+  'glass-bar': GlassSiteHeader,
+  'compact-db': CompactDbHeader,
+  'ink-brand': InkBrandHeader,
+});
 ---
 
 <BaseLayout locale={locale} {...rest}>

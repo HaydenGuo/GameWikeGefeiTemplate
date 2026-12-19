@@ -33,6 +33,7 @@ import TaskPlanner from '~/components/mdx/TaskPlanner.astro';
 import ArticleFieldNote from '~/components/mdx/ArticleFieldNote.astro';
 import ArticleReadinessDashboard from '~/components/mdx/ArticleReadinessDashboard.astro';
 import { NAVIGATION_CONFIG } from '~/config/navigation';
+import { getArticleIndex } from '~/lib/content';
 import { siteUrl } from '~/config/site';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
@@ -168,6 +169,16 @@ const jsonLd = [
   ...(faqJsonLdItems.length > 0 ? [faqPageJsonLd(faqJsonLdItems)] : []),
 ];
 const articleLayout = pageLayout(widgets, 'article');
+const wikiNavCounts = articleLayout === 'wiki-rail' ? new Map<string, number>() : null;
+if (wikiNavCounts) {
+  for (const item of await getArticleIndex(locale)) {
+    const p = parseEntryId(item.id);
+    if (p) wikiNavCounts.set(p.category, (wikiNavCounts.get(p.category) ?? 0) + 1);
+  }
+}
+const wikiRailCategories = wikiNavCounts ? NAVIGATION_CONFIG.filter((item) => item.isContentType && item.showInPrimaryNavigation !== false).map((item) => ({
+  key: item.key, label: (nav as Record<string, string>)[item.key] ?? item.key, icon: item.icon, count: wikiNavCounts.get(item.key) ?? 0,
+})) : [];
 const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOfContents, { panel: PanelTableOfContents });
 ---
 
@@ -201,8 +212,21 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
   >
     {/* Desktop TOC — left rail, anchored below sticky header while reading. */}
     <aside class="hidden min-w-0 lg:block" aria-label={shared.onThisPage}>
-      <div class="sticky top-24">
+      <div class="sticky top-24 space-y-4">
         <TableOfContents headings={headings} heading={shared.onThisPage} />
+        {articleLayout === 'wiki-rail' && wikiRailCategories.length > 0 && (
+          <nav class="wm-rail-card" aria-label="Wiki directory">
+            <p class="wm-rail-title">Wiki Directory</p>
+            <div class="wm-rail-list">
+              {wikiRailCategories.map((cat) => (
+                <a href={listPath(cat.key, locale)} class="wm-rail-link">
+                  <span class="truncate">{cat.label}</span>
+                  <span class="wm-rail-count">{cat.count}</span>
+                </a>
+              ))}
+            </div>
+          </nav>
+        )}
       </div>
     </aside>
 
@@ -685,11 +709,15 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
 
 <style is:global>
   @media (min-width: 64rem) {
-    .grid[data-widget-layout="right-rail"] { grid-template-columns: minmax(0, 1fr) 12rem; }
-    [data-widget-layout="right-rail"] > article { grid-area: 1 / 1; }
-    [data-widget-layout="right-rail"] > aside { grid-area: 1 / 2; }
+    .grid[data-widget-layout="right-rail"],
+    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 15rem; }
+    [data-widget-layout="right-rail"] > article,
+    [data-widget-layout="wiki-rail"] > article { grid-area: 1 / 1; }
+    [data-widget-layout="right-rail"] > aside,
+    [data-widget-layout="wiki-rail"] > aside { grid-area: 1 / 2; }
   }
   @media (min-width: 80rem) {
-    .grid[data-widget-layout="right-rail"] { grid-template-columns: minmax(0, 1fr) 12rem 160px; }
+    .grid[data-widget-layout="right-rail"],
+    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 16rem 160px; }
   }
 </style>

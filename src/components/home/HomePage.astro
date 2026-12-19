@@ -20,6 +20,9 @@
 import composition from '~/config/home-composition.json';
 import { parseComposition, resolveShelves, type Block } from '~/lib/home-composition';
 import ArticleShelf from './ArticleShelf.astro';
+import HeroBlocks from './HeroBlocks.astro';
+import HomeModulesPack from './blocks/HomeModulesPack.astro';
+import { moduleSingles } from '~/lib/home-composition';
 import { getImage } from 'astro:assets';
 import { Icon } from 'astro-icon/components';
 import heroBackdropAsset from '~/assets/branding/hero-backdrop.webp';
@@ -357,6 +360,45 @@ const exploreModuleImages = assignDistinctImages(
   exploreImageKeys,
 );
 let exploreImageIndex = 0;
+const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
+const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
+const navEntriesForModules = NAVIGATION_CONFIG
+  .filter((item) => item.isContentType && item.showInPrimaryNavigation !== false)
+  .map((item) => {
+    const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
+    const catHref = listPath(item.key, locale).replace(/\/+$/, '');
+    const cov = articleCoversByCategory.get(catHref)?.[0];
+    return {
+      key: item.key,
+      label,
+      icon: item.icon,
+      path: item.path,
+      count: articleCountsByCategory.get(item.key) ?? 0,
+      description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
+      cover: typeof cov === 'string' ? cov : cov?.src,
+    };
+  });
+const moduleEntries = articleEntries.flatMap((entry) => {
+  const parsed = parseEntryId(entry.id);
+  if (!parsed) return [];
+  const href = detailPath(parsed.category, parsed.slug, locale);
+  const cov = articleCoverByPath.get(href.replace(/\/+$/, ''));
+  return [{
+    title: entry.data.title,
+    href,
+    category: parsed.category,
+    description: entry.data.description,
+    updated: new Date(entry.data.lastModified ?? entry.data.date).getTime(),
+    cover: typeof cov === 'string' ? cov : cov?.src,
+  }];
+}).sort((a, b) => b.updated - a.updated);
+let autoBandIndex = 0;
+const nextSurface = (explicit?: string) => {
+  if (explicit) return explicit as any;
+  if (!gameIdentity?.polarity) return undefined;
+  return (autoBandIndex++ % 2 === 0 ? 'base' : 'subtle') as any;
+};
+const isModuleSingle = (type: string) => (moduleSingles as readonly string[]).includes(type);
 const exploreModules = configuredExploreModules.map((module: any) =>
   typeof module.image === 'string' && module.image.trim()
     ? { ...module, image: exploreModuleImages[exploreImageIndex++] }
@@ -374,6 +416,34 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
+  {useCustomHero ? (
+    <HeroBlocks
+      variant={gameIdentity!.hero as any}
+      locale={locale}
+      siteName={site.name}
+      gameName={site.game.name}
+      badge={hero.badge}
+      title={hero.title}
+      description={hero.description}
+      primaryLabel={hero.ctaPrimary}
+      primaryHref={primaryCtaHref}
+      primaryExternal={primaryCtaIsExternal}
+      secondaryLabel={hero.ctaSecondary}
+      secondaryHref={secondaryCtaHref}
+      secondaryExternal={secondaryCtaIsExternal}
+      backdropSrc={heroBackdropImage.src}
+      coverImage={hero.coverImage}
+      coverAlt={hero.coverAlt}
+      coverCaption={hero.coverCaption}
+      videoId={hero.videoId}
+      videoCaption={hero.videoCaption}
+      totalArticles={articleEntries.length}
+      categories={navEntriesForModules}
+      version={(site.game as any).version ?? '1.0'}
+      texture={gameIdentity?.texture}
+      emblem={gameIdentity?.emblem}
+    />
+  ) : (
   <section data-widget-layout={homeLayout} data-hero-layout={homeLayout ? undefined : gameIdentity?.hero} data-hero-texture={gameIdentity?.texture} data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
@@ -459,6 +529,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       ) : null}
     </div>
   </section>
+  )}
 
   {blocks.map((block) => (<>
     {block.type === 'steam' && (<>
@@ -808,7 +879,26 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     )
   }
     </>)}
+    {isModuleSingle(block.type) && (
+      <HomeModulesPack
+        type={block.type as any}
+        surface={nextSurface('surface' in block ? block.surface : undefined)}
+        title={'title' in block ? block.title : undefined}
+        locale={locale}
+        gameName={site.game.name}
+        version={(site.game as any).version ?? '1.0'}
+        developer={site.game.developer}
+        platform={site.game.platform}
+        genre={site.game.genre}
+        releaseDate={site.game.releaseDate}
+        totalArticles={articleEntries.length}
+        categories={navEntriesForModules}
+        entries={moduleEntries}
+        heroBackdrop={heroBackdropImage.src}
+      />
+    )}
     {'id' in block && <ArticleShelf feed={block} entries={shelves.get(block.id)!} locale={locale}
+      surface={nextSurface(block.surface)}
       title={home.moduleTitles?.[block.id] ?? block.title ?? (block.type === 'category' ? ui.nav?.[block.category as keyof typeof ui.nav] ?? block.category : block.type === 'picks' ? popular.title : updates.title)}
       browse={shared.browseAll} empty={shared.noArticles} href={block.type === 'category' ? listPath(block.category!, locale) : recentPath(locale)} />}
   </>))}

@@ -1,0 +1,30 @@
+---
+interface TierEntry { name: string; note?: string; href?: string; }
+interface TierGroup { tier: string; color?: string; items: TierEntry[]; }
+interface Props { title?: string; tiers: TierGroup[]; }
+const { title, tiers = [] } = Astro.props;
+const defaultColors: Record<string, string> = { S: '#fb7185', A: '#fb923c', B: '#facc15', C: '#34d399', D: '#94a3b8' };
+---
+<section class="not-prose my-6 space-y-2.5" data-mdx-component="TierBoard">
+  {title && <h3 class="text-lg font-extrabold tracking-tight text-foreground">{title}</h3>}
+  <div class="wm-tier-lanes">
+    {tiers.map((group) => (
+      <div class="wm-tier-row">
+        <div class="wm-tier-badge" style={`--tier-bg:${group.color ?? defaultColors[group.tier] ?? '#94a3b8'}`}>{group.tier}</div>
+        <div class="wm-tier-items">
+          {group.items.map((item) => item.href ? (
+            <a href={item.href} class="wm-tier-chip">
+              <span>{item.name}</span>
+              {item.note && <span class="text-xs text-muted-foreground">{item.note}</span>}
+            </a>
+          ) : (
+            <span class="wm-tier-chip">
+              <span>{item.name}</span>
+              {item.note && <span class="text-xs text-muted-foreground">{item.note}</span>}
+            </span>
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
