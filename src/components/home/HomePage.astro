@@ -363,7 +363,7 @@ let exploreImageIndex = 0;
 const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
 const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
 const navEntriesForModules = NAVIGATION_CONFIG
-  .filter((item) => item.isContentType && item.showInPrimaryNavigation !== false)
+  .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
   .map((item) => {
     const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
     const catHref = listPath(item.key, locale).replace(/\/+$/, '');
