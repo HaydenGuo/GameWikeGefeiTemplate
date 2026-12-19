@@ -165,13 +165,25 @@ async function checkTools(browser, url, out) {
     page.setDefaultTimeout(10000);
     const shot = async (root, name) => {
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${name} overflows`);
-      await root.screenshot({ path: path.join(out, `${prefix}-${name}.png`), animations: 'disabled' });
+      // Capture document coordinates: an anchored tall map need not fit the viewport.
+      const bounds = () => root.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
+      });
+      await root.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => {
+        img.loading = 'eager'; return img.decode();
+      })));
+      const clip = await bounds();
+      assert.ok(clip.width > 0 && clip.height > 0, `${name} missing`);
+      await page.screenshot({ path: path.join(out, `${prefix}-${name}.png`), clip, fullPage: true, animations: 'disabled' });
+      assert.deepEqual(await bounds(), clip, `${name} changed bounds during capture`);
     };
     try {
       const response = await page.goto(url);
       assert.equal(response?.status(), 200, url);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page overflows');
+      await page.addStyleTag({content:'html { scroll-behavior: auto !important }'});
       await checkRecipe(page.locator('[data-recipe-calculator][aria-label="Bridge supplies"]'), js, shot);
       await checkGear(page.locator('#ci-gear'), js, shot);
       await checkAtlas(page.locator('[data-atlas-map][aria-label="River trail"]'), page, shot);

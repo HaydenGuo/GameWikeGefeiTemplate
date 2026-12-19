@@ -2,6 +2,8 @@
 
 ## [1.4.0] - 2026-12-19
 
+- Compose reusable recent, category and curated feeds in five layouts with custom capacities and offsets. Add an offline drag-and-drop editor, game identities, maps, loadout comparisons, recipes and checklists.
+
 - Optional field and tactical design profiles via the existing JSON brief. Classic remains the default. Keep page metadata, player routes and localized links independent of the presentation.
 - Check built SEO and exported presentation before fast shipping; cover both profiles on the real rendering path.
 
