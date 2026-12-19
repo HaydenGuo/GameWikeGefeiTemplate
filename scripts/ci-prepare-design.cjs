@@ -70,7 +70,7 @@ Use the ${material} entry to identify the tray, then return to the [forging guid
 const recent = {type:'recent', id:'new', layout:'grid', columns:field?3:4, rows:field?4:5};
 const bosses = {type:'category', category:'bosses', title:'Boss dossiers', id:'bosses', layout:field?'feature':'list', columns:2, rows:2};
 const picks = {type:'picks',paths:['/guides/forging-guide/','/bosses/emberfang/'],title:'Editor picks',id:'picks',layout:field?'compact':'timeline',columns:2,rows:1};
-const gallery = {...picks, id:'gallery', title:'Field notes',layout:field?'overlay':'poster',paths:['/bosses/emberfang/','/guides/forging-guide/']};
+const gallery = {...picks, id:'spotlight', title:'Field notes',layout:field?'overlay':'poster',paths:['/bosses/emberfang/','/guides/forging-guide/']};
 fs.writeFileSync('src/config/palette.json',JSON.stringify({palette:field?'jade':'blue'}));
 fs.writeFileSync('src/config/widget-design.json',JSON.stringify(field ? {
   layouts:{category:'rows',article:'right-rail'},components:{ArticleCover:'framed',TableOfContents:'panel'}

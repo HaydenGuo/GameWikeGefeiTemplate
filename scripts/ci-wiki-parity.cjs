@@ -115,7 +115,7 @@ async function verifyComposition(page, profile, width, label) {
   if (!profile) { assert.equal(await shelves.count(),0); return; }
   assert.deepEqual(await shelves.evaluateAll(nodes => nodes.map(n => n.id)),
     (field?['new','bosses','picks','older','gallery']:['picks','bosses','new','older','gallery']).map(id=>'shelf-'+id));
-  const gallery = page.locator('#shelf-gallery');
+  const gallery = page.locator('#shelf-spotlight');
   assert.equal(await gallery.getAttribute('data-layout'),field?'overlay':'poster');
   assert.equal(await gallery.locator('li a').count(),2);
   assert.equal(await gallery.locator('img').count(),2);
