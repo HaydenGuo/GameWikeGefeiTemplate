@@ -18,7 +18,10 @@ import InContentAd from '~/components/ads/InContentAd.astro';
 import SidebarAd from '~/components/ads/SidebarAd.astro';
 import AffiliateSuggestion from '~/components/ads/AffiliateSuggestion.astro';
 import Comments from '~/components/article/Comments.astro';
-import TableOfContents from '~/components/article/TableOfContents.astro';
+import DefaultTableOfContents from '~/components/article/TableOfContents.astro';
+import PanelTableOfContents from '~/themes/PanelTableOfContents.astro';
+import { widgets } from '~/themes/design';
+import { pageLayout, resolveWidget } from '~/lib/widget-registry';
 import ShareButton from '~/components/article/ShareButton.astro';
 import BossStatCard from '~/components/article/BossStatCard.astro';
 import CodesTable from '~/components/article/CodesTable.astro';
@@ -164,6 +167,8 @@ const jsonLd = [
   // merged — a single FAQPage per page, every question visibly rendered).
   ...(faqJsonLdItems.length > 0 ? [faqPageJsonLd(faqJsonLdItems)] : []),
 ];
+const articleLayout = pageLayout(widgets, 'article');
+const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOfContents, { panel: PanelTableOfContents });
 ---
 
 <LocaleLayout
@@ -191,6 +196,7 @@ const jsonLd = [
   </div>
 
   <div
+    data-widget-layout={articleLayout}
     class="grid w-full gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[12rem_minmax(0,1fr)_160px]"
   >
     {/* Desktop TOC — left rail, anchored below sticky header while reading. */}
@@ -674,5 +680,16 @@ const jsonLd = [
   .prose :global(th) {
     text-align: justify;
     text-justify: inter-word;
+  }
+</style>
+
+<style is:global>
+  @media (min-width: 64rem) {
+    .grid[data-widget-layout="right-rail"] { grid-template-columns: minmax(0, 1fr) 12rem; }
+    [data-widget-layout="right-rail"] > article { grid-area: 1 / 1; }
+    [data-widget-layout="right-rail"] > aside { grid-area: 1 / 2; }
+  }
+  @media (min-width: 80rem) {
+    .grid[data-widget-layout="right-rail"] { grid-template-columns: minmax(0, 1fr) 12rem 160px; }
   }
 </style>

@@ -28,7 +28,10 @@ import LazyYouTube from '~/components/video/LazyYouTube.astro';
 import SceneMotion from './SceneMotion.astro';
 import InteractiveShowcase from './InteractiveShowcase.astro';
 import ArticleCover from '~/components/article/ArticleCover.astro';
-import QuickStart from '~/components/home/QuickStart.astro';
+import DefaultQuickStart from '~/components/home/QuickStart.astro';
+import PanelQuickStart from '~/themes/PanelQuickStart.astro';
+import { widgets } from '~/themes/design';
+import { pageLayout, resolveWidget } from '~/lib/widget-registry';
 import PlayerDecisionGuide from '~/components/home/PlayerDecisionGuide.astro';
 import ExploreModules from '~/components/home/ExploreModules.astro';
 import { site } from '~/config/site';
@@ -47,6 +50,8 @@ interface Props {
   alternates?: Array<{ hreflang: string; href: string }>;
 }
 const { locale, jsonLd = [], alternates = [] } = Astro.props;
+const homeLayout = pageLayout(widgets, 'home');
+const QuickStart = resolveWidget(widgets, 'QuickStart', DefaultQuickStart, { panel: PanelQuickStart });
 const ui = getUi(locale);
 const home = ui.home as any;
 const shared = ui.shared as unknown as Record<string, any>;
@@ -369,7 +374,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
-  <section data-hero-layout={gameIdentity?.hero} data-hero-texture={gameIdentity?.texture} data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
+  <section data-widget-layout={homeLayout} data-hero-layout={homeLayout ? undefined : gameIdentity?.hero} data-hero-texture={gameIdentity?.texture} data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
     {/* Subtle theme-color wash gives the hero a visual anchor while the global
@@ -1124,4 +1129,14 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 [data-hero-layout=panorama] .home-hero-media{width:min(100%,42rem)}
 [data-hero-layout=dispatch]>.grid{padding-block:2rem}
 @media(min-width:48rem){[data-hero-layout=dispatch]>.grid{grid-template-columns:2fr 3fr}[data-hero-layout=dispatch]>.grid>:first-child{grid-area:1/2}[data-hero-layout=dispatch] .home-hero-media{grid-area:1/1}}
+</style>
+
+<style is:global>
+  .home-hero-section[data-widget-layout="stacked"] > .grid {
+    grid-template-columns: minmax(0, 1fr); max-width: 64rem; text-align: center;
+  }
+  .home-hero-section[data-widget-layout="stacked"] > .grid > * { min-width: 0; width: 100%; }
+  .home-hero-section[data-widget-layout="stacked"] :is(h1, p, .wiki-emblem, .home-hero-media) { margin-inline: auto; }
+  .home-hero-section[data-widget-layout="stacked"] .flex { justify-content: center; }
+  .home-hero-section[data-widget-layout="stacked"] .home-hero-media { max-width: 42rem; }
 </style>
