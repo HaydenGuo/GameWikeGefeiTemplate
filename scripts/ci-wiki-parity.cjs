@@ -119,7 +119,11 @@ async function verifyComposition(page, profile, width, label) {
   const urls = await feed.locator('li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
   const archive = await page.locator('#shelf-older li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
   assert.equal(new Set(urls).size,field?12:20);
-  assert.equal(urls[0],'/items/sample-19/');
+  // Demo articles can be newer than the generated workshop notes. Check the
+  // entire relative order of the dated series, not the mutable demo's rank.
+  const samples = urls.filter(url => url.startsWith('/items/sample-'));
+  assert.ok(samples.length >= 2, 'Need multiple workshop notes to verify ordering');
+  assert.deepEqual(samples, samples.map((_, i) => `/items/sample-${19-i}/`));
   assert.ok(archive.length && archive.every(url => !urls.includes(url)));
   assert.deepEqual(await page.locator('#shelf-picks li a').evaluateAll(nodes=>nodes.map(n=>n.pathname)),['/guides/forging-guide/','/bosses/emberfang/']);
   assert.equal(await page.locator('#shelf-bosses li a[href^="/bosses/"]').count(),3);
