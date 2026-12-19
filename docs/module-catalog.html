@@ -3,30 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GameWiki 模组画廊｜看着调用</title>
+<title>GameWiki 模组目录｜看着调用</title>
 <style>
 :root{
-  --bg:#0e1217;--card:#151b23;--elev:#1b232e;--line:rgba(255,255,255,.09);
-  --fg:#edf2f7;--mut:#94a3b8;--brand:#f59e0b;--brand-ink:#0f1216;--r:12px;
+  --bg:#0d1117;--card:#141a22;--elev:#1a222d;--line:rgba(255,255,255,.09);
+  --fg:#eef2f7;--mut:#94a3b8;--brand:#f59e0b;--brand-ink:#0f1216;--r:12px;
+  --ok:#059669;--shadow:0 8px 24px rgba(0,0,0,.22);
 }
 html[data-mode=light]{
-  --bg:#f4f6f9;--card:#ffffff;--elev:#eef2f7;--line:rgba(15,23,42,.10);
-  --fg:#0f172a;--mut:#475569;--brand:#2563eb;--brand-ink:#ffffff;
+  --bg:#f4f6f9;--card:#ffffff;--elev:#edf1f6;--line:rgba(15,23,42,.10);
+  --fg:#0f172a;--mut:#475569;--brand:#d97706;--brand-ink:#ffffff;
+  --shadow:0 8px 24px rgba(15,23,42,.07);
 }
+html[data-swatch=jade]{--brand:#10b981;--brand-ink:#071b14}
+html[data-mode=light][data-swatch=jade]{--brand:#059669;--brand-ink:#ffffff}
+html[data-swatch=indigo]{--brand:#6366f1;--brand-ink:#ffffff}
+html[data-swatch=rose]{--brand:#f43f5e;--brand-ink:#ffffff}
+html[data-swatch=slate]{--brand:#64748b;--brand-ink:#ffffff}
+html[data-mode=light][data-swatch=slate]{--brand:#334155;--brand-ink:#ffffff}
+
 *{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 body{font:14px/1.5 -apple-system,"Segoe UI",Inter,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg)}
+::selection{background:color-mix(in srgb,var(--brand) 30%,transparent);color:var(--fg)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:12px 20px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);flex-wrap:wrap}
 header h1{font-size:17px;font-weight:800;letter-spacing:-.02em}
-header .sub{font-size:11px;color:var(--mut);letter-spacing:.12em;text-transform:uppercase}
+header .sub{font-size:11px;color:var(--mut);letter-spacing:.1em;text-transform:uppercase}
 header .sp{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button,a.btn{font:600 12px/1 inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button,a.btn,input[type=search]{font:600 12px/1 inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:border-color .14s,background .14s,color .14s}
+button,a.btn{cursor:pointer}
 button:hover,a.btn:hover{border-color:var(--brand)}
 button.primary,a.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+button.primary:hover,a.primary:hover{filter:brightness(1.06)}
 button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;padding:14px 20px 6px;max-width:1440px;margin:auto}
-.grid{display:grid;gap:16px;padding:12px 20px 40px;max-width:1440px;margin:auto;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
-.card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
-.stage{min-height:132px;padding:14px;background:var(--elev);border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden;position:relative}
+button.copy-btn{background:var(--elev);color:var(--fg);border-color:var(--line);width:100%;justify-content:center}
+button.copy-btn:hover{border-color:var(--brand);color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--elev))}
+button.copy-btn.is-copied{background:var(--ok);border-color:var(--ok);color:#fff}
+
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 20px 6px;max-width:1440px;margin:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=search]{font-weight:500;min-width:210px;background:var(--card)}
+.swatches{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.swatch{width:16px;height:16px;padding:0;border-radius:999px;border:2px solid transparent}
+.swatch[aria-pressed=true]{border-color:var(--fg);transform:scale(1.12)}
+
+.recipes{max-width:1440px;margin:8px auto 0;padding:0 20px}
+.recipes details{border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden}
+.recipes summary{cursor:pointer;padding:10px 14px;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between;user-select:none}
+.recipe-grid{display:grid;gap:10px;padding:0 14px 14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.recipe-card{border:1px solid var(--line);border-radius:10px;background:var(--elev);padding:11px;display:flex;flex-direction:column;gap:6px}
+.recipe-card strong{font-size:13px}
+.recipe-card p{font-size:11px;color:var(--mut);line-height:1.45;flex:1}
+
+.grid{display:grid;gap:16px;padding:14px 20px 44px;max-width:1440px;margin:auto;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr))}
+.card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--card);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--line));box-shadow:var(--shadow)}
+.stage{min-height:138px;padding:14px;background:var(--elev);border-bottom:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden;position:relative}
 .meta{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
 .meta .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .meta h3{font-size:15px;font-weight:800}
@@ -35,27 +69,28 @@ button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-
 .src{font-size:11px;color:var(--mut)}
 pre{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;overflow:auto;max-height:92px;color:var(--fg)}
 .actions{display:flex;gap:8px;margin-top:auto;padding-top:6px}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--brand);color:var(--brand-ink);padding:8px 16px;border-radius:999px;font-weight:700;font-size:12px;opacity:0;pointer-events:none;transition:opacity .18s}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:700;font-size:12px;opacity:0;pointer-events:none;transition:opacity .18s;box-shadow:var(--shadow)}
 .toast.show{opacity:1}
+.empty{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--mut)}
 
 /* Mini schematic styles inside .stage */
 .m-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:11px}
 .m-dot{width:14px;height:14px;border-radius:4px;background:var(--brand)}
 .m-pill{padding:2px 7px;border-radius:999px;border:1px solid var(--line);font-size:10px;color:var(--mut)}
 .m-row{display:flex;gap:8px;align-items:stretch}
-.m-box{flex:1;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:8px;min-width:0}
-.m-h{height:8px;border-radius:3px;background:var(--fg);opacity:.85;margin-bottom:5px;width:68%}
+.m-box{flex:1;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:8px;min-width:0}
+.m-h{height:8px;border-radius:3px;background:var(--fg);opacity:.86;margin-bottom:5px;width:68%}
 .m-l{height:5px;border-radius:3px;background:var(--mut);opacity:.45;margin-bottom:4px;width:90%}
 .m-l.s{width:55%}
 .m-btn{display:inline-block;height:14px;width:48px;border-radius:4px;background:var(--brand);margin-top:4px}
-.m-img{height:58px;border-radius:6px;background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 55%,#1e293b),#0f172a);position:relative;overflow:hidden}
+.m-img{height:58px;border-radius:6px;background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 58%,#1e293b),#0f172a);position:relative;overflow:hidden}
 .m-veil::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.9) 0%,rgba(0,0,0,.4) 50%,transparent 85%)}
-.m-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.m-kpi div{border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:7px 4px;text-align:center}
+.m-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.m-kpi div{background:var(--bg);padding:7px 4px;text-align:center}
 .m-kpi b{display:block;font:800 13px/1 ui-monospace,monospace;color:var(--brand)}
 .m-kpi span{font-size:9px;color:var(--mut)}
 .m-tier{display:grid;grid-template-columns:22px 1fr;border:1px solid var(--line);border-radius:5px;overflow:hidden;font-size:10px}
-.m-tier i{display:grid;place-content:center;font-style:normal;font-weight:900;color:#0f1216}
+.m-tier i{display:grid;place-content:center;font-style:normal;font-weight:900;color:#fff}
 .m-tier div{padding:4px 6px;display:flex;gap:4px;background:var(--bg)}
 .m-tier b{padding:2px 5px;border-radius:3px;border:1px solid var(--line);font-weight:600}
 .m-stat{display:grid;grid-template-columns:36px 1fr 22px;gap:5px;align-items:center;font-size:9px;color:var(--mut)}
@@ -68,17 +103,42 @@ pre{font:11px/1.45 ui-monospace,SFMono-Regular,monospace;background:var(--bg);bo
 </head>
 <body>
 <header>
-  <div><h1>GameWiki 模组画廊</h1><div class="sub">VISUAL MODULE CATALOG · 看着选、一键复制调用</div></div>
+  <div><h1>GameWiki 模组目录</h1><div class="sub">VISUAL MODULE CATALOG · 看着选、一键复制调用</div></div>
   <div class="sp">
     <button id="modeBtn" aria-pressed="false">切换浅色预览</button>
     <a class="btn primary" href="home-composer.html">打开首页编排器 →</a>
   </div>
 </header>
-<div class="tabs" id="tabs"></div>
+<div class="toolbar">
+  <div class="tabs" id="tabs"></div>
+  <div class="controls">
+    <div class="swatches" role="group" aria-label="切换品牌色预览">
+      <button type="button" class="swatch" data-swatch="amber" style="background:#f59e0b" title="Amber" aria-pressed="true"></button>
+      <button type="button" class="swatch" data-swatch="jade" style="background:#10b981" title="Jade" aria-pressed="false"></button>
+      <button type="button" class="swatch" data-swatch="indigo" style="background:#6366f1" title="Indigo" aria-pressed="false"></button>
+      <button type="button" class="swatch" data-swatch="rose" style="background:#f43f5e" title="Rose" aria-pressed="false"></button>
+      <button type="button" class="swatch" data-swatch="slate" style="background:#64748b" title="Slate" aria-pressed="false"></button>
+    </div>
+    <input type="search" id="searchInput" placeholder="搜索模组 / 来源 / 场景…" aria-label="搜索模组">
+  </div>
+</div>
+<section class="recipes" aria-label="整站配方速调">
+  <details open>
+    <summary><span>4 套整站配方速调（直接复制到编排器导入）</span><span style="font-size:11px;color:var(--mut);font-weight:500">点击复制完整配置 JSON</span></summary>
+    <div class="recipe-grid" id="recipeGrid"></div>
+  </details>
+</section>
 <main class="grid" id="grid"></main>
 <div class="toast" id="toast">已复制调用代码</div>
 <script>
 'use strict';
+const RECIPES = [
+  {name:'战术暗黑数据库', desc:'FPS / 刷宝 / 高频更新 DB · 深色琥珀 + 遥测首屏 + 双栏榜单', json:{designProfile:'tactical',palette:'amber',widgetDesign:{layouts:{category:'db-catalog',article:'wiki-rail'},components:{SiteHeader:'glass-bar',QuickStart:'panel'}},gameIdentity:{hero:'telemetry-split',polarity:'dark',fontPair:'tactical'},homeModules:[{type:'rank-split',surface:'subtle'},{type:'kpi-bar'},{type:'tier-lanes',surface:'base'},{type:'codes-snapshot',surface:'elevated'},{type:'recent',id:'new',layout:'stat-grid',columns:4,rows:2},{type:'editorial'}]}},
+  {name:'图鉴百科暖白', desc:'开放世界 / 综合维基 · 浅色翡翠 + 全景首屏 + 目录行', json:{designProfile:'field',palette:'jade',widgetDesign:{layouts:{category:'rows',article:'right-rail'},components:{SiteHeader:'glass-bar',ArticleCover:'framed',TableOfContents:'panel'}},gameIdentity:{hero:'panorama',texture:'contours',lettering:'gothic',polarity:'light',fontPair:'dark-fantasy'},homeModules:[{type:'kpi-bar'},{type:'directory-rows',surface:'base'},{type:'recent',id:'new',layout:'grid',columns:3,rows:4},{type:'roadmap-steps',surface:'subtle'},{type:'quick-facts',surface:'base'},{type:'patch-banner',surface:'accent-tint'},{type:'editorial'}]}},
+  {name:'暗黑奇幻攻略', desc:'ARPG / 魂游 / 大版本制 · 深色流金 + 版本横幅 + Bento 杂志拼版', json:{designProfile:'field',palette:'gold',widgetDesign:{layouts:{category:'rows',article:'wiki-rail'},components:{SiteHeader:'glass-bar',ArticleCover:'framed'}},gameIdentity:{hero:'banner-patch',polarity:'dark',fontPair:'dark-fantasy'},homeModules:[{type:'kpi-bar'},{type:'recent',id:'featured',layout:'bento',columns:4,rows:1},{type:'tier-lanes',surface:'subtle'},{type:'flagship-fan',surface:'base'},{type:'patch-banner',surface:'accent-tint'},{type:'editorial'}]}},
+  {name:'轻快休闲独立游', desc:'卡通 / 种田 / 模拟经营 · 浅色亮橙 + 描边实色顶栏 + 趣味首屏', json:{designProfile:'classic',palette:'orange',widgetDesign:{layouts:{category:'db-catalog',article:'right-rail'},components:{SiteHeader:'ink-brand'}},gameIdentity:{hero:'comic-split',polarity:'light',fontPair:'comic-pop'},homeModules:[{type:'quick-facts',surface:'subtle'},{type:'portal-cards',surface:'base'},{type:'recent',id:'new',layout:'poster',columns:3,rows:2},{type:'codes-snapshot',surface:'elevated'},{type:'editorial'}]}},
+];
+
 const ITEMS = [
   // Headers (4)
   {cat:'header', id:'default', name:'默认顶栏', src:'原母模板', fit:'兼容旧站', preview:'<div class="m-bar" style="background:#fff;color:#0f172a"><span class="m-dot"></span><b>Wiki</b><span>Guides</span><span>Items</span><span style="margin-left:auto" class="m-pill">Search</span></div>', code:{widgetDesign:{components:{SiteHeader:'default'}}}},
@@ -88,7 +148,7 @@ const ITEMS = [
 
   // Heroes (10)
   {cat:'hero', id:'telemetry-split', name:'硬核大字 + 版本遥测卡', src:'cs2.gs', fit:'FPS / 刷宝 / 高频更新 DB', preview:'<div class="m-row"><div style="flex:1.2"><div class="m-h" style="width:92%;height:13px"></div><div class="m-h" style="width:74%;height:13px;background:var(--brand)"></div><div class="m-l"></div><span class="m-btn"></span></div><div class="m-box" style="flex:.85;border-top:3px solid var(--brand)"><b style="font:800 18px monospace">1.42.0</b><div class="m-l s"></div><div class="m-kpi" style="grid-template-columns:repeat(3,1fr);margin-top:6px"><div><b>44</b><span>WPN</span></div><div><b>128</b><span>ITM</span></div><div><b>19</b><span>MAP</span></div></div></div></div>', code:{gameIdentity:{hero:'telemetry-split',polarity:'dark',fontPair:'tactical'}}},
-  {cat:'hero', id:'tool-split', name:'分栏 + 内嵌交互计算器', src:'bongocat.wiki', fit:'模拟 / 放置 / 数值计算类', preview:'<div class="m-row"><div style="flex:1"><div class="m-h" style="height:12px"></div><div class="m-l"></div><span class="m-btn"></span></div><div class="m-box" style="flex:1;border:2px solid var(--brand);border-radius:10px"><div class="m-l" style="background:var(--brand);opacity:.9"></div><div class="m-kpi" style="grid-template-columns:repeat(4,1fr);margin-top:6px"><div><b>156</b></div><div><b>53</b></div><div><b>24</b></div><div><b>7.2</b></div></div></div></div>', code:{gameIdentity:{hero:'tool-split',polarity:'dark',fontPair:'cozy-rounded'}}},
+  {cat:'hero', id:'tool-split', name:'分栏 + 内嵌交互计算器', src:'bongocat.wiki', fit:'模拟 / 放置 / 数值计算类', preview:'<div class="m-row"><div style="flex:1"><div class="m-h" style="height:12px"></div><div class="m-l"></div><span class="m-btn"></span></div><div class="m-box" style="flex:1;border:1px solid var(--brand);border-radius:10px"><div class="m-l" style="background:var(--brand);opacity:.9"></div><div class="m-kpi" style="grid-template-columns:repeat(4,1fr);margin-top:6px"><div><b>156</b></div><div><b>53</b></div><div><b>24</b></div><div><b>7.2</b></div></div></div></div>', code:{gameIdentity:{hero:'tool-split',polarity:'dark',fontPair:'cozy-rounded'}}},
   {cat:'hero', id:'wiki-rail', name:'预告片 + 右侧常驻目录树', src:'vvultimatum.net', fit:'Roblox / ARPG / 大条目 Wiki', preview:'<div class="m-row"><div style="flex:1.6"><div class="m-img m-veil" style="height:72px"></div><div class="m-l" style="margin-top:6px"></div></div><div class="m-box" style="flex:.8"><div class="m-l s"></div><div class="m-l"></div><div class="m-l"></div><div class="m-l s"></div></div></div>', code:{gameIdentity:{hero:'wiki-rail',polarity:'dark',fontPair:'clean-mono'}}},
   {cat:'hero', id:'banner-patch', name:'暗黑氛围头 + 版本横幅', src:'poe2k.com', fit:'暗黑 ARPG / 魂游 / 大版本制', preview:'<div style="text-align:center"><div class="m-h" style="margin:0 auto 5px;width:62%;height:12px"></div><span class="m-btn"></span></div><div class="m-row m-box" style="background:linear-gradient(100deg,color-mix(in srgb,var(--brand) 25%,transparent),var(--bg))"><div style="flex:1"><b style="font-size:11px;color:var(--brand)">0.9 → 1.0</b><div class="m-l"></div></div><div class="m-img" style="width:76px;height:36px"></div></div>', code:{gameIdentity:{hero:'banner-patch',polarity:'dark',fontPair:'dark-fantasy'}}},
   {cat:'hero', id:'search-season', name:'大搜索框 + 赛季进度卡', src:'rivalsmeta.com', fit:'竞技 / 英雄射击 / 赛季制', preview:'<div style="text-align:center"><div class="m-h" style="margin:0 auto 6px;width:54%"></div><div class="m-bar" style="max-width:220px;margin:auto;color:var(--mut)">🔍 Search hero or guide…</div></div><div class="m-box"><b style="font-size:12px;color:var(--brand)">S11.5</b><div style="height:5px;background:var(--line);border-radius:99px;margin-top:6px"><div style="width:68%;height:100%;background:var(--brand);border-radius:99px"></div></div></div>', code:{gameIdentity:{hero:'search-season',polarity:'dark',fontPair:'clean-mono'}}},
@@ -99,24 +159,24 @@ const ITEMS = [
   {cat:'hero', id:'split', name:'经典双栏首屏', src:'既有模板（Classic）', fit:'通用保底', preview:'<div class="m-row"><div style="flex:1"><div class="m-h"></div><div class="m-l"></div><span class="m-btn"></span></div><div class="m-img" style="flex:1"></div></div>', code:{gameIdentity:{hero:'split'}}},
 
   // Functional Home Modules (11 new)
-  {cat:'module', id:'kpi-bar', name:'KPI 统计横条', src:'slaythespire-2 / cs2.gs', fit:'首屏下方立刻建立体量信任', preview:'<div class="m-kpi"><div><b>48</b><span>TOTAL</span></div><div><b>12</b><span>GUIDES</span></div><div><b>20</b><span>ITEMS</span></div><div><b>8</b><span>BOSSES</span></div></div>', code:{type:'kpi-bar',surface:'subtle'}},
+  {cat:'module', id:'kpi-bar', name:'KPI 统计横条', src:'slaythespire-2 / cs2.gs', fit:'一体细线分割统计条（自动过滤空分类）', preview:'<div class="m-kpi"><div><b>48</b><span>TOTAL</span></div><div><b>12</b><span>GUIDES</span></div><div><b>20</b><span>ITEMS</span></div><div><b>8</b><span>BOSSES</span></div></div>', code:{type:'kpi-bar',surface:'subtle'}},
   {cat:'module', id:'directory-rows', name:'数据库目录行', src:'poe2k.com', fit:'总入口（省一半高度，比方卡高级）', preview:'<div class="m-box" style="padding:0">'+['Gems · 1159','Classes · 10','Items · 420'].map(t=>`<div style="display:flex;justify-content:space-between;padding:7px 10px;border-bottom:1px solid var(--line);font-size:11px"><b>${t.split(' · ')[0]}</b><span style="color:var(--mut)">${t.split(' · ')[1]} ›</span></div>`).join('')+'</div>', code:{type:'directory-rows',title:'Database Directory',surface:'base'}},
-  {cat:'module', id:'rank-split', name:'双栏榜单排行', src:'rivalsmeta / codmunity', fit:'热门攻略 + 最新更新并排', preview:'<div class="m-row"><div class="m-box"><div class="m-l"></div><div class="m-l s"></div><div class="m-l"></div></div><div class="m-box"><div class="m-l"></div><div class="m-l s"></div><div class="m-l"></div></div></div>', code:{type:'rank-split',title:'Top Meta & Latest',surface:'elevated'}},
-  {cat:'module', id:'tier-lanes', name:'S/A/B/C 分级泳道', src:'codmunity / sts2', fit:'强度榜 / 流派 / 角色排行', preview:'<div class="m-tier"><i style="background:#fb7185">S</i><div><b>Axion</b><b>Viper</b></div></div><div class="m-tier"><i style="background:#fb923c">A</i><div><b>Titan</b><b>Kael</b></div></div><div class="m-tier"><i style="background:#facc15">B</i><div><b>Pulse</b></div></div>', code:{type:'tier-lanes',title:'Tier Overview'}},
-  {cat:'module', id:'codes-snapshot', name:'兑换码快照卡', src:'vvultimatum.net', fit:'手游 / Roblox / 持续发码游戏', preview:'<div class="m-row"><div class="m-box"><b style="color:var(--brand);font-family:monospace">RELEASE2026</b><div class="m-l s"></div></div><div class="m-box"><b style="color:var(--brand);font-family:monospace">FREEBOOST</b><div class="m-l s"></div></div></div>', code:{type:'codes-snapshot',title:'Active Codes'}},
-  {cat:'module', id:'roadmap-steps', name:'新手分步路线图', src:'slaythespire-2', fit:'新玩家 1→2→3→4 引导', preview:'<div class="m-row">'+[1,2,3,4].map(n=>`<div class="m-box" style="text-align:center"><b style="display:inline-grid;place-content:center;width:18px;height:18px;border-radius:99px;background:var(--brand);color:var(--brand-ink);font-size:10px">${n}</b><div class="m-l" style="margin:6px auto 0"></div></div>`).join('')+'</div>', code:{type:'roadmap-steps',title:'Beginner Roadmap'}},
-  {cat:'module', id:'quick-facts', name:'游戏快速档案格', src:'kotamon.com', fit:'新游百科快速建立可信度', preview:'<div class="m-kpi" style="grid-template-columns:repeat(3,1fr)"><div><span>GENRE</span><b style="font-size:10px">Action RPG</b></div><div><span>PLATFORM</span><b style="font-size:10px">PC / Steam</b></div><div><span>VERSION</span><b style="font-size:10px">v1.0</b></div></div>', code:{type:'quick-facts',title:'Quick Facts'}},
-  {cat:'module', id:'flagship-fan', name:'旗舰展示架 + 属性条', src:'wardogshub.gg', fit:'载具 / 武器 / Boss 数值对比', preview:'<div class="m-row"><div class="m-box" style="border-color:var(--brand)"><div class="m-img" style="height:36px"></div><div class="m-stat" style="margin-top:5px"><span>DMG</span><u><em style="width:86%"></em></u><b>86</b></div></div><div class="m-box"><div class="m-img" style="height:36px"></div><div class="m-stat" style="margin-top:5px"><span>SPD</span><u><em style="width:62%"></em></u><b>62</b></div></div></div>', code:{type:'flagship-fan',title:'Featured Entries'}},
-  {cat:'module', id:'rarity-strip', name:'稀有度色阶跳转条', src:'bongocat.wiki', fit:'道具 / 掉落 / 卡牌库', preview:'<div class="m-row">'+['#94a3b8','#4ade80','#38bdf8','#a78bfa','#f59e0b'].map(c=>`<div class="m-box" style="border-top:3px solid ${c};padding:6px"><div class="m-l s" style="background:${c};opacity:.9"></div></div>`).join('')+'</div>', code:{type:'rarity-strip',title:'Browse by Rarity'}},
+  {cat:'module', id:'rank-split', name:'双栏榜单排行', src:'rivalsmeta / codmunity', fit:'热门攻略 + 最新更新并排（含 Top3 徽号）', preview:'<div class="m-row"><div class="m-box"><div class="m-l"></div><div class="m-l s"></div><div class="m-l"></div></div><div class="m-box"><div class="m-l"></div><div class="m-l s"></div><div class="m-l"></div></div></div>', code:{type:'rank-split',title:'Top Meta & Latest',surface:'subtle'}},
+  {cat:'module', id:'tier-lanes', name:'S/A/B/C 分级泳道', src:'codmunity / sts2', fit:'强度榜 / 流派 / 角色排行', preview:'<div class="m-tier"><i style="background:#dc2626">S</i><div><b>Axion</b><b>Viper</b></div></div><div class="m-tier"><i style="background:#d97706">A</i><div><b>Titan</b><b>Kael</b></div></div><div class="m-tier"><i style="background:#2563eb">B</i><div><b>Pulse</b></div></div>', code:{type:'tier-lanes',title:'Tier Overview'}},
+  {cat:'module', id:'codes-snapshot', name:'兑换码快照卡', src:'vvultimatum.net', fit:'手游 / Roblox / 一键复制兑换码', preview:'<div class="m-row"><div class="m-box" style="border-style:dashed;border-color:color-mix(in srgb,var(--brand) 55%,transparent)"><b style="color:var(--brand);font-family:monospace">RELEASE2026</b><div class="m-l s"></div></div><div class="m-box" style="border-style:dashed;border-color:color-mix(in srgb,var(--brand) 55%,transparent)"><b style="color:var(--brand);font-family:monospace">FREEBOOST</b><div class="m-l s"></div></div></div>', code:{type:'codes-snapshot',title:'Active Codes'}},
+  {cat:'module', id:'roadmap-steps', name:'新手分步路线图', src:'slaythespire-2', fit:'新玩家 1→2→3→4 引导（桌面横连轨）', preview:'<div class="m-row">'+[1,2,3,4].map(n=>`<div class="m-box" style="text-align:center"><b style="display:inline-grid;place-content:center;width:18px;height:18px;border-radius:99px;background:var(--brand);color:var(--brand-ink);font-size:10px">${n}</b><div class="m-l" style="margin:6px auto 0"></div></div>`).join('')+'</div>', code:{type:'roadmap-steps',title:'Beginner Roadmap'}},
+  {cat:'module', id:'quick-facts', name:'游戏快速档案格', src:'kotamon.com', fit:'一体细线分割档案表', preview:'<div class="m-kpi" style="grid-template-columns:repeat(3,1fr)"><div><span>GENRE</span><b style="font-size:10px">Action RPG</b></div><div><span>PLATFORM</span><b style="font-size:10px">PC / Steam</b></div><div><span>VERSION</span><b style="font-size:10px">v1.0</b></div></div>', code:{type:'quick-facts',title:'Quick Facts'}},
+  {cat:'module', id:'flagship-fan', name:'旗舰展示架（真实元数据）', src:'wardogshub.gg', fit:'重点条目 / 武器 / Boss 精选（无虚构数值）', preview:'<div class="m-row"><div class="m-box" style="border-top:3px solid var(--brand)"><div class="m-img" style="height:40px"></div><div class="m-l" style="margin-top:6px"></div><div class="m-l s"></div></div><div class="m-box"><div class="m-img" style="height:40px"></div><div class="m-l" style="margin-top:6px"></div><div class="m-l s"></div></div></div>', code:{type:'flagship-fan',title:'Featured Entries'}},
+  {cat:'module', id:'rarity-strip', name:'稀有度色阶跳转条', src:'bongocat.wiki', fit:'道具 / 掉落 / 分类高对比色点跳转', preview:'<div class="m-row">'+['#94a3b8','#4ade80','#38bdf8','#a78bfa','#f59e0b'].map(c=>`<div class="m-box" style="border-top:3px solid ${c};padding:6px;display:flex;align-items:center;gap:4px"><span style="width:6px;height:6px;border-radius:99px;background:${c}"></span><div class="m-l s" style="margin:0"></div></div>`).join('')+'</div>', code:{type:'rarity-strip',title:'Browse by Category'}},
   {cat:'module', id:'patch-banner', name:'通栏版本更新横幅', src:'poe2k / rivalsmeta', fit:'打断长页面节奏的视觉锚点', preview:'<div class="m-box m-row" style="background:linear-gradient(100deg,color-mix(in srgb,var(--brand) 22%,transparent),var(--bg));border-color:var(--brand)"><div style="flex:1"><b style="color:var(--brand);font-size:12px">Patch Highlight</b><div class="m-l"></div><span class="m-btn"></span></div><div class="m-img" style="width:92px;height:54px"></div></div>', code:{type:'patch-banner',surface:'accent-tint'}},
   {cat:'module', id:'portal-cards', name:'精简分类入口宫格', src:'kotamon / vvultimatum', fit:'替代厚重 4 大图 QuickStart', preview:'<div class="m-kpi" style="grid-template-columns:repeat(4,1fr)">'+['Guides','Builds','Items','Maps'].map(x=>`<div style="text-align:left;padding:8px"><b>${x}</b><span style="display:block;margin-top:4px">Open →</span></div>`).join('')+'</div>', code:{type:'portal-cards',title:'Explore the Wiki'}},
 
   // Shelf Layouts (10)
-  {cat:'shelf', id:'bento', name:'Bento 杂志拼版（新）', src:'杂志编辑美学', fit:'首页精选 5 篇（告别等大卡墙）', preview:'<div class="m-bento"><div class="m-img m-veil lead"></div><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div></div>', code:{type:'recent',id:'featured',layout:'bento',columns:4,rows:1}},
-  {cat:'shelf', id:'overlay', name:'底部渐变叠图（已修）', src:'HyperUI 精修', fit:'强原画攻略（不再糊成黑砖）', preview:'<div class="m-row"><div class="m-img m-veil" style="flex:1;height:76px;display:flex;align-items:end;padding:7px"><div class="m-h" style="background:#fff;margin:0;width:78%"></div></div><div class="m-img m-veil" style="flex:1;height:76px;display:flex;align-items:end;padding:7px"><div class="m-h" style="background:#fff;margin:0;width:65%"></div></div></div>', code:{type:'picks',id:'spotlight',layout:'overlay',columns:2,rows:1,paths:['/bosses/emberfang/','/guides/forging-guide/']}},
-  {cat:'shelf', id:'poster', name:'精装海报卡（已修）', src:'HyperUI 精修', fit:'图鉴 / 角色 / 装备封面', preview:'<div class="m-row"><div class="m-box" style="padding:5px"><div class="m-img" style="height:44px"></div><div class="m-l s" style="margin-top:5px"></div></div><div class="m-box" style="padding:5px"><div class="m-img" style="height:44px"></div><div class="m-l s" style="margin-top:5px"></div></div></div>', code:{type:'category',id:'showcase-grid',category:'bosses',layout:'poster',columns:3,rows:1}},
-  {cat:'shelf', id:'stat-grid', name:'紧凑数据卡墙（新）', src:'cs2.gs / wardogshub', fit:'装备 / 武器 / 载具数据库', preview:'<div class="m-kpi" style="grid-template-columns:repeat(4,1fr)">'+[1,2,3,4].map(()=>`<div style="padding:4px"><div class="m-img" style="height:30px;margin-bottom:4px"></div><span style="color:var(--brand)">STAT</span></div>`).join('')+'</div>', code:{type:'recent',id:'db-grid',layout:'stat-grid',columns:4,rows:2}},
-  {cat:'shelf', id:'badge-feed', name:'左徽标更新流（新）', src:'vvultimatum.net', fit:'补丁 / 攻略更新日志', preview:'<div style="display:grid;gap:5px">'+['PATCH','GUIDE','META'].map(t=>`<div class="m-bar" style="padding:5px 8px"><span class="pill">${t}</span><div class="m-l" style="margin:0;flex:1"></div></div>`).join('')+'</div>', code:{type:'recent',id:'changelog-feed',layout:'badge-feed',columns:1,rows:4}},
+  {cat:'shelf', id:'bento', name:'Bento 杂志拼版', src:'杂志编辑美学', fit:'首页精选 5 篇（告别等大卡墙）', preview:'<div class="m-bento"><div class="m-img m-veil lead"></div><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div></div>', code:{type:'recent',id:'featured',layout:'bento',columns:4,rows:1}},
+  {cat:'shelf', id:'overlay', name:'底部渐变叠图', src:'HyperUI 精修', fit:'强原画攻略（上半保持明亮原画）', preview:'<div class="m-row"><div class="m-img m-veil" style="flex:1;height:76px;display:flex;align-items:end;padding:7px"><div class="m-h" style="background:#fff;margin:0;width:78%"></div></div><div class="m-img m-veil" style="flex:1;height:76px;display:flex;align-items:end;padding:7px"><div class="m-h" style="background:#fff;margin:0;width:65%"></div></div></div>', code:{type:'picks',id:'spotlight',layout:'overlay',columns:2,rows:1,paths:['/bosses/emberfang/','/guides/forging-guide/']}},
+  {cat:'shelf', id:'poster', name:'精装海报卡', src:'HyperUI 精修', fit:'图鉴 / 角色 / 装备封面', preview:'<div class="m-row"><div class="m-box" style="padding:5px"><div class="m-img" style="height:44px"></div><div class="m-l s" style="margin-top:5px"></div></div><div class="m-box" style="padding:5px"><div class="m-img" style="height:44px"></div><div class="m-l s" style="margin-top:5px"></div></div></div>', code:{type:'category',id:'showcase-grid',category:'bosses',layout:'poster',columns:3,rows:1}},
+  {cat:'shelf', id:'stat-grid', name:'紧凑数据卡墙', src:'cs2.gs / wardogshub', fit:'装备 / 武器 / 载具数据库', preview:'<div class="m-kpi" style="grid-template-columns:repeat(4,1fr)">'+[1,2,3,4].map(()=>`<div style="padding:4px"><div class="m-img" style="height:30px;margin-bottom:4px"></div><span style="color:var(--brand)">STAT</span></div>`).join('')+'</div>', code:{type:'recent',id:'db-grid',layout:'stat-grid',columns:4,rows:2}},
+  {cat:'shelf', id:'badge-feed', name:'左徽标更新流', src:'vvultimatum.net', fit:'补丁 / 攻略更新日志', preview:'<div style="display:grid;gap:5px">'+['PATCH','GUIDE','META'].map(t=>`<div class="m-bar" style="padding:5px 8px"><span class="pill">${t}</span><div class="m-l" style="margin:0;flex:1"></div></div>`).join('')+'</div>', code:{type:'recent',id:'changelog-feed',layout:'badge-feed',columns:1,rows:4}},
   {cat:'shelf', id:'grid', name:'标准网格', src:'HyperUI', fit:'通用 3×4 / 4×5', preview:'<div class="m-row"><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div></div>', code:{type:'recent',id:'recent-grid',layout:'grid',columns:3,rows:4}},
   {cat:'shelf', id:'feature', name:'头条 + 网格', src:'HyperUI', fit:'攻略重点推荐', preview:'<div class="m-img m-veil" style="height:42px"></div><div class="m-row"><div class="m-box"></div><div class="m-box"></div></div>', code:{type:'category',id:'feature-cat',category:'guides',layout:'feature',columns:2,rows:2}},
   {cat:'shelf', id:'list', name:'左图右文列表', src:'HyperUI', fit:'摘要较长的攻略', preview:'<div class="m-box m-row"><div class="m-img" style="width:46px;height:36px"></div><div style="flex:1"><div class="m-h"></div><div class="m-l"></div></div></div>', code:{type:'category',id:'list-cat',category:'guides',layout:'list',columns:2,rows:2}},
@@ -127,7 +187,7 @@ const ITEMS = [
   {cat:'inner', id:'db-catalog', name:'分类页：筛选 + 卡/表双模', src:'wardogshub.gg', fit:'物品/武器/角色分类页', preview:'<div class="m-bar"><span class="pill">All (20)</span><span class="m-pill">Cards</span><span class="m-pill">Table</span></div><div class="m-row"><div class="m-box"></div><div class="m-box"></div><div class="m-box"></div></div>', code:{widgetDesign:{layouts:{category:'db-catalog'}}}},
   {cat:'inner', id:'wiki-rail-page', name:'详情页：右栏目录树 + TOC', src:'vvultimatum.net', fit:'长篇攻略站内页', preview:'<div class="m-row"><div class="m-box" style="flex:1.6"><div class="m-h"></div><div class="m-l"></div><div class="m-l"></div></div><div class="m-box" style="flex:.8"><div class="m-l s"></div><div class="m-l"></div></div></div>', code:{widgetDesign:{layouts:{article:'wiki-rail'}}}},
   {cat:'inner', id:'StatBarsCard', name:'MDX：属性进度条卡片', src:'wardogshub.gg', fit:'武器/载具/Boss 详情页', preview:'<div class="m-box"><b style="font-size:11px">Humvee [Minigun]</b><div class="m-stat" style="margin-top:6px"><span>SPEED</span><u><em style="width:76%"></em></u><b>76</b></div><div class="m-stat"><span>ARMOR</span><u><em style="width:52%"></em></u><b>52</b></div></div>', mdx:'import StatBarsCard from \'~/components/mdx/StatBarsCard.astro\'\n\n<StatBarsCard title="Weapon" stats={[{ label: \'DMG\', value: 85, max: 100 }, { label: \'PEN\', value: 92, max: 100 }]} />'},
-  {cat:'inner', id:'TierBoard', name:'MDX：S/A/B/C 分级榜', src:'codmunity / sts2', fit:'强度榜专题文', preview:'<div class="m-tier"><i style="background:#fb7185">S</i><div><b>Meta Pick</b></div></div><div class="m-tier"><i style="background:#34d399">C</i><div><b>Situational</b></div></div>', mdx:'import TierBoard from \'~/components/mdx/TierBoard.astro\'\n\n<TierBoard title="Meta Tier List" tiers={[{ tier: \'S\', items: [{ name: \'Build A\', note: \'Best overall\' }] }]} />'},
+  {cat:'inner', id:'TierBoard', name:'MDX：S/A/B/C 分级榜', src:'codmunity / sts2', fit:'强度榜专题文', preview:'<div class="m-tier"><i style="background:#dc2626">S</i><div><b>Meta Pick</b></div></div><div class="m-tier"><i style="background:#059669">C</i><div><b>Situational</b></div></div>', mdx:'import TierBoard from \'~/components/mdx/TierBoard.astro\'\n\n<TierBoard title="Meta Tier List" tiers={[{ tier: \'S\', items: [{ name: \'Build A\', note: \'Best overall\' }] }]} />'},
   {cat:'inner', id:'QuickFactsGrid', name:'MDX：语义事实格', src:'kotamon.com', fit:'评测/总览文顶部', preview:'<div class="m-kpi" style="grid-template-columns:repeat(3,1fr)"><div><span>MODE</span><b style="font-size:10px">Co-op</b></div><div><span>PRICE</span><b style="font-size:10px">$19.99</b></div><div><span>DEV</span><b style="font-size:10px">Indie</b></div></div>', mdx:'import QuickFactsGrid from \'~/components/mdx/QuickFactsGrid.astro\'\n\n<QuickFactsGrid title="Game Info" facts={[{ label: \'Genre\', value: \'ARPG\' }, { label: \'Platform\', value: \'PC\' }]} />'},
 ];
 
@@ -140,10 +200,35 @@ const CATS = [
   ['inner','内页与 MDX (5)'],
 ];
 let active = 'all';
+let query = '';
 const tabs = document.getElementById('tabs');
 const grid = document.getElementById('grid');
 const toast = document.getElementById('toast');
 function flash(msg){ toast.textContent=msg; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),1400); }
+async function copyText(btn, text, label){
+  const orig = btn.textContent;
+  try{
+    await navigator.clipboard.writeText(text);
+    btn.textContent = '已复制 ✓';
+    btn.classList.add('is-copied');
+    flash('已复制 '+label);
+  }catch{
+    flash('请手动选中上方代码复制');
+  }
+  setTimeout(()=>{ btn.textContent = orig; btn.classList.remove('is-copied'); }, 1400);
+}
+
+const recipeGrid = document.getElementById('recipeGrid');
+for (const r of RECIPES){
+  const card = document.createElement('div'); card.className='recipe-card';
+  const h = document.createElement('strong'); h.textContent=r.name;
+  const p = document.createElement('p'); p.textContent=r.desc;
+  const b = document.createElement('button'); b.className='copy-btn'; b.textContent='复制整站配方 JSON';
+  b.onclick=()=>copyText(b, JSON.stringify(r.json,null,2), r.name);
+  card.append(h,p,b);
+  recipeGrid.append(card);
+}
+
 function render(){
   tabs.replaceChildren();
   for (const [key,label] of CATS){
@@ -151,7 +236,18 @@ function render(){
     b.onclick=()=>{ active=key; render(); }; tabs.append(b);
   }
   grid.replaceChildren();
-  for (const it of ITEMS.filter(x=>active==='all'||x.cat===active)){
+  const q = query.trim().toLowerCase();
+  const list = ITEMS.filter(x=>{
+    if (active!=='all' && x.cat!==active) return false;
+    if (!q) return true;
+    return [x.id, x.name, x.src, x.fit].join(' ').toLowerCase().includes(q);
+  });
+  if (!list.length){
+    const empty=document.createElement('div'); empty.className='empty';
+    empty.textContent='没有匹配「'+query+'」的模组，试试清空搜索词。';
+    grid.append(empty); return;
+  }
+  for (const it of list){
     const card=document.createElement('article'); card.className='card';
     const stage=document.createElement('div'); stage.className='stage'; stage.innerHTML=it.preview;
     const meta=document.createElement('div'); meta.className='meta';
@@ -164,17 +260,23 @@ function render(){
     const src=document.createElement('div'); src.className='src'; src.textContent='拆解来源：'+it.src;
     const pre=document.createElement('pre'); pre.textContent=snippet;
     const actions=document.createElement('div'); actions.className='actions';
-    const copy=document.createElement('button'); copy.className='primary'; copy.textContent=it.mdx?'复制 MDX':'复制调用 JSON';
-    copy.onclick=async()=>{
-      try{ await navigator.clipboard.writeText(snippet); flash('已复制 '+it.id); }
-      catch{ flash('请手动选中上方代码复制'); }
-    };
+    const copy=document.createElement('button'); copy.className='copy-btn'; copy.textContent=it.mdx?'复制 MDX':'复制调用 JSON';
+    copy.onclick=()=>copyText(copy, snippet, it.id);
     actions.append(copy);
     meta.append(top,p,src,pre,actions);
     card.append(stage,meta);
     grid.append(card);
   }
 }
+
+document.getElementById('searchInput').oninput = (e)=>{ query = e.target.value; render(); };
+document.querySelectorAll('.swatch').forEach(btn=>{
+  btn.onclick=()=>{
+    const s = btn.dataset.swatch;
+    document.documentElement.dataset.swatch = s === 'amber' ? '' : s;
+    document.querySelectorAll('.swatch').forEach(b=>b.setAttribute('aria-pressed', String(b===btn)));
+  };
+});
 const modeBtn=document.getElementById('modeBtn');
 modeBtn.onclick=()=>{
   const light=document.documentElement.dataset.mode!=='light';

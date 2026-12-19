@@ -49,9 +49,10 @@ const titleWords = title.trim().split(/\s+/);
 const titleLead = titleWords.length > 1 ? titleWords.slice(0, -1).join(' ') : '';
 const titleTail = titleWords.length > 1 ? titleWords[titleWords.length - 1] : title;
 const mediaSrc = coverImage ?? backdropSrc;
+const populatedCats = categories.filter((cat) => cat.count > 0);
 const kpis = [
   { label: 'Articles', value: String(totalArticles) },
-  ...categories.slice(0, 5).map((cat) => ({ label: cat.label, value: String(cat.count) })),
+  ...(populatedCats.length >= 2 ? populatedCats : categories).slice(0, 5).map((cat) => ({ label: cat.label, value: String(cat.count) })),
 ];
 ---
 {variant === 'telemetry-split' && (
@@ -70,7 +71,7 @@ const kpis = [
       </div>
       <aside class="wm-telemetry-card" aria-label="Database snapshot">
         <div class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-          <span>Latest Build</span>
+          <span class="inline-flex items-center gap-2"><span class="wm-live-dot" aria-hidden="true"></span>Latest Build</span>
           <a href={categories[0] ? listPath(categories[0].key, locale) : localizePath('/', locale)} class="text-nav hover:underline">Index →</a>
         </div>
         <p class="wm-telemetry-ver mt-2">{version}</p>

@@ -81,8 +81,8 @@ fs.writeFileSync('src/config/widget-design.json',JSON.stringify(field ? {
 }));
 const modules = [{type:'steam'},
   ...(field
-    ? [{type:'kpi-bar',surface:'subtle'},{type:'directory-rows'},recent,{type:'start'},bosses,picks,{type:'roadmap-steps'},{type:'quick-facts'},{type:'patch-banner'}]
-    : [{type:'kpi-bar',surface:'subtle'},{type:'rank-split'},{type:'tier-lanes'},{type:'codes-snapshot'},{type:'start'},picks,bosses,recent,{type:'flagship-fan'},{type:'rarity-strip'},{type:'portal-cards'}]),
+    ? [{type:'kpi-bar'},{type:'directory-rows',surface:'base'},recent,{type:'start'},bosses,picks,{type:'roadmap-steps',surface:'subtle'},{type:'quick-facts',surface:'base'},{type:'patch-banner',surface:'accent-tint'}]
+    : [{type:'rank-split',surface:'subtle'},{type:'kpi-bar'},{type:'tier-lanes',surface:'base'},{type:'codes-snapshot',surface:'elevated'},{type:'start'},picks,bosses,recent,{type:'flagship-fan',surface:'subtle'},{type:'rarity-strip',surface:'base'},{type:'portal-cards',surface:'subtle'}]),
   {type:'recent',id:'older',title:'From the archive',layout:'timeline',columns:2,rows:2,offset:field?12:20},
   gallery, ...['decisions','showcase','editorial','popular','explore','closing'].map(type => ({type}))];
 fs.writeFileSync('src/config/home-composition.json',JSON.stringify({

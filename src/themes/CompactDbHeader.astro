@@ -33,7 +33,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
         const isActive = currentPath === path || currentPath.startsWith(activePrefix);
         return group.hasDropdown ? (
           <details class="group relative" data-nav-dropdown>
-            <summary class:list={['flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition [&::-webkit-details-marker]:hidden', isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-80 hover:opacity-100']} data-nav-summary aria-haspopup="menu" aria-expanded="false">
+            <summary class:list={['flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition [&::-webkit-details-marker]:hidden', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-80 hover:opacity-100']} data-nav-summary aria-haspopup="menu" aria-expanded="false">
               <span>{group.label}</span>
               <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
             </summary>
@@ -44,7 +44,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
             </div>
           </details>
         ) : (
-          <a href={path} class:list={['inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium transition', isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-80 hover:opacity-100']}>{group.label}</a>
+          <a href={path} aria-current={isActive ? 'page' : undefined} class:list={['inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium transition', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-80 hover:opacity-100']}>{group.label}</a>
         );
       })}
     </nav>

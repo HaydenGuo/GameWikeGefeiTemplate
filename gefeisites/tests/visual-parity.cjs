@@ -64,12 +64,12 @@ async function main() {
       for (const route of routes) {
         const shots = [];
         for (const [label, port] of [['original', originalPort], ['migrated', migratedPort]]) {
-          const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
+          const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce', colorScheme: 'light' });
           try {
             const fixedTime = new Date('2026-12-06T00:00:00Z');
             await page.clock.install({ time: fixedTime });
             await page.clock.pauseAt(fixedTime);
-            await page.addInitScript(() => { localStorage.setItem('theme', 'light'); });
+            await page.addInitScript(() => { localStorage.removeItem('theme'); });
             // Compare the same static fallback for GPU content. The separate
             // interactive-showcase test covers real GLB rendering and controls.
             await page.addInitScript(() => {

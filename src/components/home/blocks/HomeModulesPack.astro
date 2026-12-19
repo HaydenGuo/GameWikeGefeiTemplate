@@ -47,7 +47,7 @@ const heading = title ?? {
 const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const leftRank = entries.slice(0, 5);
 const rightRank = entries.slice(5, 10).length ? entries.slice(5, 10) : entries.slice(0, 5);
-const tierColors = ['#fb7185', '#fb923c', '#facc15', '#34d399'];
+const tierColors = ['#dc2626', '#d97706', '#2563eb', '#059669'];
 const tierLabels = ['S', 'A', 'B', 'C'];
 const rarityColors = ['#94a3b8', '#4ade80', '#38bdf8', '#a78bfa', '#f59e0b'];
 const facts = [
@@ -61,13 +61,15 @@ const facts = [
 const codeEntries = entries.filter((e) => e.category === 'codes');
 const flagship = entries.slice(0, 5);
 const steps = (categories.length ? categories : []).slice(0, 4);
+const populatedCategories = categories.filter((c) => c.count > 0);
+const kpiCategories = (populatedCategories.length >= 2 ? populatedCategories : categories).slice(0, 5);
 ---
 
 {type === 'kpi-bar' && (
   <section class="section" data-home-module="kpi-bar" data-surface={surface}>
     <dl class="wm-kpi-strip" aria-label={heading}>
       <div class="wm-kpi-card"><strong>{totalArticles}</strong><span>Total Entries</span></div>
-      {categories.slice(0, 5).map((cat) => (
+      {kpiCategories.map((cat) => (
         <div class="wm-kpi-card"><strong>{cat.count}</strong><span>{cat.label}</span></div>
       ))}
     </dl>
@@ -90,7 +92,7 @@ const steps = (categories.length ? categories : []).slice(0, 4);
             <h3>{cat.label}</h3>
             <p>{cat.description}</p>
           </div>
-          <span class="wm-dir-count">{cat.count}</span>
+          <span class:list={['wm-dir-count', { 'is-empty': cat.count === 0 }]}>{cat.count}</span>
           <span class="wm-dir-arrow text-muted-foreground" aria-hidden="true">›</span>
         </a>
       ))}
@@ -109,7 +111,7 @@ const steps = (categories.length ? categories : []).slice(0, 4);
         <div class="wm-rank-head"><span>Featured Guides</span><a href={recentPath(locale)} class="text-xs text-nav">View all →</a></div>
         {leftRank.map((entry, idx) => (
           <a href={entry.href} class="wm-rank-row">
-            <span class="wm-rank-num">{idx + 1}</span>
+            <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
             {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
             <span class="truncate font-semibold">{entry.title}</span>
             <span class="wm-rank-chip">{entry.category}</span>
@@ -120,10 +122,10 @@ const steps = (categories.length ? categories : []).slice(0, 4);
         <div class="wm-rank-head"><span>Recently Updated</span><a href={recentPath(locale)} class="text-xs text-nav">Archive →</a></div>
         {rightRank.map((entry, idx) => (
           <a href={entry.href} class="wm-rank-row">
-            <span class="wm-rank-num">#{idx + 1}</span>
+            <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
             {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
             <span class="truncate font-semibold">{entry.title}</span>
-            <span class="text-xs text-muted-foreground tabular-nums">{fmt.format(entry.updated)}</span>
+            <span class="wm-rank-date">{fmt.format(entry.updated)}</span>
           </a>
         ))}
       </div>
@@ -172,7 +174,7 @@ const steps = (categories.length ? categories : []).slice(0, 4);
             <a href={item.href} class="wm-code-val block truncate">{item.title}</a>
             <p class="mt-1 truncate text-xs text-muted-foreground">{item.description}</p>
           </div>
-          <a href={item.href} class="wm-code-copy shrink-0">Open →</a>
+          <button type="button" class="wm-code-copy shrink-0" data-wm-copy={item.title}>Copy</button>
         </div>
       ))}
     </div>
@@ -224,9 +226,10 @@ const steps = (categories.length ? categories : []).slice(0, 4);
           {item.cover && <img src={item.cover} alt={item.title} width="400" height="250" loading="lazy" />}
           <small class="text-[11px] font-bold uppercase tracking-wider text-nav">{item.category}</small>
           <h3 class="font-bold text-sm line-clamp-2">{item.title}</h3>
-          <div class="mt-auto space-y-1.5 pt-2">
-            <div class="wm-statbar"><span class="text-muted-foreground">Depth</span><span class="wm-statbar-track"><i style={`width:${Math.min(96, 56 + ((idx * 17) % 40))}%`}></i></span><span class="text-right tabular-nums">{56 + ((idx * 17) % 40)}</span></div>
-            <div class="wm-statbar"><span class="text-muted-foreground">Tier</span><span class="wm-statbar-track"><i style={`width:${Math.max(45, 92 - idx * 10)}%`}></i></span><span class="text-right tabular-nums">{Math.max(45, 92 - idx * 10)}</span></div>
+          <p class="text-xs leading-relaxed text-muted-foreground line-clamp-2">{item.description}</p>
+          <div class="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-muted-foreground">
+            <span>{fmt.format(item.updated)}</span>
+            <span class="text-nav">Read →</span>
           </div>
         </a>
       ))}
@@ -242,7 +245,7 @@ const steps = (categories.length ? categories : []).slice(0, 4);
     <div class="wm-rarity-strip">
       {categories.slice(0, 5).map((cat, idx) => (
         <a href={listPath(cat.key, locale)} class="wm-rarity-card" style={`--rar-c:${rarityColors[idx % rarityColors.length]}`}>
-          <strong>{cat.label}</strong>
+          <span class="inline-flex items-center gap-2"><i class="wm-rarity-dot" aria-hidden="true"></i><strong>{cat.label}</strong></span>
           <span>{cat.count} entries</span>
         </a>
       ))}
@@ -257,9 +260,9 @@ const steps = (categories.length ? categories : []).slice(0, 4);
         <p class="text-xs font-bold uppercase tracking-widest text-nav">Version Highlight · v{version}</p>
         <h2 class="mt-1 text-2xl font-extrabold tracking-tight">{heading}</h2>
         <p class="mt-2 max-w-xl text-sm text-muted-foreground">Stay current with {totalArticles} indexed guides, builds, and mechanics notes for {gameName}.</p>
-        <a href={recentPath(locale)} class="wm-btn-main mt-4" style="min-height:2.4rem;padding:0.45rem 1rem;font-size:0.86rem;">Read updates →</a>
+        <a href={recentPath(locale)} class="wm-btn-main wm-btn-sm mt-4">Read updates →</a>
       </div>
-      {heroBackdrop && <img src={heroBackdrop} alt={`${gameName} highlight`} width="640" height="360" loading="lazy" class="w-full max-h-44 rounded-lg border border-border object-cover" />}
+      {heroBackdrop && <img src={heroBackdrop} alt={`${gameName} highlight`} width="640" height="360" loading="lazy" class="wm-patch-media" />}
     </div>
   </section>
 )}
@@ -284,3 +287,23 @@ const steps = (categories.length ? categories : []).slice(0, 4);
     </div>
   </section>
 )}
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-wm-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const value = btn.dataset.wmCopy || '';
+      const orig = btn.textContent || 'Copy';
+      try {
+        await navigator.clipboard.writeText(value);
+        btn.textContent = 'Copied';
+        btn.classList.add('is-copied');
+      } catch {
+        btn.textContent = 'Press Ctrl+C';
+      }
+      window.setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove('is-copied');
+      }, 1500);
+    });
+  });
+</script>
