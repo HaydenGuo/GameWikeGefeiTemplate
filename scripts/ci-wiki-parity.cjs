@@ -31,6 +31,7 @@ async function checkPage(page, url, expected) {
   const health = await page.evaluate(async () => {
     const failed = [];
     await Promise.all([...document.images].map(async img => {
+      if (img.matches('[data-lightbox-image]:not([src])') && !img.currentSrc && !img.hasAttribute('srcset')) return;
       img.loading = 'eager';
       try { await img.decode(); } catch { failed.push(img.currentSrc || img.src || img.outerHTML); }
     }));
