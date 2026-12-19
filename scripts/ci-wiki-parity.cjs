@@ -154,7 +154,7 @@ async function main() {
       try {
         await checkIndex(browser, url, false, expected);
         await checkIndex(browser, url, true, expected);
-        for (const [,port] of previews) await require('./ci-task-tools.cjs').checkTools(browser, `${origin(port)}/bosses/emberfang/`,out);
+
       } finally { await browser.close(); }
     }
     await new Promise((resolve, reject) => {
@@ -185,6 +185,9 @@ async function main() {
         await page.close();
       }
       assert.deepEqual(interactions.migrated, interactions.original);
+      if (expected) {
+        for (const [,port] of previews) await require('./ci-task-tools.cjs').checkTools(browser, `${origin(port)}/bosses/emberfang/`,out);
+      }
     } finally {
       fs.writeFileSync(`${out}/interactions.json`, JSON.stringify(interactions, null, 2));
       await browser.close();

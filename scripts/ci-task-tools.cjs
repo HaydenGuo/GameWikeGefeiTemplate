@@ -163,6 +163,7 @@ async function checkTools(browser, url, out) {
     const prefix = `tools-${port}-390-${js ? 'js' : 'no-js'}`;
     const page = await browser.newPage({ javaScriptEnabled: js, viewport: { width: 390, height: 900 }, reducedMotion: 'reduce' });
     page.setDefaultTimeout(10000);
+    const watchdog = setTimeout(() => { console.error(`${prefix}: task check exceeded 60s`,page.url()); void page.close(); }, 60000);
     const shot = async (root, name) => {
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${name} overflows`);
       // Capture document coordinates: an anchored tall map need not fit the viewport.
@@ -170,7 +171,7 @@ async function checkTools(browser, url, out) {
         const r = el.getBoundingClientRect();
         return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
       });
-      await root.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => {
+      console.log(prefix, name, 'capture'); await root.evaluate(el => Promise.all([...el.querySelectorAll('img')].map(img => {
         img.loading = 'eager'; return img.decode();
       })));
       const clip = await bounds();
@@ -183,7 +184,7 @@ async function checkTools(browser, url, out) {
       assert.equal(response?.status(), 200, url);
       await page.evaluate(() => document.fonts.ready.then(() => true));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page overflows');
-      await page.addStyleTag({content:'html { scroll-behavior: auto !important }'});
+      await page.evaluate(() => document.documentElement.style.setProperty('scroll-behavior', 'auto', 'important'));
       await checkRecipe(page.locator('[data-recipe-calculator][aria-label="Bridge supplies"]'), js, shot);
       await checkGear(page.locator('#ci-gear'), js, shot);
       await checkAtlas(page.locator('[data-atlas-map][aria-label="River trail"]'), page, shot);
@@ -193,7 +194,7 @@ async function checkTools(browser, url, out) {
       await page.screenshot({ path: path.join(out, `${prefix}-failure.png`) }).catch(() => {});
       throw new Error(`${prefix} failed at ${url}: ${error.message}`, { cause: error });
     } finally {
-      await page.close();
+      clearTimeout(watchdog); await page.close();
     }
   }
 }
