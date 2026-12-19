@@ -2,7 +2,6 @@
    All selectors are additive and preserve legacy default builds byte-for-byte. */
 
 /* ── 1. Polarity Tokens (Dark/Light cohesive base) ── */
-html[data-polarity="dark"],
 html[data-polarity="dark"].dark:not(.black) {
   color-scheme: dark;
   --background: 214 19% 7%;
@@ -19,11 +18,30 @@ html[data-polarity="dark"].dark:not(.black) {
   --mod-surface-tint: hsl(var(--brand) / 0.11);
   --mod-hairline: rgba(255, 255, 255, 0.09);
 }
-html[data-polarity="dark"] body {
+html[data-polarity="dark"].black {
+  --mod-surface-base: #000000;
+  --mod-surface-subtle: #0a0c10;
+  --mod-surface-elevated: #12151c;
+  --mod-surface-contrast: #000000;
+  --mod-surface-tint: hsl(var(--brand) / 0.12);
+  --mod-hairline: rgba(255, 255, 255, 0.12);
+}
+html[data-polarity="dark"]:not(.dark):not(.black) {
+  --mod-surface-base: #f6f7f9;
+  --mod-surface-subtle: #eef1f5;
+  --mod-surface-elevated: #ffffff;
+  --mod-surface-contrast: #141a24;
+  --mod-surface-tint: hsl(var(--brand) / 0.07);
+  --mod-hairline: rgba(15, 23, 42, 0.09);
+}
+html[data-polarity="dark"].dark body {
   background-color: var(--mod-surface-base);
   background-image: radial-gradient(ellipse 80% 40% at 50% -10%, hsl(var(--brand) / 0.12), transparent 65%);
   color: hsl(var(--foreground));
 }
+html[data-polarity="dark"].dark .wm-hero-title { color: #f8fafc; }
+html[data-polarity="dark"].dark .wm-hero-sub { color: #cbd5e1; }
+html[data-polarity="dark"].dark .wm-btn-ghost { color: #f1f5f9; border-color: rgba(255, 255, 255, 0.2); }
 
 html[data-polarity="light"]:not(.dark):not(.black) {
   color-scheme: light;
