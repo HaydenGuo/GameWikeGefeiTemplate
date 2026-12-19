@@ -9,7 +9,7 @@ const { title, subtitle, badge, stats = [] } = Astro.props;
       <h3 class="text-lg font-extrabold tracking-tight text-foreground">{title}</h3>
       {subtitle && <p class="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
     </div>
-    {badge && <span class="wm-rank-chip">{badge}</span>}
+    {badge && <span class="wm-rank-chip shrink-0">{badge}</span>}
   </header>
   <dl class="mt-4 space-y-2.5">
     {stats.map((s) => {
@@ -17,7 +17,7 @@ const { title, subtitle, badge, stats = [] } = Astro.props;
       return (
         <div class="wm-statbar">
           <dt class="text-muted-foreground font-semibold">{s.label}</dt>
-          <span class="wm-statbar-track"><i style={`width:${pct}%`}></i></span>
+          <span class="wm-statbar-track" aria-hidden="true"><i style={`width:${pct}%`}></i></span>
           <dd class="text-right font-mono font-bold text-foreground tabular-nums">{s.display ?? s.value}</dd>
         </div>
       );

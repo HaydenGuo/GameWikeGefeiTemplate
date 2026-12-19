@@ -22,7 +22,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 ---
 <header class="wm-header-ink w-full" data-widget="SiteHeader:ink-brand">
   <div class="mx-auto flex h-full min-h-[4rem] max-w-[90rem] items-center gap-4 px-5">
-    <a href={localizePath('/', locale)} class="wm-brand-pill flex items-center gap-2 px-3 py-1 font-extrabold tracking-tight text-sm" aria-label={site.name}>
+    <a href={localizePath('/', locale)} class="wm-brand-pill flex items-center gap-2 px-3 py-1 font-extrabold tracking-tight text-sm focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={site.name}>
       <img src={headerIcon} alt="" width="512" height="512" aria-hidden="true" data-game-icon class="h-8 w-8 shrink-0 rounded-md object-cover" />
       <span class="game-art-wordmark hidden sm:inline">{site.shortName}</span>
     </a>
@@ -33,7 +33,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
         const isActive = currentPath === path || currentPath.startsWith(activePrefix);
         return group.hasDropdown ? (
           <details class="group relative" data-nav-dropdown>
-            <summary class:list={['flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition [&::-webkit-details-marker]:hidden', isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-80 hover:opacity-100']} data-nav-summary aria-haspopup="menu" aria-expanded="false">
+            <summary class:list={['flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition [&::-webkit-details-marker]:hidden', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-85 hover:opacity-100']} data-nav-summary aria-haspopup="menu" aria-expanded="false">
               <span>{group.label}</span>
               <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
             </summary>
@@ -44,7 +44,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
             </div>
           </details>
         ) : (
-          <a href={path} class:list={['inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium transition', isActive ? 'opacity-100 underline underline-offset-4' : 'opacity-80 hover:opacity-100']}>{group.label}</a>
+          <a href={path} aria-current={isActive ? 'page' : undefined} class:list={['inline-flex items-center rounded-md px-2.5 py-1.5 text-sm font-medium transition', isActive ? 'wm-header-nav-link is-active' : 'wm-header-nav-link opacity-85 hover:opacity-100']}>{group.label}</a>
         );
       })}
     </nav>

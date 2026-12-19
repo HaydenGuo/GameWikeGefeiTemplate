@@ -53,7 +53,7 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
       <SearchButton locale={locale} />
       <LanguageSwitcher locale={locale} availableLocales={availableLocales} pathFor={(targetLocale) => localeSwitchPath(currentPath, locale, targetLocale)} />
       <ThemeToggle />
-      <a href={navigationGroups[0] ? localizePath(navigationGroups[0].path, locale) : localizePath('/', locale)} class="hidden items-center rounded-md px-3 py-1.5 text-xs font-bold md:inline-flex wm-btn-main" style="min-height:2rem;padding:0.35rem 0.85rem;">{navigationGroups[0]?.label ?? site.shortName}</a>
+      <a href={navigationGroups[0] ? localizePath(navigationGroups[0].path, locale) : localizePath('/', locale)} class="hidden items-center rounded-md text-xs font-bold md:inline-flex wm-btn-main wm-compact-cta">{navigationGroups[0]?.label ?? site.shortName}</a>
       <details class="relative lg:hidden">
         <summary class="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-md transition hover:bg-black/10 [&::-webkit-details-marker]:hidden">
           <Icon name="lucide:menu" class="h-5 w-5" />

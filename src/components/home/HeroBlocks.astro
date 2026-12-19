@@ -127,9 +127,9 @@ const kpis = [
   <section class="wm-hero wm-hero-wikirail" data-hero-layout="wiki-rail" data-hero-texture={texture}>
     <div class="wm-hero-inner">
       <div>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h1 class="wm-hero-title">{title}</h1>
-          <span class="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{badge ?? 'Community Wiki'}</span>
+          {badge && <span class="shrink-0 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{badge}</span>}
         </div>
         <div class="wm-hero-media">
           {videoId ? (
