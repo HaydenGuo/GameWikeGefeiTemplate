@@ -76,3 +76,38 @@ for (const layout of ['grid','list','feature','compact','timeline','overlay','po
     expect(result.get('chosen')).toEqual([pool[2],pool[7]]);
   });
 }
+
+test('new benchmark-derived heroes, polarity, fontPair, surfaces and functional modules parse strictly', () => {
+  const rich = parseComposition({
+    gameIdentity: { hero: 'telemetry-split', polarity: 'dark', fontPair: 'tactical', texture: 'blueprint' },
+    homeModules: [
+      { type: 'kpi-bar', surface: 'subtle', title: 'Live Stats' },
+      { type: 'directory-rows', surface: 'base' },
+      { type: 'rank-split', surface: 'elevated' },
+      { type: 'tier-lanes' },
+      { type: 'codes-snapshot' },
+      { type: 'roadmap-steps' },
+      { type: 'quick-facts' },
+      { type: 'flagship-fan' },
+      { type: 'rarity-strip' },
+      { type: 'patch-banner', surface: 'accent-tint' },
+      { type: 'portal-cards' },
+      { ...grid, id: 'bento-feed', layout: 'bento', columns: 4, rows: 2, surface: 'contrast' },
+      { ...grid, id: 'stat-feed', layout: 'stat-grid', columns: 4, rows: 2 },
+      { ...grid, id: 'badge-feed-1', layout: 'badge-feed', columns: 2, rows: 3 },
+      editorial,
+    ],
+  });
+  expect(rich.gameIdentity?.polarity).toBe('dark');
+  expect(rich.gameIdentity?.fontPair).toBe('tactical');
+  expect(rich.homeModules).toHaveLength(15);
+  for (const badId of [
+    { hero: 'unknown-hero' },
+    { polarity: 'neon' },
+    { fontPair: 'comic-sans' },
+  ]) {
+    expect(() => parseComposition({ gameIdentity: badId as never })).toThrow('Home composition');
+  }
+  expect(() => parseComposition({ homeModules: [{ type: 'kpi-bar', surface: 'glossy' } as never, grid, editorial] })).toThrow('Home composition');
+  expect(() => parseComposition({ homeModules: [{ type: 'editorial', title: 'no title on core' } as never, grid] })).toThrow('Home composition');
+});

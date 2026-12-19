@@ -1,7 +1,16 @@
 // Pure data contract: usable by site-brief and editors without loading Astro.
 export const widgetRegistry = {
-  layouts: { home: ['stacked'], category: ['rows'], article: ['right-rail'] },
-  components: { QuickStart: ['panel'], ArticleCover: ['framed'], TableOfContents: ['panel'] },
+  layouts: {
+    home: ['stacked'],
+    category: ['rows', 'db-catalog'],
+    article: ['right-rail', 'wiki-rail'],
+  },
+  components: {
+    SiteHeader: ['glass-bar', 'compact-db', 'ink-brand'],
+    QuickStart: ['panel'],
+    ArticleCover: ['framed'],
+    TableOfContents: ['panel'],
+  },
 } as const;
 
 type Registry = typeof widgetRegistry;

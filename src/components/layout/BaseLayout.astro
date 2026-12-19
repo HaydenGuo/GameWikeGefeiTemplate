@@ -22,6 +22,7 @@ import fieldStyle from '../../styles/field.css?raw';
 import tacticalStyle from '../../styles/tactical.css?raw';
 const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
 import '../../styles/theme-tokens.css';
+import '../../styles/modules.css';
 import paletteConfig from '~/config/palette.json';
 import { parsePalette, paletteCss } from '~/lib/palette';
 const palette = parsePalette(paletteConfig.palette);
@@ -151,7 +152,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-palette={palette} data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
+<html lang={mainLocale} class="scroll-smooth" data-palette={palette} data-polarity={identity?.polarity} data-font-pair={identity?.fontPair} data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -292,8 +293,10 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         } catch {
           /* storage unavailable */
         }
+        const polarity = document.documentElement.getAttribute('data-polarity');
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (stored === 'dark' || stored === 'black' || (!stored && prefersDark)) {
+        const defaultDark = polarity ? polarity === 'dark' : prefersDark;
+        if (stored === 'dark' || stored === 'black' || (!stored && defaultDark)) {
           document.documentElement.classList.add('dark');
           if (stored === 'black') document.documentElement.classList.add('black');
         }

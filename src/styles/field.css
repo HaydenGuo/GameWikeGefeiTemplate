@@ -20,7 +20,7 @@ html[data-wiki-design="field"] :is(.home-section-heading,.wiki-list-heading,arti
 html[data-wiki-design="field"] :is(.game-art-hero-title,article[data-page-id] h1,.wiki-list-heading h1) { font-family:var(--font-heading); text-wrap:balance; overflow-wrap:anywhere; }
 html[data-wiki-design="field"] .home-hero-backdrop::after { background:linear-gradient(105deg,#071f1de8,#0b29259c 65%,#14221666); }
 @media (min-width: 64rem) {
-  html[data-wiki-design="field"] .home-hero-section>.grid { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); }
+  html[data-wiki-design="field"] .home-hero-section:not([data-widget-layout="stacked"])>.grid { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); }
   html[data-wiki-design="field"] .home-hero-media { border:4px double #fff9; border-radius:0; }
 }
 /* A single panoramic artwork rather than a small framed duplicate of the backdrop.
