@@ -55,3 +55,21 @@ export function selectArticles<T extends { path: string; category: string; updat
   const offset = feed.offset ?? 0;
   return ordered.slice(offset, offset + feed.columns * feed.rows);
 }
+
+// Resolve once per locale: the guard and SSR must use exactly the same slices.
+export function resolveShelves<T extends { path: string; category: string; updated: number }>(
+  modules: Block[] | undefined, pool: T[], locale: string,
+): Map<string, T[]> {
+  const shelves = new Map<string, T[]>();
+  if (!modules) return shelves; // Legacy homepage uses getRecentEntries.
+  for (const block of modules) {
+    if ('id' in block) shelves.set(block.id, selectArticles(block, pool));
+  }
+  check(!pool.length || [...shelves.values()].some(entries => entries.length > 0),
+    `${locale}: no article feed matched ${pool.length} published articles (feeds: ${[...shelves.keys()].join(', ')}); check category, paths and offset`);
+  return shelves;
+}
+
+export function shelfIds(id: string) {
+  return { section: `shelf-${id}`, heading: `heading-shelf-${id}` };
+}

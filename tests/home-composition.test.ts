@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseComposition, selectArticles, type Feed } from '../src/lib/home-composition';
+import { parseComposition, resolveShelves, selectArticles, shelfIds, type Feed } from '../src/lib/home-composition';
 import { briefToAnswers } from '../scripts/lib/site-brief';
 const grid: Feed = {type:'recent',id:'new',columns:3,rows:4,layout:'grid'};
 const editorial = {type:'editorial'};
@@ -18,4 +18,39 @@ test('reject malformed compositions before the first prompt',()=>{
   }
   for (const homeModules of [[grid],[editorial],[grid,grid,editorial],[grid,editorial,editorial]]) expect(()=>parseComposition({homeModules})).toThrow();
   expect(()=>parseComposition({gameIdentity:{emblem:'https://example.com/x.svg'}})).toThrow();
+});
+
+const missing: Feed[] = [
+  {...grid, id:'empty-category', type:'category', category:'weapons'},
+  {...grid, id:'missing-pick', type:'picks', paths:['/items/missing/']},
+  {...grid, id:'past-end', offset:pool.length},
+];
+const overview = {type:'editorial'} as const;
+
+test('reject all misses after filtering, manual selection and offset', () => {
+  for (const feeds of [...missing.map(feed => [feed]), missing]) {
+    const { homeModules } = parseComposition({homeModules:[overview, ...feeds]});
+    expect(() => resolveShelves(homeModules, pool, 'en')).toThrow('en: no article feed matched');
+  }
+});
+
+test('one real match suffices, but only in the current locale', () => {
+  const pick: Feed = {...grid, type:'picks', paths:['/items/1/']};
+  const modules = [overview, ...missing, pick];
+  const shelves = resolveShelves(modules, pool, 'en');
+  for (const feed of missing) expect(shelves.get(feed.id)).toEqual([]);
+  expect(shelves.get(pick.id)).toEqual([pool[1]]);
+  expect(() => resolveShelves(modules, pool.slice(2), 'fr')).toThrow('fr: no article feed matched');
+});
+
+test('allow zero published articles and legacy homepages', () => {
+  expect(resolveShelves([overview, grid], [], 'en').get(grid.id)).toEqual([]);
+  expect(resolveShelves(undefined, pool, 'en').size).toBe(0);
+});
+
+test('preserve section anchors without colliding with heading IDs', () => {
+  const first = shelfIds('new');
+  const second = shelfIds('new-heading');
+  expect(second.section).toBe('shelf-new-heading');
+  expect(new Set([first.section, first.heading, second.section, second.heading]).size).toBe(4);
 });

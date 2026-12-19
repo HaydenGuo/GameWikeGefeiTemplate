@@ -18,7 +18,7 @@
  * compressed from ~7 screens to ~4.
  */
 import composition from '~/config/home-composition.json';
-import { parseComposition, type Block } from '~/lib/home-composition';
+import { parseComposition, resolveShelves, type Block } from '~/lib/home-composition';
 import ArticleShelf from './ArticleShelf.astro';
 import { getImage } from 'astro:assets';
 import { Icon } from 'astro-icon/components';
@@ -36,7 +36,7 @@ import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { extractFirstBodyImage, getArticleIndex, getRecentEntries, parseEntryId } from '~/lib/content';
-import { localizePath, listPath, detailPath } from '~/lib/url';
+import { localizePath, listPath, detailPath, recentPath } from '~/lib/url';
 import { resolveArticleImage } from '~/lib/article-images';
 import { faqPageJsonLd } from '~/lib/seo';
 
@@ -63,13 +63,6 @@ for (const entry of articleEntries) {
   const parsed = parseEntryId(entry.id);
   if (parsed) articleCountsByCategory.set(parsed.category, (articleCountsByCategory.get(parsed.category) ?? 0) + 1);
 }
-const browseAllCategory = NAVIGATION_CONFIG
-  .filter((item) => item.isContentType && item.showInPrimaryNavigation !== false)
-  .reduce((mostPopulated, item) =>
-    (articleCountsByCategory.get(item.key) ?? 0) > (articleCountsByCategory.get(mostPopulated.key) ?? 0)
-      ? item
-      : mostPopulated,
-  NAVIGATION_CONFIG.find((item) => item.isContentType) ?? NAVIGATION_CONFIG[0]);
 const articleIndex = Object.fromEntries(
   articleEntries.flatMap((entry) => {
     const parsed = parseEntryId(entry.id);
@@ -170,6 +163,7 @@ const shelfArticles = homeModules ? articleEntries.flatMap(entry => {
   return [{ path:`/${category}/${slug}/`, href, category, title:entry.data.title, description:entry.data.description,
     updated:new Date(entry.data.lastModified ?? entry.data.date).getTime(), cover:articleCoverByPath.get(href.replace(/\/+$/, '')) }];
 }) : [];
+const shelves = resolveShelves(homeModules, shelfArticles, locale);
 const genericHomeImages = [
   '/images/home/guide-card.svg',
   '/images/home/boss-card.svg',
@@ -589,7 +583,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         <div class="flex items-end justify-between gap-4 border-b border-border pb-3">
           <h2 class="home-section-title">{updates.title}</h2>
           <a
-            href={listPath(browseAllCategory?.key ?? 'guides', locale)}
+            href={recentPath(locale)}
             class="text-sm text-foreground hover:text-nav hover:underline"
             data-home-slot="recent_updates_browse_all"
             data-home-item="browse_all"
@@ -807,9 +801,9 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     )
   }
     </>)}
-    {'id' in block && <ArticleShelf feed={block} articles={shelfArticles} locale={locale}
+    {'id' in block && <ArticleShelf feed={block} entries={shelves.get(block.id)!} locale={locale}
       title={home.moduleTitles?.[block.id] ?? block.title ?? (block.type === 'category' ? ui.nav?.[block.category as keyof typeof ui.nav] ?? block.category : block.type === 'picks' ? popular.title : updates.title)}
-      browse={shared.browseAll} empty={shared.noArticles} href={listPath(block.category ?? browseAllCategory?.key ?? 'guides', locale)} />}
+      browse={shared.browseAll} empty={shared.noArticles} href={block.type === 'category' ? listPath(block.category!, locale) : recentPath(locale)} />}
   </>))}
 </LocaleLayout>
 
