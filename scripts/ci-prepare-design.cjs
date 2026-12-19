@@ -70,7 +70,12 @@ Use the ${material} entry to identify the tray, then return to the [forging guid
 const recent = {type:'recent', id:'new', layout:'grid', columns:field?3:4, rows:field?4:5};
 const bosses = {type:'category', category:'bosses', title:'Boss dossiers', id:'bosses', layout:field?'feature':'list', columns:2, rows:2};
 const picks = {type:'picks',paths:['/guides/forging-guide/','/bosses/emberfang/'],title:'Editor picks',id:'picks',layout:field?'compact':'timeline',columns:2,rows:1};
+const gallery = {...picks, id:'gallery', title:'Field notes',layout:field?'overlay':'poster',paths:['/bosses/emberfang/','/guides/forging-guide/']};
+fs.writeFileSync('src/config/palette.json',JSON.stringify({palette:field?'jade':'blue'}));
+fs.writeFileSync('src/config/widget-design.json',JSON.stringify(field ? {
+  layouts:{category:'rows',article:'right-rail'},components:{ArticleCover:'framed',TableOfContents:'panel'}
+} : {layouts:{home:'stacked'}, components:{QuickStart:'panel'}}));
 const modules = [{type:'steam'}, ...(field ? [recent,{type:'start'},bosses,picks] : [{type:'start'},picks,bosses,recent]),
   {type:'recent',id:'older',title:'From the archive',layout:'timeline',columns:2,rows:2,offset:field?12:20},
-  ...['decisions','showcase','editorial','popular','explore','closing'].map(type => ({type}))];
+  gallery, ...['decisions','showcase','editorial','popular','explore','closing'].map(type => ({type}))];
 fs.writeFileSync('src/config/home-composition.json',JSON.stringify({homeModules:modules,gameIdentity:{hero:field?'panorama':'dispatch',texture:field?'contours':'blueprint',lettering:field?'gothic':'poster'}}));

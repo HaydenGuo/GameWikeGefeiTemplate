@@ -114,7 +114,12 @@ async function verifyComposition(page, profile, width, label) {
   const shelves = page.locator('section.shelf');
   if (!profile) { assert.equal(await shelves.count(),0); return; }
   assert.deepEqual(await shelves.evaluateAll(nodes => nodes.map(n => n.id)),
-    (field?['new','bosses','picks','older']:['picks','bosses','new','older']).map(id=>'shelf-'+id));
+    (field?['new','bosses','picks','older','gallery']:['picks','bosses','new','older','gallery']).map(id=>'shelf-'+id));
+  const gallery = page.locator('#shelf-gallery');
+  assert.equal(await gallery.getAttribute('data-layout'),field?'overlay':'poster');
+  assert.equal(await gallery.locator('li a').count(),2);
+  assert.equal(await gallery.locator('img').count(),2);
+  if (label === 'migrated') await gallery.screenshot({path:`${out}/gallery-${width}.png`});
   const feed = page.locator('#shelf-new');
   const urls = await feed.locator('li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
   const archive = await page.locator('#shelf-older li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
@@ -180,6 +185,12 @@ async function main() {
           const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
           try {
             await checkPage(page, origin(port) + route, expected);
+            assert.equal(await page.locator('html').getAttribute('data-palette'), expected === 'field' ? 'jade' : expected === 'tactical' ? 'blue' : 'default');
+            const selected = expected === 'field' ? ({'/bosses/':['rows','ArticleCover:framed'],'/bosses/emberfang/':['right-rail','TableOfContents:panel']})[route] : expected && route === '/' ? ['stacked','QuickStart:panel'] : null;
+            if (selected) {
+              assert.ok(await page.locator(`[data-widget-layout="${selected[0]}"]`).count(),`Layout missing ${route}`);
+              assert.ok(await page.locator(`[data-widget="${selected[1]}"]`).count(),`Override missing ${route}`);
+            } else if (!expected) assert.equal(await page.locator('[data-widget-layout],[data-widget]').count(),0);
             if (route === '/') await verifyComposition(page,expected,width,label);
           }
           finally { await page.close(); }
