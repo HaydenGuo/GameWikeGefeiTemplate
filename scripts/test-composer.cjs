@@ -21,12 +21,13 @@ async function main() {
       await el('json').fill(JSON.stringify(value));
       await click('apply');
     };
-    const read = async () => {
+    const readConfig = async () => {
       await click('save');
       const data = JSON.parse(await el('json').inputValue());
       await click('close');
-      return data.homeModules;
+      return data;
     };
+    const read = async () => (await readConfig()).homeModules;
     const active = page.locator('.block[aria-pressed=true] .tiles');
     const columns = () => active.evaluate(node=>getComputedStyle(node).gridTemplateColumns.split(' ').length);
     assert.equal(await page.locator('.hero').count(),1);
@@ -56,10 +57,19 @@ async function main() {
     await page.getByText('4 × 5 · 20 位').click();
     assert.equal(await active.locator('i').count(),20);
     assert.equal(await columns(),4);
-    await click('phone'); assert.equal(await columns(),2);
+    const checkPhone = async count => {
+      await click('phone');
+      assert.equal(await columns(),1);
+      assert.equal(await active.locator('i').count(),count);
+      assert.equal(await active.evaluate(node=>new Set([...node.children].map(i=>i.offsetTop)).size),count);
+    };
+    await checkPhone(20);
     await click('wide');
     await page.getByText('3 × 4 · 12 位').click();
     assert.equal(await active.locator('i').count(),12);
+    assert.equal(await columns(),3);
+    await checkPhone(12);
+    await click('wide');
     await click('clone');
     assert.equal(await el('id').inputValue(),'recent-2');
     await click('down'); await disabled('down');
@@ -118,7 +128,26 @@ async function main() {
     assert.ok(await el('apply').isVisible());
     await apply(full); await disabled('add');
     await page.locator('#order button').nth(1).click(); await disabled('clone');
-    await click('load'); await apply({homeModules:before,ignored:'not exported'});
+    const gameIdentity={hero:'panorama',texture:'contours',lettering:'gothic',emblem:'/images/game/crest.svg'};
+    const config={homeModules:before,gameIdentity};
+    await click('load'); await apply(config);
+    await click('down');
+    assert.deepEqual(await readConfig(),{homeModules:[before[1],before[0],...before.slice(2)],gameIdentity});
+    await click('up');
+    await click('load');
+    for (const bad of [{homeModules:initial,ignored:'not exported'},
+      ...[null,[],false,{hero:'bad'},{texture:'bad'},{lettering:'bad'},{emblem:12},
+        {emblem:'/images/../bad.svg'},{emblem:'https://example.org/a.png'},{other:1}]
+        .map(gameIdentity=>({homeModules:initial,gameIdentity})),
+      {homeModules:[],gameIdentity:{hero:'dispatch'}}]) {
+      await apply(bad);
+      assert.ok(await el('apply').isVisible());
+      assert.match(await el('feedback').innerText(),bad.ignored ? /ignored/ : bad.homeModules.length ? /gameIdentity/ : /homeModules/);
+    }
+    await click('close');
+    assert.deepEqual(await readConfig(),config);
+    await click('load'); await apply(before);
+    assert.deepEqual(await readConfig(),config);
     assert.deepEqual(await read(),before);
     assert.equal(await page.locator('img').count(),0);
     assert.equal(await page.evaluate(()=>!!window.executed),false);
@@ -129,10 +158,18 @@ async function main() {
     }
     await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text;}}}));
     await click('save'); await click('copy');
-    assert.deepEqual(JSON.parse(await page.evaluate(()=>window.copied)),{homeModules:before});
+    assert.deepEqual(JSON.parse(await page.evaluate(()=>window.copied)),config);
     const [download]=await Promise.all([page.waitForEvent('download'),click('download')]);
     assert.equal(download.suggestedFilename(),'home-modules.json');
     assert.equal(await download.failure(),null);
+    const downloaded=await require('node:fs/promises').readFile(await download.path(),'utf8');
+    assert.deepEqual(JSON.parse(downloaded),config);
+    await page.reload();
+    assert.deepEqual(await readConfig(),{homeModules:initial});
+    await click('load'); await el('json').fill(downloaded); await click('apply');
+    assert.deepEqual(await readConfig(),config);
+    await click('load'); await apply({homeModules:initial,gameIdentity:{}});
+    assert.deepEqual(await readConfig(),{homeModules:initial,gameIdentity:{}});
     // Simulate opening the HTML by itself, without the vendor directory.
     await page.route('**/vendor/Sortable.min.js',route=>route.abort());
     await page.reload();

@@ -10,7 +10,7 @@ header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{backgr
 .logo{width:34px;height:34px;background:linear-gradient(90deg,#53ddbd 42%,transparent 42%),linear-gradient(#cef6ec 44%,transparent 44% 56%,#53ddbd 56%);border-radius:7px;border-left:3px solid #53ddbd;background-size:100%,46% 100%;background-position:right;background-repeat:no-repeat}
 button,input,textarea,select{min-width:0;font:inherit;color:inherit;border:1px solid #cbd6df;background:white;border-radius:7px;padding:8px 11px}button{cursor:pointer;font-weight:550}button:hover:not(:disabled),[aria-pressed=true]{background:#e2f7f1;border-color:#159889;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--ink);color:white;border-color:transparent}header button{background:#20384d;border-color:#506374}header button.primary{background:#60e3c4;color:#102e32}:focus-visible{outline:3px solid #2ea7db;outline-offset:2px}
 main{display:grid;grid-template-columns:254px minmax(0,1fr) 300px;gap:18px;padding:22px 3%;max-width:1680px;margin:auto;align-items:start}aside,article,dialog{border:1px solid var(--line);background:white;border-radius:14px;padding:18px;min-width:0;box-shadow:0 4px 15px #21354806}aside,article{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}hr{border:0;border-top:1px solid var(--line);margin:0}#types{flex:1;width:0}#order,#fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}#order button{display:flex;gap:10px;align-items:center;text-align:left;overflow-wrap:anywhere;min-width:0;border-color:transparent}#order button[aria-pressed=true]{border-color:#75caba}#order span{min-width:0}#order small{display:block;font-weight:400}b.num{font:12px monospace;color:#647b8f}label{display:grid;gap:4px;font-size:13px}input,textarea,select{width:100%;font-size:14px}textarea{resize:vertical}#fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#fields>*{grid-column:1/-1}#fields .half{grid-column:auto}.row.equal button{flex:1;padding-inline:6px}.danger,#error,#feedback{color:#aa302a}#error:empty{display:none}#error{background:#fff0ed;padding:9px;border-radius:7px}#error,#feedback{overflow-wrap:anywhere}
-@media(min-width:1081px){#order{max-height:calc(100vh - 285px);overflow:auto}}section{min-width:0;background:radial-gradient(#cbd6e0 1px,transparent 1px) 0 0/15px 15px}section>.row{background:#edf1f5;padding-bottom:12px}section p{padding-bottom:12px;background:#edf1f5}#canvas{grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:auto;max-width:100%;display:grid;gap:10px;max-height:max(300px,calc(100vh - 205px));overflow:auto;padding:4px;scrollbar-width:thin}#canvas.phone{width:360px}.hero{background:linear-gradient(115deg,#172c43 50%,#166e70);border-radius:11px;color:white;padding:22px;position:relative;overflow:hidden}.hero:after{content:'';position:absolute;right:-4%;top:-45%;width:46%;aspect-ratio:1;transform:rotate(25deg);background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#59d3c449 11px 12px);border-radius:35%}.hero small{display:block;color:#91e4cf;letter-spacing:2px}.hero strong{font-size:21px}.block{text-align:left;padding:14px;border-radius:11px;overflow-wrap:anywhere;min-width:0}.block small{display:block;font-weight:400}.tiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:7px;margin-top:12px}.tiles i{height:44px;border-radius:5px;background:linear-gradient(#aec3cd,#aec3cd) 9px 65%/55% 4px no-repeat,linear-gradient(#c5d5df,#c5d5df) 9px 85%/36% 3px no-repeat,#e8eff4}.block[aria-pressed=true] i{filter:hue-rotate(-26deg)}.list i{height:32px;background:linear-gradient(90deg,#b9ced7 18%,#e7eef3 18%)}.compact i{height:15px;background:#d7e3eb}.feature i:first-child{grid-column:1/-1;height:70px}.timeline i{height:24px;border-left:3px solid #34978b;background:#e7eef3}@container(max-width:420px){.tiles{grid-template-columns:repeat(min(2,var(--n)),minmax(0,1fr))}}
+@media(min-width:1081px){#order{max-height:calc(100vh - 285px);overflow:auto}}section{min-width:0;background:radial-gradient(#cbd6e0 1px,transparent 1px) 0 0/15px 15px}section>.row{background:#edf1f5;padding-bottom:12px}section p{padding-bottom:12px;background:#edf1f5}#canvas{grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:auto;max-width:100%;display:grid;gap:10px;max-height:max(300px,calc(100vh - 205px));overflow:auto;padding:4px;scrollbar-width:thin}#canvas.phone{width:360px}.hero{background:linear-gradient(115deg,#172c43 50%,#166e70);border-radius:11px;color:white;padding:22px;position:relative;overflow:hidden}.hero:after{content:'';position:absolute;right:-4%;top:-45%;width:46%;aspect-ratio:1;transform:rotate(25deg);background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#59d3c449 11px 12px);border-radius:35%}.hero small{display:block;color:#91e4cf;letter-spacing:2px}.hero strong{font-size:21px}.block{text-align:left;padding:14px;border-radius:11px;overflow-wrap:anywhere;min-width:0}.block small{display:block;font-weight:400}.tiles{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:7px;margin-top:12px}.tiles i{height:44px;border-radius:5px;background:linear-gradient(#aec3cd,#aec3cd) 9px 65%/55% 4px no-repeat,linear-gradient(#c5d5df,#c5d5df) 9px 85%/36% 3px no-repeat,#e8eff4}.block[aria-pressed=true] i{filter:hue-rotate(-26deg)}.list i{height:32px;background:linear-gradient(90deg,#b9ced7 18%,#e7eef3 18%)}.compact i{height:15px;background:#d7e3eb}.feature i:first-child{grid-column:1/-1;height:70px}.timeline i{height:24px;border-left:3px solid #34978b;background:#e7eef3}#canvas.phone .tiles{grid-template-columns:minmax(0,1fr)}@container(max-width:420px){.tiles{grid-template-columns:minmax(0,1fr)}}
 dialog{width:min(590px,94vw);color:inherit}dialog::backdrop{background:#11283b88}#json{font:13px/1.6 monospace;height:45vh;margin:12px 0}dialog p{margin-top:8px}
 @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 300px}aside{grid-column:1/-1}#order{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
 @media(max-width:730px){main{grid-template-columns:100%;padding:12px;gap:12px}article{grid-row:2}header .push{margin:0}header{gap:8px;padding:12px}header small{display:none}#order{grid-template-columns:repeat(2,minmax(0,1fr));max-height:210px;overflow:auto}#canvas{max-height:70vh}#order button{padding:6px}header .row{width:100%}header button{flex:1}}
@@ -27,10 +27,10 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 <small>首屏 Hero 固定 · 新模块插在选中项后</small><hr><small id="dragHint">使用上移、下移调整顺序</small><div id="order"></div>
 </aside>
 <section><div class="row"><h2>布局示意</h2><button id="wide" class="push" aria-pressed="true">桌面</button><button id="phone" aria-pressed="false">手机</button></div>
-<p class="hint">仅示意顺序与容量，不读取文章或还原实站。窄屏最多两列。</p><div id="canvas"></div></section>
+<p class="hint">仅示意顺序与容量，不读取文章或还原实站。手机示意为单列，保留全部位置。</p><div id="canvas"></div></section>
 <article><div class="row"><h2 id="name"></h2><small class="push" id="kind"></small></div>
 <div class="row equal"><button id="up">↑ 上移</button><button id="down">↓ 下移</button><button id="clone">重复</button><button class="danger" id="remove">删除</button></div>
-<hr><div id="fields"></div><div role="alert" id="error"></div><small>仅在本页编辑，刷新会重置。导出后将 homeModules 合入 site-brief。</small></article>
+<hr><div id="fields"></div><div role="alert" id="error"></div><small>仅在本页编辑，刷新会重置。导出后将配置合入 site-brief，勿覆盖整个文件。<span id="identityStatus"></span></small></article>
 </main>
 <dialog aria-labelledby="heading"><div class="row"><h2 id="heading"></h2><button id="close" class="push">关闭</button></div>
 <p class="hint" id="help"></p><textarea spellcheck="false" aria-label="JSON" id="json"></textarea><div class="row"><button id="apply" class="primary">应用导入</button><button id="copy" class="primary">复制 JSON</button><button id="download">下载 JSON</button></div><p id="feedback" role="status"></p></dialog>
@@ -44,6 +44,25 @@ const repeatable = type => ['recent','category','picks'].includes(type);
 const numberFields = {columns:6,rows:10,offset:500};
 let modules = [{type:'start'},{type:'recent',id:'recent-1',layout:'grid',columns:3,rows:4},{type:'editorial'}];
 let index = 1;
+let gameIdentity;
+// Mirror parseComposition in src/lib/home-composition.ts. Identity is read-only here.
+function validateImport(data) {
+  if (Array.isArray(data)) return validate(data);
+  if (!data || typeof data !== 'object') return '请输入模块数组或首页配置对象。';
+  const extra=Object.keys(data).filter(k=>!['homeModules','gameIdentity'].includes(k));
+  if (extra.length) return '不支持的顶层字段：'+JSON.stringify(extra)+'。请仅导入首页配置，原编排未更改。';
+  const identity=data.gameIdentity;
+  if (identity!==undefined) {
+    if (!identity || typeof identity!=='object' || Array.isArray(identity)) return 'gameIdentity 须为对象。';
+    const choices={hero:['split','panorama','dispatch'],texture:['none','contours','blueprint','halftone'],lettering:['poster','arcade','gothic','playful']};
+    for (const [key,value] of Object.entries(identity)) {
+      const valid=key==='emblem' ? typeof value==='string' && /^\/images\/[a-zA-Z0-9_/-]+\.(svg|webp|png|avif)$/.test(value)
+        : Object.hasOwn(choices,key) && choices[key].includes(value);
+      if (!valid) return 'gameIdentity.'+key+' 字段或取值不受支持。';
+    }
+  }
+  return validate(data.homeModules);
+}
 function validate(items) {
   if (!Array.isArray(items) || !items.length || items.length>24) return 'homeModules 须为 1–24 个模块的数组。';
   const singles = new Set(), ids = new Set();
@@ -207,9 +226,9 @@ for (const key of ['wide','phone']) $(key).onclick=()=>{
 const dialog=document.querySelector('dialog');
 function openJSON(readOnly) {
   $('heading').textContent=readOnly?'导出首页配置':'导入首页配置';
-  $('help').textContent=readOnly?'只含 homeModules，请合并到原配置，勿覆盖整个文件。':'粘贴数组或含 homeModules 的 JSON 对象。应用后替换当前编排，其他字段不导入。';
+  $('help').textContent=readOnly?'导出 homeModules 及已导入的 gameIdentity。请合并到原配置，勿覆盖整个文件。':'粘贴模块数组或含 homeModules 的对象。仅允许附带 gameIdentity，原样保留、不参与示意。未提供时保留当前身份；传 {} 作为 gameIdentity 可清空其设置。';
   $('json').readOnly=readOnly;
-  $('json').value=readOnly?JSON.stringify({homeModules:modules},null,2):'';
+  $('json').value=readOnly?JSON.stringify({homeModules:modules,gameIdentity},null,2):'';
   $('apply').hidden=readOnly;
   $('copy').hidden=$('download').hidden=!readOnly;
   $('feedback').textContent='';
@@ -223,8 +242,10 @@ $('apply').onclick=()=>{
   try { data=JSON.parse($('json').value); }
   catch { $('feedback').textContent='JSON 格式有误，请检查引号和逗号。'; return; }
   const items=Array.isArray(data)?data:data?.homeModules;
-  const error=validate(items);
+  const error=validateImport(data);
   if (error) { $('feedback').textContent=error; return; }
+  if (Object.hasOwn(data,'gameIdentity')) gameIdentity=data.gameIdentity;
+  $('identityStatus').textContent=gameIdentity ? ' 已保留 gameIdentity（不参与示意）。' : '';
   modules=items;
   dialog.close(); select(0);
 };
