@@ -3,10 +3,11 @@ export const widgetRegistry = {
   layouts: {
     home: ['stacked'],
     category: ['rows', 'db-catalog'],
-    article: ['right-rail', 'wiki-rail'],
+    article: ['right-rail', 'wiki-rail', 'hero-banner', 'db-dossier'],
   },
   components: {
-    SiteHeader: ['glass-bar', 'compact-db', 'ink-brand'],
+    SiteHeader: ['glass-bar', 'compact-db', 'ink-brand', 'sidebar-rail'],
+    SiteFooter: ['compact-bar', 'editorial-band'],
     QuickStart: ['panel'],
     ArticleCover: ['framed'],
     TableOfContents: ['panel'],

@@ -79,7 +79,7 @@ for (const layout of ['grid','list','feature','compact','timeline','overlay','po
 
 test('new benchmark-derived heroes, polarity, fontPair, surfaces and functional modules parse strictly', () => {
   const rich = parseComposition({
-    gameIdentity: { hero: 'telemetry-split', polarity: 'dark', fontPair: 'tactical', texture: 'blueprint' },
+    gameIdentity: { hero: 'telemetry-split', polarity: 'dark', fontPair: 'tactical', texture: 'blueprint', material: 'hud' },
     homeModules: [
       { type: 'kpi-bar', surface: 'subtle', title: 'Live Stats' },
       { type: 'directory-rows', surface: 'base' },
@@ -100,11 +100,16 @@ test('new benchmark-derived heroes, polarity, fontPair, surfaces and functional 
   });
   expect(rich.gameIdentity?.polarity).toBe('dark');
   expect(rich.gameIdentity?.fontPair).toBe('tactical');
+  expect(rich.gameIdentity?.material).toBe('hud');
+  for (const material of ['clean', 'editorial', 'hud', 'ink', 'glass'] as const) {
+    expect(parseComposition({ gameIdentity: { material } }).gameIdentity?.material).toBe(material);
+  }
   expect(rich.homeModules).toHaveLength(15);
   for (const badId of [
     { hero: 'unknown-hero' },
     { polarity: 'neon' },
     { fontPair: 'comic-sans' },
+    { material: 'brutalist-neon' },
   ]) {
     expect(() => parseComposition({ gameIdentity: badId as never })).toThrow('Home composition');
   }

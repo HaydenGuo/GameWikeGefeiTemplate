@@ -1,0 +1,54 @@
+---
+import { Icon } from 'astro-icon/components';
+import { site } from '~/config/site';
+import { type Locale } from '~/i18n/routing';
+import { getUi } from '~/i18n/ui';
+import { localizePath, recentPath } from '~/lib/url';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const ui = getUi(locale);
+const footer = ui.footer as Record<string, string>;
+const shared = ui.shared as unknown as Record<string, string>;
+const socials = [
+  { key: 'playGame', href: site.social.official, icon: 'lucide:external-link' },
+  { key: 'officialDiscord', href: site.social.discord, icon: 'lucide:message-circle' },
+  { key: 'officialYoutube', href: site.social.youtube, icon: 'lucide:youtube' },
+  { key: 'officialTwitter', href: site.social.twitter, icon: 'lucide:twitter' },
+  { key: 'officialReddit', href: site.social.reddit, icon: 'lucide:globe' },
+].filter((s) => s.href);
+const legalLinks = ['about', 'faq', 'privacyPolicy', 'termsOfService', 'copyright', 'contact'];
+---
+<footer class="wm-footer-compact" data-widget="SiteFooter:compact-bar">
+  <div class="wm-footer-compact-inner">
+    <div class="wm-footer-compact-top">
+      <div class="min-w-0">
+        <a href={localizePath('/', locale)} class="font-extrabold tracking-tight text-foreground">{site.name}</a>
+        {site.tagline && <span class="ml-2 hidden text-xs text-muted-foreground sm:inline">· {site.tagline}</span>}
+      </div>
+      <nav class="wm-footer-inline-links" aria-label={footer.legal ?? 'Legal'}>
+        <a href={recentPath(locale)}>{shared.recentTitle}</a>
+        {legalLinks.map((key) => (
+          <a href={localizePath(`/${key === 'privacyPolicy' ? 'privacy-policy' : key === 'termsOfService' ? 'terms-of-service' : key}`, locale)}>
+            {footer[key]}
+          </a>
+        ))}
+      </nav>
+      {socials.length > 0 && (
+        <div class="flex items-center gap-2">
+          {socials.map((s) => (
+            <a href={s.href} rel="noopener noreferrer" target="_blank" class="wm-footer-icon-link" aria-label={footer[s.key] ?? s.key} title={footer[s.key] ?? s.key}>
+              <Icon name={s.icon} class="h-4 w-4" />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+    <div class="wm-footer-compact-bottom">
+      {footer.copyrightText && <p>{footer.copyrightText}</p>}
+      {site.legalNotice && <p>{site.legalNotice}</p>}
+    </div>
+  </div>
+</footer>

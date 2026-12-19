@@ -12,10 +12,12 @@ export const heroes = [
 export const surfaces = ['base','subtle','elevated','contrast','accent-tint'] as const;
 export const polarities = ['dark','light'] as const;
 export const fontPairs = ['default','tactical','dark-fantasy','cozy-rounded','comic-pop','clean-mono'] as const;
+export const materials = ['clean','editorial','hud','ink','glass'] as const;
 
 export type Surface = typeof surfaces[number];
 export type Polarity = typeof polarities[number];
 export type FontPair = typeof fontPairs[number];
+export type Material = typeof materials[number];
 export type HeroLayout = typeof heroes[number];
 export type SingleType = typeof singles[number];
 export type SingleBlock = { type: SingleType; surface?: Surface; title?: string };
@@ -39,6 +41,7 @@ export type Identity = {
   emblem?: string;
   polarity?: Polarity;
   fontPair?: FontPair;
+  material?: Material;
 };
 export type Composition = { homeModules?: Block[]; gameIdentity?: Identity };
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -54,12 +57,13 @@ export function parseComposition(raw: unknown): Composition {
   const { homeModules, gameIdentity: identity } = raw as Composition;
   if (identity !== undefined) {
     check(identity && typeof identity === 'object' && !Array.isArray(identity), 'gameIdentity');
-    keys(identity, ['hero','texture','lettering','emblem','polarity','fontPair']);
+    keys(identity, ['hero','texture','lettering','emblem','polarity','fontPair','material']);
     if (identity.hero !== undefined) check((heroes as readonly string[]).includes(identity.hero), 'hero');
     if (identity.texture !== undefined) check(['none','contours','blueprint','halftone'].includes(identity.texture), 'texture');
     if (identity.lettering !== undefined) check(['poster','arcade','gothic','playful'].includes(identity.lettering), 'lettering');
     if (identity.polarity !== undefined) check((polarities as readonly string[]).includes(identity.polarity), 'polarity');
     if (identity.fontPair !== undefined) check((fontPairs as readonly string[]).includes(identity.fontPair), 'fontPair');
+    if (identity.material !== undefined) check((materials as readonly string[]).includes(identity.material), 'material');
     if (identity.emblem !== undefined) check(typeof identity.emblem === 'string' && /^\/images\/[a-zA-Z0-9_/-]+\.(svg|webp|png|avif)$/.test(identity.emblem), 'emblem must be a local image');
   }
   if (homeModules === undefined) return raw as Composition;

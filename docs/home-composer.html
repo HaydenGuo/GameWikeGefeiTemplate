@@ -88,6 +88,56 @@ section>.row,section p{background:#f1f5f9}
 .recipeRow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
 .recipeRow button{font-size:11px;padding:5px 9px;border-radius:999px}
 #canvas.phone .schem-steps,#canvas.phone .schem-kpi,#canvas.phone .schem-two,#canvas.phone .schem-codes{grid-template-columns:repeat(2,1fr)}
+
+/* Shell, Material & Footer live previews (DOM-neutral: keeps .hero as :first-child) */
+#canvas[data-shell="sidebar"]:not(.phone){grid-template-columns:132px minmax(0,1fr);align-items:start}
+#canvas[data-shell="sidebar"]:not(.phone)>*{grid-column:2}
+#canvas[data-shell="sidebar"]:not(.phone)::before{
+  content:'SIDEBAR RAIL\A──────────\A▸ Overview\A▸ Guides\A▸ Items\A▸ Builds\A▸ Bosses\A▸ Codes\A\A[ ⌘K Search ]';
+  white-space:pre-wrap;grid-column:1;grid-row:1/span 28;align-self:stretch;
+  padding:12px 10px;border-radius:10px;border:1px solid var(--line);
+  background:white;color:#475569;font:700 11px/1.9 ui-monospace,SFMono-Regular,monospace;
+  box-shadow:0 4px 12px rgba(15,23,42,.05);
+}
+#canvas.is-dark[data-shell="sidebar"]:not(.phone)::before{
+  background:#131a24;border-color:rgba(255,255,255,.12);color:#94a3b8;box-shadow:none;
+}
+@media(max-width:600px){
+  #canvas[data-shell="sidebar"]:not(.phone){grid-template-columns:minmax(0,1fr)}
+  #canvas[data-shell="sidebar"]:not(.phone)>*{grid-column:1}
+  #canvas[data-shell="sidebar"]:not(.phone)::before{grid-row:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 10px}
+}
+#canvas[data-material="clean"] .block{border-radius:10px;border:1px solid var(--line);box-shadow:none}
+#canvas[data-material="editorial"] .block{border-radius:2px;border:0;border-top:2px solid #0f172a;border-bottom:1px solid var(--line);box-shadow:none;padding:16px 14px}
+#canvas[data-material="editorial"] .block strong{font-family:Georgia,'Times New Roman',serif;letter-spacing:.01em}
+#canvas.is-dark[data-material="editorial"] .block{border-top-color:#e2e8f0;border-bottom-color:rgba(255,255,255,.16)}
+#canvas[data-material="hud"] .block{border-radius:2px;border:1px solid #0d9488;box-shadow:inset 0 0 0 1px rgba(13,148,136,.16)}
+#canvas[data-material="hud"] .block strong{font-family:ui-monospace,SFMono-Regular,monospace;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+#canvas.is-dark[data-material="hud"] .block{border-color:rgba(245,158,11,.68);box-shadow:inset 0 0 0 1px rgba(245,158,11,.22)}
+#canvas[data-material="ink"] .block{border-radius:11px;border:2px solid #0f172a;box-shadow:3px 3px 0 #0f172a}
+#canvas.is-dark[data-material="ink"] .block{border-color:#e2e8f0;box-shadow:3px 3px 0 rgba(226,232,240,.85)}
+#canvas[data-material="glass"]{
+  background:radial-gradient(circle at 12% 14%,rgba(99,102,241,.22),transparent 42%),radial-gradient(circle at 88% 76%,rgba(20,184,166,.20),transparent 45%),#e2e8f0;
+  border-radius:12px;padding:10px;
+}
+#canvas.is-dark[data-material="glass"]{
+  background:radial-gradient(circle at 12% 14%,rgba(139,92,246,.28),transparent 42%),radial-gradient(circle at 88% 76%,rgba(6,182,212,.22),transparent 45%),#0b0f17;
+}
+#canvas[data-material="glass"] .block{
+  background:rgba(255,255,255,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.78);border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.08);
+}
+#canvas.is-dark[data-material="glass"] .block{
+  background:rgba(20,27,40,.58);border-color:rgba(255,255,255,.16);box-shadow:0 10px 26px rgba(0,0,0,.32);
+}
+#canvas[data-footer="compact-bar"]::after,#canvas[data-footer="editorial-band"]::after{
+  display:block;font:600 11px/1.4 ui-monospace,SFMono-Regular,monospace;color:#64748b;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.75);
+}
+#canvas[data-shell="sidebar"]:not(.phone)[data-footer]::after{grid-column:2}
+#canvas[data-footer="compact-bar"]::after{content:'FOOTER · compact-bar  |  Guides · Items · Codes · © 2026';border-top:2px solid #0d9488}
+#canvas[data-footer="editorial-band"]::after{content:'FOOTER · editorial-band  |  Brand Summary · Directory Columns · Legal';border-top:2px solid #0f172a;padding:13px 12px}
+#canvas.is-dark[data-footer]::after{background:rgba(19,26,36,.82);color:#94a3b8;border-color:rgba(255,255,255,.12)}
+#canvas.is-dark[data-footer="editorial-band"]::after{border-top-color:#e2e8f0}
 </style>
 <header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><a href="module-catalog.html" style="color:#c5efe6;font-size:13px;font-weight:700;text-decoration:none;padding:7px 10px">模组目录 ↗</a><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
 <main>
@@ -102,15 +152,22 @@ section>.row,section p{background:#f1f5f9}
     <label>极性<select id="sdPolarity"><option value="">默认</option><option value="dark">dark 深色</option><option value="light">light 浅色</option></select></label>
     <label>Hero 首屏<select id="sdHero"><option value="">默认</option><option value="split">split</option><option value="panorama">panorama</option><option value="dispatch">dispatch</option><option value="telemetry-split">telemetry-split</option><option value="tool-split">tool-split</option><option value="wiki-rail">wiki-rail</option><option value="banner-patch">banner-patch</option><option value="search-season">search-season</option><option value="wash-kpi">wash-kpi</option><option value="comic-split">comic-split</option></select></label>
     <label>字体配对<select id="sdFont"><option value="">默认</option><option value="default">default</option><option value="tactical">tactical</option><option value="dark-fantasy">dark-fantasy</option><option value="cozy-rounded">cozy-rounded</option><option value="comic-pop">comic-pop</option><option value="clean-mono">clean-mono</option></select></label>
-    <label>顶栏变体<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option></select></label>
-    <label>配色色阶<select id="sdPalette"><option value="">未指定</option><option value="default">default</option><option value="amber">amber</option><option value="blue">blue</option><option value="cyan">cyan</option><option value="gold">gold</option><option value="green">green</option><option value="indigo">indigo</option><option value="jade">jade</option><option value="orange">orange</option><option value="purple">purple</option><option value="red">red</option><option value="slate">slate</option><option value="teal">teal</option><option value="violet">violet</option></select></label>
+    <label>顶栏 / 外壳<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option><option value="sidebar-rail">sidebar-rail</option></select></label>
+    <label>材质皮肤<select id="sdMaterial"><option value="">默认</option><option value="clean">clean</option><option value="editorial">editorial</option><option value="hud">hud</option><option value="ink">ink</option><option value="glass">glass</option></select></label>
+    <label>页脚样式<select id="sdFooter"><option value="">默认</option><option value="default">default</option><option value="compact-bar">compact-bar</option><option value="editorial-band">editorial-band</option></select></label>
+    <label>文章页<select id="sdArticle"><option value="">默认</option><option value="default">default</option><option value="right-rail">right-rail</option><option value="wiki-rail">wiki-rail</option><option value="hero-banner">hero-banner</option><option value="db-dossier">db-dossier</option></select></label>
+    <label>配色色阶<select id="sdPalette"><option value="">未指定</option><option value="default">default</option><option value="amber">amber</option><option value="blue">blue</option><option value="crimson">crimson</option><option value="cyan">cyan</option><option value="gold">gold</option><option value="green">green</option><option value="indigo">indigo</option><option value="jade">jade</option><option value="orange">orange</option><option value="purple">purple</option><option value="red">red</option><option value="slate">slate</option><option value="teal">teal</option><option value="violet">violet</option></select></label>
   </div>
   <div class="recipeRow" id="recipeBar">
     <small style="align-self:center;margin-right:4px">快捷风格：</small>
-    <button type="button" data-preset="tactical">战术暗黑 DB</button>
-    <button type="button" data-preset="field">图鉴暖白</button>
+    <button type="button" data-preset="sidebarHud">侧栏 HUD DB</button>
+    <button type="button" data-preset="sidebarGlass">侧栏毛玻璃</button>
+    <button type="button" data-preset="sidebarWiki">侧栏浅色百科</button>
+    <button type="button" data-preset="field">社论暖白</button>
     <button type="button" data-preset="fantasy">暗黑奇幻</button>
-    <button type="button" data-preset="cozy">轻快休闲</button>
+    <button type="button" data-preset="cozy">卡通描边</button>
+    <button type="button" data-preset="glassLoot">毛玻璃刷宝</button>
+    <button type="button" data-preset="minimal">极简无框</button>
   </div>
 </details>
 <div id="sources">
@@ -139,6 +196,7 @@ const surfaces = ['base','subtle','elevated','contrast','accent-tint'];
 const allHeroes = ['split','panorama','dispatch','telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
 const allPolarities = ['dark','light'];
 const allFonts = ['default','tactical','dark-fantasy','cozy-rounded','comic-pop','clean-mono'];
+const allMaterials = ['clean','editorial','hud','ink','glass'];
 const allProfiles = ['classic','field','tactical'];
 const allPalettes = ['default','gray','mauve','slate','sage','olive','sand','tomato','red','ruby','crimson','pink','plum','purple','violet','iris','indigo','blue','cyan','teal','jade','green','grass','brown','sky','mint','lime','yellow','amber','orange','gold'];
 let extraDesign = {};
@@ -162,7 +220,7 @@ function validateImport(data) {
   const identity=data.gameIdentity;
   if (identity!==undefined) {
     if (!identity || typeof identity!=='object' || Array.isArray(identity)) return 'gameIdentity 须为对象。';
-    const choices={hero:allHeroes,polarity:allPolarities,fontPair:allFonts,texture:['none','contours','blueprint','halftone'],lettering:['poster','arcade','gothic','playful']};
+    const choices={hero:allHeroes,polarity:allPolarities,fontPair:allFonts,material:allMaterials,texture:['none','contours','blueprint','halftone'],lettering:['poster','arcade','gothic','playful']};
     for (const [key,value] of Object.entries(identity)) {
       const valid=key==='emblem' ? typeof value==='string' && /^\/images\/[a-zA-Z0-9_/-]+\.(svg|webp|png|avif)$/.test(value)
         : Object.hasOwn(choices,key) && choices[key].includes(value);
@@ -345,9 +403,14 @@ function preview() {
   const error=validate(modules);
   $('error').textContent=error;
   $('save').disabled=!!error;
+  const canvas=$('canvas');
+  if (gameIdentity?.material) canvas.dataset.material=gameIdentity.material; else delete canvas.dataset.material;
+  if (extraDesign.widgetDesign?.components?.SiteHeader==='sidebar-rail') canvas.dataset.shell='sidebar'; else delete canvas.dataset.shell;
+  const footerVariant=extraDesign.widgetDesign?.components?.SiteFooter;
+  if (footerVariant==='compact-bar' || footerVariant==='editorial-band') canvas.dataset.footer=footerVariant; else delete canvas.dataset.footer;
   const hero=make('div',undefined,'hero');
   const heroType=gameIdentity?.hero||'split';
-  const palColors={amber:'#f59e0b',gold:'#d4a756',jade:'#10b981',teal:'#14b8a6',blue:'#3b82f6',indigo:'#6366f1',orange:'#f97316',red:'#ef4444',violet:'#8b5cf6',purple:'#a855f7',cyan:'#06b6d4',green:'#22c55e',slate:'#64748b'};
+  const palColors={amber:'#f59e0b',gold:'#d4a756',jade:'#10b981',teal:'#14b8a6',blue:'#3b82f6',indigo:'#6366f1',orange:'#f97316',red:'#ef4444',crimson:'#e93d82',violet:'#8b5cf6',purple:'#a855f7',cyan:'#06b6d4',green:'#22c55e',slate:'#64748b'};
   const acc=palColors[extraDesign.palette]||(gameIdentity?.polarity==='dark'?'#f59e0b':'#14b8a6');
   hero.style.setProperty('--accent',acc);
   if (gameIdentity?.polarity==='dark') hero.style.background='linear-gradient(120deg,#0f141c 56%,color-mix(in srgb,'+acc+' 28%,#0f141c))';
@@ -569,26 +632,37 @@ function syncSitePanel() {
   $('sdProfile').value = extraDesign.designProfile || '';
   $('sdPalette').value = extraDesign.palette || '';
   $('sdHeader').value = extraDesign.widgetDesign?.components?.SiteHeader || '';
+  $('sdFooter').value = extraDesign.widgetDesign?.components?.SiteFooter || '';
+  $('sdArticle').value = extraDesign.widgetDesign?.layouts?.article || '';
   $('sdHero').value = gameIdentity?.hero || '';
   $('sdPolarity').value = gameIdentity?.polarity || '';
   $('sdFont').value = gameIdentity?.fontPair || '';
+  $('sdMaterial').value = gameIdentity?.material || '';
   $('canvas').classList.toggle('is-dark', gameIdentity?.polarity === 'dark');
 }
-for (const id of ['sdProfile','sdPalette','sdHeader','sdHero','sdPolarity','sdFont']) {
+for (const id of ['sdProfile','sdPalette','sdHeader','sdFooter','sdArticle','sdHero','sdPolarity','sdFont','sdMaterial']) {
   const el = $(id);
   if (!el) continue;
   el.onchange = () => {
     if (id === 'sdProfile') { if (el.value) extraDesign.designProfile = el.value; else delete extraDesign.designProfile; }
     if (id === 'sdPalette') { if (el.value) extraDesign.palette = el.value; else delete extraDesign.palette; }
-    if (id === 'sdHeader') {
+    if (id === 'sdHeader' || id === 'sdFooter') {
+      const key = id === 'sdHeader' ? 'SiteHeader' : 'SiteFooter';
       const wd = {...(extraDesign.widgetDesign||{})};
       const comps = {...(wd.components||{})};
-      if (el.value) comps.SiteHeader = el.value; else delete comps.SiteHeader;
+      if (el.value) comps[key] = el.value; else delete comps[key];
       if (Object.keys(comps).length) wd.components = comps; else delete wd.components;
       if (Object.keys(wd).length) extraDesign.widgetDesign = wd; else delete extraDesign.widgetDesign;
     }
-    if (['sdHero','sdPolarity','sdFont'].includes(id)) {
-      const key = id === 'sdHero' ? 'hero' : id === 'sdPolarity' ? 'polarity' : 'fontPair';
+    if (id === 'sdArticle') {
+      const wd = {...(extraDesign.widgetDesign||{})};
+      const layoutsCfg = {...(wd.layouts||{})};
+      if (el.value) layoutsCfg.article = el.value; else delete layoutsCfg.article;
+      if (Object.keys(layoutsCfg).length) wd.layouts = layoutsCfg; else delete wd.layouts;
+      if (Object.keys(wd).length) extraDesign.widgetDesign = wd; else delete extraDesign.widgetDesign;
+    }
+    if (['sdHero','sdPolarity','sdFont','sdMaterial'].includes(id)) {
+      const key = id === 'sdHero' ? 'hero' : id === 'sdPolarity' ? 'polarity' : id === 'sdFont' ? 'fontPair' : 'material';
       const nextId = {...(gameIdentity||{})};
       if (el.value) nextId[key] = el.value; else delete nextId[key];
       gameIdentity = Object.keys(nextId).length ? nextId : undefined;
@@ -597,10 +671,14 @@ for (const id of ['sdProfile','sdPalette','sdHeader','sdHero','sdPolarity','sdFo
   };
 }
 const stylePresets = {
-  tactical: {designProfile:'tactical',palette:'amber',widgetDesign:{layouts:{category:'db-catalog',article:'wiki-rail'},components:{SiteHeader:'glass-bar',QuickStart:'panel'}},gameIdentity:{hero:'telemetry-split',polarity:'dark',fontPair:'tactical'}},
-  field: {designProfile:'field',palette:'jade',widgetDesign:{layouts:{category:'rows',article:'right-rail'},components:{SiteHeader:'glass-bar',ArticleCover:'framed',TableOfContents:'panel'}},gameIdentity:{hero:'panorama',texture:'contours',lettering:'gothic',polarity:'light',fontPair:'dark-fantasy'}},
-  fantasy: {designProfile:'field',palette:'gold',widgetDesign:{layouts:{category:'rows',article:'wiki-rail'},components:{SiteHeader:'glass-bar',ArticleCover:'framed'}},gameIdentity:{hero:'banner-patch',polarity:'dark',fontPair:'dark-fantasy'}},
-  cozy: {designProfile:'classic',palette:'orange',widgetDesign:{layouts:{category:'db-catalog',article:'right-rail'},components:{SiteHeader:'ink-brand'}},gameIdentity:{hero:'comic-split',polarity:'light',fontPair:'comic-pop'}},
+  sidebarHud: {designProfile:'tactical',palette:'amber',widgetDesign:{layouts:{category:'db-catalog',article:'db-dossier'},components:{SiteHeader:'sidebar-rail',SiteFooter:'compact-bar',QuickStart:'panel'}},gameIdentity:{hero:'telemetry-split',material:'hud',polarity:'dark',fontPair:'tactical'}},
+  sidebarGlass: {designProfile:'tactical',palette:'cyan',widgetDesign:{layouts:{category:'db-catalog',article:'wiki-rail'},components:{SiteHeader:'sidebar-rail',SiteFooter:'compact-bar'}},gameIdentity:{hero:'search-season',material:'glass',polarity:'dark',fontPair:'clean-mono'}},
+  sidebarWiki: {designProfile:'classic',palette:'indigo',widgetDesign:{layouts:{category:'db-catalog',article:'wiki-rail'},components:{SiteHeader:'sidebar-rail',SiteFooter:'compact-bar'}},gameIdentity:{hero:'wiki-rail',material:'clean',polarity:'light',fontPair:'clean-mono'}},
+  field: {designProfile:'field',palette:'jade',widgetDesign:{layouts:{category:'rows',article:'right-rail'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band',ArticleCover:'framed',TableOfContents:'panel'}},gameIdentity:{hero:'panorama',material:'editorial',texture:'contours',lettering:'gothic',polarity:'light',fontPair:'dark-fantasy'}},
+  fantasy: {designProfile:'field',palette:'gold',widgetDesign:{layouts:{category:'rows',article:'hero-banner'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band',ArticleCover:'framed'}},gameIdentity:{hero:'banner-patch',material:'editorial',polarity:'dark',fontPair:'dark-fantasy'}},
+  cozy: {designProfile:'classic',palette:'orange',widgetDesign:{layouts:{category:'db-catalog',article:'right-rail'},components:{SiteHeader:'ink-brand',SiteFooter:'compact-bar'}},gameIdentity:{hero:'comic-split',material:'ink',polarity:'light',fontPair:'comic-pop'}},
+  glassLoot: {designProfile:'field',palette:'violet',widgetDesign:{layouts:{category:'db-catalog',article:'db-dossier'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band'}},gameIdentity:{hero:'wiki-rail',material:'glass',polarity:'dark',fontPair:'clean-mono'}},
+  minimal: {designProfile:'field',palette:'slate',widgetDesign:{layouts:{category:'rows',article:'right-rail'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band'}},gameIdentity:{hero:'wash-kpi',material:'editorial',polarity:'light',fontPair:'clean-mono'}},
 };
 document.querySelectorAll('[data-preset]').forEach(btn=>{
   btn.onclick=()=>{
