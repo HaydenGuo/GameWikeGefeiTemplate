@@ -28,3 +28,11 @@
 ## 来源与许可
 
 参考 [Starlight 组件默认值表](https://github.com/withastro/starlight/blob/38ba094af1d8ce0568a3c4ebe75d30bb953e251b/packages/starlight/src/schemas/components.ts) 和 [页面组件入口](https://github.com/withastro/starlight/blob/38ba094af1d8ce0568a3c4ebe75d30bb953e251b/packages/starlight/src/components/Page.astro)，[MIT，Astro contributors](https://github.com/withastro/starlight/blob/38ba094af1d8ce0568a3c4ebe75d30bb953e251b/LICENSE)。仅借鉴具名覆盖与默认实现的分离方式；本项目使用固定变体和本地静态导入，未复制上游代码或引入其依赖、样式及素材。既有组件来源见 [组件清单](component-sources.md)。
+
+
+## 1.4.0 扩展：顶栏与数据库/Wiki 内页变体（源自 9 站实抓拆解）
+
+- **顶栏组件 `components.SiteHeader`**：`glass-bar`（自适应深/浅磨砂吸顶+搜索）、`compact-db`（54px 高密度工具顶栏）、`ink-brand`（主题实色描边栏）。
+- **分类页布局 `layouts.category`**：新增 `db-catalog`（带数量胶囊 Tab、筛选输入、卡片/表格双视图切换，SSR 链接全保留）。
+- **详情页布局 `layouts.article`**：新增 `wiki-rail`（右侧常驻折叠 Wiki 分类目录树 + Sticky TOC）。
+- **可视化画廊**：「看着调用」请直接打开 [docs/module-gallery.html](module-gallery.html) 与升级后的 [docs/home-composer.html](home-composer.html)。

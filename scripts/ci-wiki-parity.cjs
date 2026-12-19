@@ -185,13 +185,23 @@ async function main() {
           const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
           try {
             await checkPage(page, origin(port) + route, expected);
-            assert.equal(await page.locator('html').getAttribute('data-palette'), expected === 'field' ? 'jade' : expected === 'tactical' ? 'blue' : 'default');
-            const selected = expected === 'field' ? ({'/bosses/':['rows','ArticleCover:framed'],'/bosses/emberfang/':['right-rail','TableOfContents:panel']})[route] : expected && route === '/' ? ['stacked','QuickStart:panel'] : null;
+            assert.equal(await page.locator('html').getAttribute('data-palette'), expected === 'field' ? 'jade' : expected === 'tactical' ? 'amber' : 'default');
+            if (expected) {
+              assert.equal(await page.locator('html').getAttribute('data-polarity'), expected === 'field' ? 'light' : 'dark');
+              assert.ok(await page.locator('[data-widget="SiteHeader:glass-bar"]').count(), 'SiteHeader glass-bar missing');
+            }
+            const selected = expected === 'field' ? ({'/bosses/':['rows','ArticleCover:framed'],'/bosses/emberfang/':['right-rail','TableOfContents:panel']})[route] : expected === 'tactical' ? ({'/':['stacked','QuickStart:panel'],'/bosses/':['db-catalog','SiteHeader:glass-bar'],'/bosses/emberfang/':['wiki-rail','SiteHeader:glass-bar']})[route] : null;
             if (selected) {
               assert.ok(await page.locator(`[data-widget-layout="${selected[0]}"]`).count(),`Layout missing ${route}`);
               assert.ok(await page.locator(`[data-widget="${selected[1]}"]`).count(),`Override missing ${route}`);
             } else if (!expected) assert.equal(await page.locator('[data-widget-layout],[data-widget]').count(),0);
-            if (route === '/') await verifyComposition(page,expected,width,label);
+            if (route === '/') {
+              await verifyComposition(page,expected,width,label);
+              if (expected === 'tactical' && width === 1440) {
+                const heroCols = await page.locator('.home-hero-section[data-widget-layout="stacked"] > .grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+                assert.equal(heroCols, 1, 'stacked hero must remain 1-column at 1440px');
+              }
+            }
           }
           finally { await page.close(); }
         }

@@ -29,8 +29,15 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 .overlay .sample,.feature .sample:first-child{position:relative;isolation:isolate;justify-content:end;background:#142638;color:white;min-height:145px}
 .overlay .sample img,.feature .sample:first-child img{position:absolute;inset:0;height:100%;z-index:-1;opacity:.36}
 .overlay .sample small,.feature .sample:first-child small{color:white}
+#canvas.is-dark{background:#0f1216;border-radius:12px;padding:10px;color:#edf2f7}
+#canvas.is-dark .block{background:#151b23;border-color:rgba(255,255,255,.12);color:#edf2f7}
+#canvas.is-dark .block small{color:#94a3b8}
+#canvas.is-dark .tiles i{background:#1f2937}
+.block[data-surface="subtle"]{background:#eef1f5}.block[data-surface="elevated"]{box-shadow:0 6px 18px rgba(0,0,0,.08)}.block[data-surface="contrast"]{background:#10141c;color:#edf2f7;border-color:#263042}.block[data-surface="contrast"] small{color:#94a3b8}.block[data-surface="accent-tint"]{background:#e6f6f2;border-color:#34978b}
+.bento i:first-child{grid-column:span 2;grid-row:span 2;height:95px}.stat-grid i{height:38px;border-top:2px solid #0e726b}.badge-feed i{height:22px;border-left:4px solid #0e726b;background:#e7eef3}
+.sitePanel{padding:10px;background:white;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;display:grid;gap:6px}.sitePanel summary{cursor:pointer;font-weight:700;font-size:13px}.siteGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px}.siteGrid label{margin:0;font-size:11px}
 </style>
-<header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
+<header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><a href="module-gallery.html" style="color:#c5efe6;font-size:13px;font-weight:700;text-decoration:none;padding:7px 10px">模组画廊 ↗</a><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
 <main>
 <aside>
 <div class="row"><h2>模块顺序</h2><small class="push" id="count"></small></div>
@@ -45,6 +52,14 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
     <label>可选：构建根目录（仅按路径读取封面）<input id="assets" type="file" webkitdirectory multiple></label>
     <button id="clearData">清除样本</button>
   </details>
+  <details id="siteDesign" class="sitePanel"><summary>整站外观与极性（选填 · 完整往返导出）</summary><div class="siteGrid">
+    <label>外观档案<select id="sdProfile"><option value="">未指定</option><option value="classic">classic</option><option value="field">field</option><option value="tactical">tactical</option></select></label>
+    <label>极性<select id="sdPolarity"><option value="">默认</option><option value="dark">dark 深色</option><option value="light">light 浅色</option></select></label>
+    <label>Hero 首屏<select id="sdHero"><option value="">默认</option><option value="split">split</option><option value="panorama">panorama</option><option value="dispatch">dispatch</option><option value="telemetry-split">telemetry-split</option><option value="tool-split">tool-split</option><option value="wiki-rail">wiki-rail</option><option value="banner-patch">banner-patch</option><option value="search-season">search-season</option><option value="wash-kpi">wash-kpi</option><option value="comic-split">comic-split</option></select></label>
+    <label>字体配对<select id="sdFont"><option value="">默认</option><option value="default">default</option><option value="tactical">tactical</option><option value="dark-fantasy">dark-fantasy</option><option value="cozy-rounded">cozy-rounded</option><option value="comic-pop">comic-pop</option><option value="clean-mono">clean-mono</option></select></label>
+    <label>顶栏变体<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option></select></label>
+    <label>配色色阶<select id="sdPalette"><option value="">未指定</option><option value="default">default</option><option value="amber">amber</option><option value="blue">blue</option><option value="cyan">cyan</option><option value="gold">gold</option><option value="green">green</option><option value="indigo">indigo</option><option value="jade">jade</option><option value="orange">orange</option><option value="purple">purple</option><option value="red">red</option><option value="slate">slate</option><option value="teal">teal</option><option value="violet">violet</option></select></label>
+  </div></details>
   <output id="notice" role="status">未导入数据，以下仅为容量占位。</output>
   <small>只预览首页文章样本，不代表全站或实站样式。首屏与单例为示意，手机单列。刷新前逐一导出。</small>
 </div><div id="canvas"></div></section>
@@ -58,8 +73,16 @@ body .dragging{cursor:grabbing;box-shadow:0 6px 18px #13263833}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam'};
-const layouts = {grid:'网格',list:'列表',feature:'焦点',compact:'紧凑',timeline:'时间线',overlay:'叠图',poster:'海报'};
+const moduleSingles = ['kpi-bar','directory-rows','rank-split','tier-lanes','codes-snapshot','roadmap-steps','quick-facts','flagship-fan','rarity-strip','patch-banner','portal-cards'];
+const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam','kpi-bar':'KPI 统计栏','directory-rows':'数据库目录行','rank-split':'双栏榜单排行','tier-lanes':'S/A/B/C 分级泳道','codes-snapshot':'兑换码快照','roadmap-steps':'新手路线图','quick-facts':'快速档案格','flagship-fan':'旗舰展示架','rarity-strip':'稀有度跳转条','patch-banner':'版本更新横幅','portal-cards':'分类入口宫格'};
+const surfaces = ['base','subtle','elevated','contrast','accent-tint'];
+const allHeroes = ['split','panorama','dispatch','telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
+const allPolarities = ['dark','light'];
+const allFonts = ['default','tactical','dark-fantasy','cozy-rounded','comic-pop','clean-mono'];
+const allProfiles = ['classic','field','tactical'];
+const allPalettes = ['default','gray','mauve','slate','sage','olive','sand','tomato','red','ruby','crimson','pink','plum','purple','violet','iris','indigo','blue','cyan','teal','jade','green','grass','brown','sky','mint','lime','yellow','amber','orange','gold'];
+let extraDesign = {};
+const layouts = {grid:'网格',list:'列表',feature:'焦点',compact:'紧凑',timeline:'时间线',overlay:'叠图',poster:'海报',bento:'Bento 拼版','stat-grid':'数据卡墙','badge-feed':'徽标更新流'};
 const repeatable = type => ['recent','category','picks'].includes(type);
 const numberFields = {columns:6,rows:10,offset:500};
 let modules = [{type:'start'},{type:'recent',id:'recent-1',layout:'grid',columns:3,rows:4},{type:'editorial'}];
@@ -69,18 +92,24 @@ let gameIdentity;
 function validateImport(data) {
   if (Array.isArray(data)) return validate(data);
   if (!data || typeof data !== 'object') return '请输入模块数组或首页配置对象。';
-  const extra=Object.keys(data).filter(k=>!['homeModules','gameIdentity'].includes(k));
+  const extra=Object.keys(data).filter(k=>!['homeModules','gameIdentity','designProfile','palette','widgetDesign'].includes(k));
   if (extra.length) return '不支持的顶层字段：'+JSON.stringify(extra)+'。请仅导入首页配置，原编排未更改。';
+  if (data.designProfile!==undefined && !allProfiles.includes(data.designProfile)) return 'designProfile 取值不受支持。';
+  if (data.palette!==undefined && !allPalettes.includes(data.palette)) return 'palette 取值不受支持。';
+  if (data.widgetDesign!==undefined) {
+    if (!data.widgetDesign || typeof data.widgetDesign!=='object' || Array.isArray(data.widgetDesign)) return 'widgetDesign 须为对象。';
+  }
   const identity=data.gameIdentity;
   if (identity!==undefined) {
     if (!identity || typeof identity!=='object' || Array.isArray(identity)) return 'gameIdentity 须为对象。';
-    const choices={hero:['split','panorama','dispatch'],texture:['none','contours','blueprint','halftone'],lettering:['poster','arcade','gothic','playful']};
+    const choices={hero:allHeroes,polarity:allPolarities,fontPair:allFonts,texture:['none','contours','blueprint','halftone'],lettering:['poster','arcade','gothic','playful']};
     for (const [key,value] of Object.entries(identity)) {
       const valid=key==='emblem' ? typeof value==='string' && /^\/images\/[a-zA-Z0-9_/-]+\.(svg|webp|png|avif)$/.test(value)
         : Object.hasOwn(choices,key) && choices[key].includes(value);
       if (!valid) return 'gameIdentity.'+key+' 字段或取值不受支持。';
     }
   }
+  if (data.homeModules===undefined && Object.keys(data).some(k=>k!=='homeModules')) return '';
   return validate(data.homeModules);
 }
 function validate(items) {
@@ -90,8 +119,9 @@ function validate(items) {
     const at = '第 '+(i+1)+' 项：';
     if (!m || typeof m.type!=='string' || !Object.hasOwn(names,m.type)) return at+'未知模块类型。';
     const many = repeatable(m.type);
-    const keys = many ? ['type','id','layout','columns','rows','offset','title',...(m.type==='category'?['category']:m.type==='picks'?['paths']:[])] : ['type'];
+    const keys = many ? ['type','id','layout','columns','rows','offset','title','surface',...(m.type==='category'?['category']:m.type==='picks'?['paths']:[])] : (moduleSingles.includes(m.type) ? ['type','surface','title'] : ['type','surface']);
     if (Object.keys(m).some(k=>!keys.includes(k))) return at+'含不支持的字段。';
+    if (m.surface!==undefined && !surfaces.includes(m.surface)) return at+'surface 无效。';
     if (!many) {
       if (singles.has(m.type)) return at+names[m.type]+'只能出现一次。';
       singles.add(m.type);
@@ -370,7 +400,7 @@ function openJSON(readOnly) {
   $('heading').textContent=readOnly?'导出首页配置':'导入首页配置';
   $('help').textContent=readOnly?'导出 homeModules 及已导入的 gameIdentity。请合并到原配置，勿覆盖整个文件。':'粘贴模块数组或含 homeModules 的对象。仅允许附带 gameIdentity，原样保留、不参与示意。未提供时保留当前身份；传 {} 作为 gameIdentity 可清空其设置。';
   $('json').readOnly=readOnly;
-  $('json').value=readOnly?JSON.stringify({homeModules:modules,gameIdentity},null,2):'';
+  $('json').value=readOnly?JSON.stringify({...extraDesign,homeModules:modules,gameIdentity},null,2):'';
   $('apply').hidden=readOnly;
   $('copy').hidden=$('download').hidden=!readOnly;
   $('feedback').textContent='';
@@ -387,8 +417,16 @@ $('apply').onclick=()=>{
   const error=validateImport(data);
   if (error) { $('feedback').textContent=error; return; }
   if (Object.hasOwn(data,'gameIdentity')) gameIdentity=data.gameIdentity;
+  if (!Array.isArray(data)) {
+    const nextExtra={...extraDesign};
+    for (const k of ['designProfile','palette','widgetDesign']) {
+      if (Object.hasOwn(data,k)) { if (data[k]===undefined) delete nextExtra[k]; else nextExtra[k]=data[k]; }
+    }
+    extraDesign=nextExtra;
+  }
+  syncSitePanel();
   showIdentity();
-  modules=items;
+  if (items!==undefined) modules=items;
   dialog.close(); select(0);
 };
 $('copy').onclick=async()=>{
@@ -415,6 +453,39 @@ if (window.Sortable) {
     onUpdate({oldIndex,newIndex}) { move(oldIndex,newIndex); }
   });
 }
+function syncSitePanel() {
+  if (!$('sdProfile')) return;
+  $('sdProfile').value = extraDesign.designProfile || '';
+  $('sdPalette').value = extraDesign.palette || '';
+  $('sdHeader').value = extraDesign.widgetDesign?.components?.SiteHeader || '';
+  $('sdHero').value = gameIdentity?.hero || '';
+  $('sdPolarity').value = gameIdentity?.polarity || '';
+  $('sdFont').value = gameIdentity?.fontPair || '';
+  $('canvas').classList.toggle('is-dark', gameIdentity?.polarity === 'dark');
+}
+for (const id of ['sdProfile','sdPalette','sdHeader','sdHero','sdPolarity','sdFont']) {
+  const el = $(id);
+  if (!el) continue;
+  el.onchange = () => {
+    if (id === 'sdProfile') { if (el.value) extraDesign.designProfile = el.value; else delete extraDesign.designProfile; }
+    if (id === 'sdPalette') { if (el.value) extraDesign.palette = el.value; else delete extraDesign.palette; }
+    if (id === 'sdHeader') {
+      const wd = {...(extraDesign.widgetDesign||{})};
+      const comps = {...(wd.components||{})};
+      if (el.value) comps.SiteHeader = el.value; else delete comps.SiteHeader;
+      if (Object.keys(comps).length) wd.components = comps; else delete wd.components;
+      if (Object.keys(wd).length) extraDesign.widgetDesign = wd; else delete extraDesign.widgetDesign;
+    }
+    if (['sdHero','sdPolarity','sdFont'].includes(id)) {
+      const key = id === 'sdHero' ? 'hero' : id === 'sdPolarity' ? 'polarity' : 'fontPair';
+      const nextId = {...(gameIdentity||{})};
+      if (el.value) nextId[key] = el.value; else delete nextId[key];
+      gameIdentity = Object.keys(nextId).length ? nextId : undefined;
+    }
+    syncSitePanel(); showIdentity();
+  };
+}
+syncSitePanel();
 render();
 </script>
 </html>

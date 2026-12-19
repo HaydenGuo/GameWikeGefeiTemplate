@@ -408,3 +408,36 @@ import FieldIndex from '~/components/mdx/FieldIndex.astro'
 - layout：grid/list/feature/compact/timeline。标题按各语言 home.moduleTitles[id]、模块title、默认标题依次取值；核对各语言手选路径、分类都能命中。空分类与空手选不显示。
 - gameIdentity 可选 hero split/panorama/dispatch，texture none/contours/blueprint/halftone，lettering poster/arcade/gothic/playful，emblem 为自有 `/images/` 下 svg/webp/png/avif。
 - 攻略组件见 [配方与清单](task-tools.md)、[地图与配装](atlas-loadout.md)。键盘、无脚本、真实图片、窄屏及迁移导出分别验收。
+
+### 一次配置外观、极性、顶栏、Hero 与可自由组合模组（1.4.0）
+
+先打开离线可视化画廊 [docs/module-gallery.html](module-gallery.html) 选定组件，再在 [docs/home-composer.html](home-composer.html) 编排并导出完整片段，合入新站 `site-brief.json` 顶层（先 dry-run；已有老站不要重新初始化）：
+
+```json
+{
+  "designProfile": "tactical",
+  "palette": "amber",
+  "widgetDesign": {
+    "layouts": { "category": "db-catalog", "article": "wiki-rail" },
+    "components": { "SiteHeader": "glass-bar" }
+  },
+  "gameIdentity": {
+    "hero": "telemetry-split",
+    "polarity": "dark",
+    "fontPair": "tactical",
+    "texture": "blueprint"
+  },
+  "homeModules": [
+    { "type": "kpi-bar", "surface": "subtle" },
+    { "type": "directory-rows" },
+    { "type": "recent", "id": "featured", "layout": "bento", "columns": 4, "rows": 1 },
+    { "type": "editorial" }
+  ]
+}
+```
+
+- **10 种文章架版式**：`grid / list / feature / compact / timeline / overlay / poster / bento / stat-grid / badge-feed`（已修复 `overlay` 过黑遮罩与 `poster` 裸图问题）。
+- **10 种 Hero 首屏**：`split / panorama / dispatch / telemetry-split / tool-split / wiki-rail / banner-patch / search-season / wash-kpi / comic-split`。
+- **19 种首页单例与功能块**：原有 8 个 + 新增 `kpi-bar / directory-rows / rank-split / tier-lanes / codes-snapshot / roadmap-steps / quick-facts / flagship-fan / rarity-strip / patch-banner / portal-cards`。
+- **语义说明**：`widgetDesign` 在 `site-brief` 中采用整对象替换（与 `homeModules` / `gameIdentity` 区分）。
+- 另见：[widget-registry.md](widget-registry.md) · [palettes.md](palettes.md) · [composer-preview.md](composer-preview.md) · [component-sources.md](component-sources.md) · [astrowind.md](astrowind.md)。

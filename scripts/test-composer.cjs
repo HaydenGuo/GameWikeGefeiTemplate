@@ -261,7 +261,28 @@ async function main() {
     await click('down');
     assert.deepEqual(await read(),initial);
     assert.deepEqual(errors,[]);
-    console.log('Home composer: Chromium checks passed');
+    // Verify new module round-trip with designProfile, palette, widgetDesign, polarity, fontPair
+    await page.reload();
+    const richDraft = {
+      designProfile: 'tactical',
+      palette: 'gold',
+      widgetDesign: { layouts: { category: 'db-catalog', article: 'wiki-rail' }, components: { SiteHeader: 'glass-bar' } },
+      gameIdentity: { hero: 'telemetry-split', polarity: 'dark', fontPair: 'tactical' },
+      homeModules: [{ type: 'kpi-bar', surface: 'subtle' }, { type: 'directory-rows' }, { type: 'recent', id: 'bento-1', layout: 'bento', columns: 4, rows: 1 }, { type: 'editorial' }],
+    };
+    await page.locator('#load').click();
+    await page.locator('#json').fill(JSON.stringify(richDraft));
+    await page.locator('#apply').click();
+    await page.locator('#save').click();
+    const roundTripped = JSON.parse(await page.locator('#json').inputValue());
+    assert.deepEqual(roundTripped, richDraft);
+    await page.locator('#close').click();
+    // Smoke-test docs/module-gallery.html
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../docs/module-gallery.html')).href);
+    assert.ok(await page.locator('.card').count() >= 35, 'module gallery should render >= 35 cards');
+    if (process.env.CI) await page.screenshot({path:'.gefei/parity/module-gallery.png'});
+    assert.deepEqual(errors,[]);
+    console.log('Home composer + module gallery: Chromium checks passed');
   } finally { await browser.close(); }
 }
 main().catch(error=>{ console.error(error); process.exitCode=1; });

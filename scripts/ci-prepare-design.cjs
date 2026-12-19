@@ -71,11 +71,37 @@ const recent = {type:'recent', id:'new', layout:'grid', columns:field?3:4, rows:
 const bosses = {type:'category', category:'bosses', title:'Boss dossiers', id:'bosses', layout:field?'feature':'list', columns:2, rows:2};
 const picks = {type:'picks',paths:['/guides/forging-guide/','/bosses/emberfang/'],title:'Editor picks',id:'picks',layout:field?'compact':'timeline',columns:2,rows:1};
 const gallery = {...picks, id:'spotlight', title:'Field notes',layout:field?'overlay':'poster',paths:['/bosses/emberfang/','/guides/forging-guide/']};
-fs.writeFileSync('src/config/palette.json',JSON.stringify({palette:field?'jade':'blue'}));
+fs.writeFileSync('src/config/palette.json',JSON.stringify({palette:field?'jade':'amber'}));
 fs.writeFileSync('src/config/widget-design.json',JSON.stringify(field ? {
-  layouts:{category:'rows',article:'right-rail'},components:{ArticleCover:'framed',TableOfContents:'panel'}
-} : {layouts:{home:'stacked'}, components:{QuickStart:'panel'}}));
-const modules = [{type:'steam'}, ...(field ? [recent,{type:'start'},bosses,picks] : [{type:'start'},picks,bosses,recent]),
+  layouts:{category:'rows',article:'right-rail'},
+  components:{SiteHeader:'glass-bar',ArticleCover:'framed',TableOfContents:'panel'}
+} : {
+  layouts:{home:'stacked',category:'db-catalog',article:'wiki-rail'},
+  components:{SiteHeader:'glass-bar',QuickStart:'panel'}
+}));
+const modules = [{type:'steam'},
+  ...(field
+    ? [{type:'kpi-bar',surface:'subtle'},{type:'directory-rows'},recent,{type:'start'},bosses,picks,{type:'roadmap-steps'},{type:'quick-facts'},{type:'patch-banner'}]
+    : [{type:'kpi-bar',surface:'subtle'},{type:'rank-split'},{type:'tier-lanes'},{type:'codes-snapshot'},{type:'start'},picks,bosses,recent,{type:'flagship-fan'},{type:'rarity-strip'},{type:'portal-cards'}]),
   {type:'recent',id:'older',title:'From the archive',layout:'timeline',columns:2,rows:2,offset:field?12:20},
   gallery, ...['decisions','showcase','editorial','popular','explore','closing'].map(type => ({type}))];
-fs.writeFileSync('src/config/home-composition.json',JSON.stringify({homeModules:modules,gameIdentity:{hero:field?'panorama':'dispatch',texture:field?'contours':'blueprint',lettering:field?'gothic':'poster'}}));
+fs.writeFileSync('src/config/home-composition.json',JSON.stringify({
+  homeModules:modules,
+  gameIdentity:{
+    hero:field?'panorama':'telemetry-split',
+    texture:field?'contours':'blueprint',
+    lettering:field?'gothic':'poster',
+    polarity:field?'light':'dark',
+    fontPair:field?'dark-fantasy':'tactical',
+  },
+}));
+fs.appendFileSync(file, `
+
+import StatBarsCard from '~/components/mdx/StatBarsCard.astro'
+import TierBoard from '~/components/mdx/TierBoard.astro'
+import QuickFactsGrid from '~/components/mdx/QuickFactsGrid.astro'
+
+<QuickFactsGrid title="Encounter Facts" facts={[{ label: 'Phase', value: '3 Phases' }, { label: 'Weakness', value: 'Frost' }, { label: 'Arena', value: 'Ash Keep' }]} />
+<StatBarsCard title="Emberfang Stats" badge="BOSS" stats={[{ label: 'HP', value: 90, max: 100 }, { label: 'FIRE', value: 85, max: 100 }, { label: 'SPEED', value: 62, max: 100 }]} />
+<TierBoard title="Counter Tiers" tiers={[{ tier: 'S', items: [{ name: 'Frost Potion' }] }, { tier: 'A', items: [{ name: 'Strafe Build' }] }]} />
+`);
