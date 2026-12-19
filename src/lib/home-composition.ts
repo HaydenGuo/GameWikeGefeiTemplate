@@ -1,0 +1,57 @@
+export const singles = ['steam','start','decisions','showcase','editorial','popular','explore','closing'] as const;
+export const layouts = ['grid','list','feature','compact','timeline'] as const;
+export type Feed = { type: 'recent'|'category'|'picks'; id: string; layout: typeof layouts[number]; columns: number; rows: number; title?: string; offset?: number; category?: string; paths?: string[] };
+export type Block = { type: typeof singles[number] } | Feed;
+export type Identity = { hero?: 'split'|'panorama'|'dispatch'; texture?: 'none'|'contours'|'blueprint'|'halftone'; lettering?: 'poster'|'arcade'|'gothic'|'playful'; emblem?: string };
+export type Composition = { homeModules?: Block[]; gameIdentity?: Identity };
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function check(value: unknown, reason: string): asserts value {
+  if (!value) throw new Error(`Home composition: ${reason}`);
+}
+function keys(obj: object, allowed: string[]) {
+  for (const key of Object.keys(obj)) check(allowed.includes(key), `unexpected ${key}`);
+}
+export function parseComposition(raw: unknown): Composition {
+  check(raw && typeof raw === 'object' && !Array.isArray(raw), 'expected object');
+  keys(raw, ['homeModules','gameIdentity']);
+  const { homeModules, gameIdentity: identity } = raw as Composition;
+  if (identity !== undefined) {
+    check(identity && typeof identity === 'object' && !Array.isArray(identity), 'gameIdentity');
+    keys(identity, ['hero','texture','lettering','emblem']);
+    if (identity.hero !== undefined) check(['split','panorama','dispatch'].includes(identity.hero), 'hero');
+    if (identity.texture !== undefined) check(['none','contours','blueprint','halftone'].includes(identity.texture), 'texture');
+    if (identity.lettering !== undefined) check(['poster','arcade','gothic','playful'].includes(identity.lettering), 'lettering');
+    if (identity.emblem !== undefined) check(typeof identity.emblem === 'string' && /^\/images\/[a-zA-Z0-9_/-]+\.(svg|webp|png|avif)$/.test(identity.emblem), 'emblem must be a local image');
+  }
+  if (homeModules === undefined) return raw as Composition;
+  check(Array.isArray(homeModules) && homeModules.length > 0 && homeModules.length <= 24, '1–24 blocks');
+  const seen = new Set<string>();
+  for (const block of homeModules) {
+    check(block && typeof block === 'object', 'invalid block');
+    if (singles.some(type => type === block.type)) {
+      keys(block, ['type']);
+      check(!seen.has(block.type), `duplicate ${block.type}`);
+      seen.add(block.type); continue;
+    }
+    const b = block as Feed;
+    check(['recent','category','picks'].includes(b.type), 'unknown feed');
+    keys(b, ['type','id','title','layout','columns','rows','offset', ...(b.type === 'category' ? ['category'] : b.type === 'picks' ? ['paths'] : [])]);
+    check(typeof b.id === 'string' && slug.test(b.id) && !seen.has('#'+b.id), 'invalid or duplicate feed id');
+    seen.add('#'+b.id);
+    check(layouts.includes(b.layout), 'layout');
+    check(Number.isInteger(b.columns) && b.columns >= 1 && b.columns <= 6 && Number.isInteger(b.rows) && b.rows >= 1 && b.rows <= 10, 'columns 1–6, rows 1–10');
+    if (b.offset !== undefined) check(Number.isInteger(b.offset) && b.offset >= 0 && b.offset <= 500, 'offset');
+    if (b.title !== undefined) check(typeof b.title === 'string' && b.title.trim(), 'title');
+    if (b.type === 'category') check(typeof b.category === 'string' && slug.test(b.category), 'category');
+    if (b.type === 'picks') check(Array.isArray(b.paths) && b.paths.length && b.paths.every(path => typeof path === 'string' && /^\/(?:[a-zA-Z0-9_-]+\/){2,}$/.test(path)) && new Set(b.paths).size === b.paths.length, 'unique local article paths');
+  }
+  check(seen.has('editorial') && homeModules.some(block => block.type === 'recent'), 'retain editorial and recent');
+  return raw as Composition;
+}
+export function selectArticles<T extends { path: string; category: string; updated: number }>(feed: Feed, pool: T[]): T[] {
+  const byPath = new Map(pool.map(entry => [entry.path, entry]));
+  const ordered = feed.type === 'picks' ? feed.paths!.flatMap(path => byPath.get(path) ?? []) :
+    pool.filter(entry => feed.type === 'recent' || entry.category === feed.category).sort((a,b) => b.updated - a.updated || a.path.localeCompare(b.path));
+  const offset = feed.offset ?? 0;
+  return ordered.slice(offset, offset + feed.columns * feed.rows);
+}

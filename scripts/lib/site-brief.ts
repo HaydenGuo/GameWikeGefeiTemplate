@@ -1,9 +1,10 @@
+import { parseComposition, type Composition } from '../../src/lib/home-composition';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { parseDesign, type WikiDesign } from '../../src/lib/wiki-design';
 
-export interface SiteBrief {
+export interface SiteBrief extends Composition {
   designProfile?: WikiDesign;
   gameName: string;
   shortName?: string;
@@ -48,6 +49,7 @@ export function briefToAnswers(
   brief: SiteBrief,
   { dryRun = false, keepContent = false, keepLanding = false }: { dryRun?: boolean; keepContent?: boolean; keepLanding?: boolean } = {},
 ): string[] {
+  parseComposition({ homeModules: brief?.homeModules, gameIdentity: brief?.gameIdentity });
   if (brief?.designProfile !== undefined) parseDesign(brief.designProfile);
   const gameName = String(brief?.gameName || '').trim();
   const domain = normalizeDomain(brief?.domain || '');
@@ -98,6 +100,17 @@ export function applyBriefExtras(
   brief: SiteBrief,
   { dryRun = false }: { dryRun?: boolean } = {},
 ): { updatedLocale: string | null; updatedPackageJson: boolean } {
+  if (brief.homeModules !== undefined || brief.gameIdentity !== undefined) {
+    const file = path.resolve(rootDir, 'src/config/home-composition.json');
+    const next = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+    if (brief.homeModules !== undefined) next.homeModules = brief.homeModules;
+    if (brief.gameIdentity !== undefined) next.gameIdentity = brief.gameIdentity;
+    parseComposition(next);
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+    }
+  }
   if (brief.designProfile !== undefined) {
     const profile = parseDesign(brief.designProfile);
     if (!dryRun) {

@@ -15,6 +15,9 @@
 // Astro/Vite when this package is installed from a private GitHub source.
 import '../../styles/globals.css';
 import { design } from '~/lib/wiki-design';
+import composition from '~/config/home-composition.json';
+import { parseComposition } from '~/lib/home-composition';
+const identity = parseComposition(composition).gameIdentity;
 import fieldStyle from '../../styles/field.css?raw';
 import tacticalStyle from '../../styles/tactical.css?raw';
 const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
@@ -144,7 +147,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
+<html lang={mainLocale} class="scroll-smooth" data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
