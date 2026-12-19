@@ -196,3 +196,37 @@ test('QuickLookupTable micro-tool survives splitDocument -> pure-engine import -
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('splitDocument preserves apostrophes inside double-quoted meta description', () => {
+  const html = `<!DOCTYPE html><html lang="en"><head>
+    <title>Artificer's Orb Guide</title>
+    <meta name="description" content="How Artificer's Orb and Tradition's Boon work in PoE2 1.0." />
+  </head><body><main><h1>Artificer's Orb</h1></main></body></html>`;
+
+  const doc = splitDocument(html);
+  assert.equal(doc.description, "How Artificer's Orb and Tradition's Boon work in PoE2 1.0.");
+});
+
+test('splitDocument hoists FAQPage mainEntity items into doc.faq while stripping FAQPage JSON-LD', () => {
+  const html = `<!DOCTYPE html><html lang="en"><head>
+    <title>Atlas Tree Guide</title>
+    <meta name="description" content="Atlas guide." />
+    <script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'How do you earn Atlas points?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Complete corrupted nexus maps and tier objectives.' },
+        },
+      ],
+    })}</script>
+  </head><body><main><h1>Atlas Tree Guide</h1></main></body></html>`;
+
+  const doc = splitDocument(html);
+  assert.ok(!doc.presentationHead.includes('"@type":"FAQPage"'));
+  assert.deepEqual(doc.faq, [
+    { q: 'How do you earn Atlas points?', a: 'Complete corrupted nexus maps and tier objectives.' },
+  ]);
+});
