@@ -1,0 +1,318 @@
+---
+/**
+ * InteractiveDecisionWidget — reusable zero-dependency, static-first interactive widget
+ * for game wikis (anti-AI-Overview click/dwell surface).
+ *
+ * Modes:
+ *   - "chips": 1-click chip switcher (e.g., platform/device checker + optional launch-day counter)
+ *   - "rules": multi-<select> state matcher (e.g., resource/supply decision calculator)
+ *
+ * Both modes render a complete static reference table in the DOM as a crawler / no-JS fallback.
+ */
+interface ChipOption {
+  id: string;
+  label: string;
+  badge: string;
+  tone?: 'good' | 'warn' | 'bad';
+  summary: string;
+  detail: string;
+  actionLabel?: string;
+  actionHref?: string;
+}
+
+interface RuleSelectOption {
+  value: string;
+  label: string;
+}
+
+interface RuleSelect {
+  id: string;
+  label: string;
+  options: RuleSelectOption[];
+}
+
+interface DecisionRule {
+  match: Record<string, string>;
+  action: string;
+  status: string;
+  sequence: string;
+}
+
+interface StaticRow {
+  label: string;
+  status: string;
+  note: string;
+}
+
+interface Props {
+  id: string;
+  mode: 'chips' | 'rules';
+  title: string;
+  subtitle?: string;
+  daysSince?: string;
+  daysPrefix?: string;
+  chips?: ChipOption[];
+  selects?: RuleSelect[];
+  rules?: DecisionRule[];
+  defaultRule?: { action: string; status: string; sequence: string };
+  staticHeading?: string;
+  staticRows?: StaticRow[];
+}
+
+const {
+  id,
+  mode,
+  title,
+  subtitle,
+  daysSince,
+  daysPrefix = 'Days live:',
+  chips = [],
+  selects = [],
+  rules = [],
+  defaultRule = { action: 'Review the guide table below.', status: 'Ready', sequence: 'Follow step 1.' },
+  staticHeading = 'Full reference table',
+  staticRows = [],
+} = Astro.props;
+
+const initialChip = chips[0];
+const derivedStaticRows: StaticRow[] =
+  staticRows.length > 0
+    ? staticRows
+    : mode === 'chips'
+      ? chips.map((c) => ({ label: c.label, status: c.badge, note: c.summary }))
+      : rules.map((r) => ({
+          label: Object.entries(r.match)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(', ') || 'Default',
+          status: r.status,
+          note: `${r.action} — ${r.sequence}`,
+        }));
+
+const clientConfig = JSON.stringify({
+  id,
+  mode,
+  daysSince: daysSince ?? '',
+  chips,
+  rules,
+  defaultRule,
+});
+---
+
+<section
+  id={`idw-${id}`}
+  class="not-prose my-6 rounded-xl border border-border bg-card p-4 sm:p-5"
+  data-interactive-widget={mode}
+  data-widget-id={id}
+>
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <div>
+      <h3 class="text-lg font-bold tracking-tight text-foreground">{title}</h3>
+      {subtitle && <p class="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+    </div>
+    {daysSince && (
+      <p class="rounded-full border border-border bg-muted/60 px-3 py-1 text-xs font-semibold tabular-nums text-foreground" data-idw-days>
+        {daysPrefix} <span data-idw-days-val>—</span>
+      </p>
+    )}
+  </div>
+
+  {mode === 'chips' && chips.length > 0 && (
+    <div class="mt-4">
+      <div class="flex flex-wrap gap-2" role="tablist" aria-label={title}>
+        {chips.map((chip, idx) => (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            data-idw-chip={chip.id}
+            class:list={[
+              'min-h-[44px] rounded-lg border px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nav',
+              idx === 0
+                ? 'border-nav bg-nav/10 text-nav'
+                : 'border-border bg-background text-foreground hover:border-nav/50',
+            ]}
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      {initialChip && (
+        <div
+          class="mt-4 rounded-lg border border-border bg-background/80 p-4"
+          aria-live="polite"
+          data-idw-chip-card
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-bold text-foreground"
+              data-idw-chip-badge
+            >
+              {initialChip.badge}
+            </span>
+            <p class="text-sm font-semibold text-foreground" data-idw-chip-summary>
+              {initialChip.summary}
+            </p>
+          </div>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground" data-idw-chip-detail>
+            {initialChip.detail}
+          </p>
+          {initialChip.actionHref && (
+            <p class="mt-3">
+              <a
+                href={initialChip.actionHref}
+                data-idw-chip-link
+                class="inline-flex items-center text-xs font-semibold text-nav hover:underline"
+              >
+                {initialChip.actionLabel ?? 'Read full details'} →
+              </a>
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )}
+
+  {mode === 'rules' && selects.length > 0 && (
+    <div class="mt-4 space-y-4">
+      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {selects.map((sel) => (
+          <label class="flex flex-col gap-1 text-xs font-semibold text-muted-foreground">
+            <span>{sel.label}</span>
+            <select
+              data-idw-select={sel.id}
+              class="min-h-[42px] rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground"
+            >
+              {sel.options.map((opt) => (
+                <option value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+
+      <output
+        class="block rounded-lg border border-nav/35 bg-nav/5 p-4 text-sm"
+        aria-live="polite"
+        data-idw-rule-output
+      >
+        <p class="font-bold text-foreground" data-idw-rule-action>{defaultRule.action}</p>
+        <p class="mt-1 text-xs font-medium text-nav" data-idw-rule-status>{defaultRule.status}</p>
+        <p class="mt-1.5 text-xs text-muted-foreground" data-idw-rule-sequence>{defaultRule.sequence}</p>
+      </output>
+    </div>
+  )}
+
+  {derivedStaticRows.length > 0 && (
+    <details class="mt-4 rounded-lg border border-border/80 bg-background/60 p-3">
+      <summary class="cursor-pointer text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {staticHeading}
+      </summary>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full border-collapse text-left text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-border text-muted-foreground">
+              <th class="px-2.5 py-1.5 font-semibold">Option</th>
+              <th class="px-2.5 py-1.5 font-semibold">Status</th>
+              <th class="px-2.5 py-1.5 font-semibold">Summary</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/60">
+            {derivedStaticRows.map((row) => (
+              <tr>
+                <td class="px-2.5 py-1.5 font-medium text-foreground">{row.label}</td>
+                <td class="px-2.5 py-1.5 text-nav">{row.status}</td>
+                <td class="px-2.5 py-1.5 text-muted-foreground">{row.note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )}
+</section>
+
+<script type="application/json" data-idw-config={id} set:html={clientConfig} />
+<script is:inline data-idw-runner={id}>
+  (() => {
+    const scripts = document.querySelectorAll('script[data-idw-config]');
+    scripts.forEach((cfgEl) => {
+      if (cfgEl.getAttribute('data-idw-bound') === '1') return;
+      cfgEl.setAttribute('data-idw-bound', '1');
+      let cfg;
+      try {
+        cfg = JSON.parse(cfgEl.textContent || '{}');
+      } catch {
+        return;
+      }
+      const root = document.getElementById('idw-' + cfg.id);
+      if (!root) return;
+      if (cfg.daysSince) {
+        const dEl = root.querySelector('[data-idw-days-val]');
+        const t = Date.parse(cfg.daysSince);
+        if (dEl && !Number.isNaN(t)) {
+          dEl.textContent = String(Math.max(0, Math.floor((Date.now() - t) / 86400000)));
+        }
+      }
+      if (cfg.mode === 'chips' && Array.isArray(cfg.chips)) {
+        const btns = Array.from(root.querySelectorAll('[data-idw-chip]'));
+        const setChip = (chipId, pushHash) => {
+          const item = cfg.chips.find((c) => c.id === chipId);
+          if (!item) return;
+          btns.forEach((b) => {
+            const on = b.getAttribute('data-idw-chip') === chipId;
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.className = b.className.replace(
+              /border-nav bg-nav\/10 text-nav|border-border bg-background text-foreground hover:border-nav\/50/g,
+              on ? 'border-nav bg-nav/10 text-nav' : 'border-border bg-background text-foreground hover:border-nav/50',
+            );
+          });
+          const bEl = root.querySelector('[data-idw-chip-badge]');
+          const sEl = root.querySelector('[data-idw-chip-summary]');
+          const dEl = root.querySelector('[data-idw-chip-detail]');
+          const lEl = root.querySelector('[data-idw-chip-link]');
+          if (bEl) bEl.textContent = item.badge || '';
+          if (sEl) sEl.textContent = item.summary || '';
+          if (dEl) dEl.textContent = item.detail || '';
+          if (lEl && item.actionHref) {
+            lEl.setAttribute('href', item.actionHref);
+            lEl.textContent = (item.actionLabel || 'Read full details') + ' →';
+          }
+          if (pushHash) history.replaceState(null, '', '#checker-' + chipId);
+        };
+        btns.forEach((b, i) => {
+          b.addEventListener('click', () => setChip(b.getAttribute('data-idw-chip'), true));
+          b.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+            const next = btns[(i + (e.key === 'ArrowRight' ? 1 : -1) + btns.length) % btns.length];
+            next.focus();
+            setChip(next.getAttribute('data-idw-chip'), true);
+          });
+        });
+        if (location.hash.startsWith('#checker-')) {
+          setChip(location.hash.slice('#checker-'.length), false);
+        }
+      }
+      if (cfg.mode === 'rules') {
+        const sels = Array.from(root.querySelectorAll('[data-idw-select]'));
+        const update = () => {
+          const state = {};
+          sels.forEach((s) => {
+            state[s.getAttribute('data-idw-select')] = s.value;
+          });
+          const matched =
+            (cfg.rules || []).find((r) =>
+              Object.entries(r.match || {}).every(([k, v]) => state[k] === v),
+            ) || cfg.defaultRule;
+          const aEl = root.querySelector('[data-idw-rule-action]');
+          const stEl = root.querySelector('[data-idw-rule-status]');
+          const sqEl = root.querySelector('[data-idw-rule-sequence]');
+          if (aEl) aEl.textContent = matched.action || '';
+          if (stEl) stEl.textContent = matched.status || '';
+          if (sqEl) sqEl.textContent = matched.sequence || '';
+        };
+        sels.forEach((s) => s.addEventListener('change', update));
+      }
+    });
+  })();
+</script>

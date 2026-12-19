@@ -47,6 +47,11 @@ const styles: Record<CalloutType, { icon: string; box: string; iconColor: string
   },
 };
 
+const validTypes = Object.keys(styles) as CalloutType[];
+if (!Object.prototype.hasOwnProperty.call(styles, type)) {
+  throw new Error(`Invalid <Callout type="${String(type)}"> — expected one of: ${validTypes.join(', ')}`);
+}
+
 const s = styles[type];
 ---
 

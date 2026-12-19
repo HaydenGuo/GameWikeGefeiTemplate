@@ -4,10 +4,11 @@
  * All text comes from locale JSON (footer.* namespace).
  */
 import { Icon } from 'astro-icon/components';
+import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { site } from '~/config/site';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
-import { localizePath, recentPath } from '~/lib/url';
+import { listPath, localizePath, recentPath } from '~/lib/url';
 
 interface Props {
   locale: Locale;
@@ -27,11 +28,22 @@ const socials = [
 ].filter((s) => s.href);
 
 const legalLinks = ['about', 'faq', 'privacyPolicy', 'termsOfService', 'copyright', 'contact'];
+const layoutPreset = site.layoutPreset ?? 'classic';
+const databankNavItems = NAVIGATION_CONFIG.filter((item) => item.isContentType && item.showInPrimaryNavigation !== false).slice(0, 6);
 ---
 
-<footer class="mt-16 border-t border-border bg-muted/30">
+<footer class="mt-16 border-t border-border bg-muted/30" data-footer-preset={layoutPreset}>
   <div class="mx-auto max-w-7xl px-4 py-10">
-    <div class="grid gap-8 md:grid-cols-3">
+    <div
+      class:list={[
+        'grid gap-8',
+        layoutPreset === 'editorial'
+          ? 'md:grid-cols-[1.4fr_1fr]'
+          : layoutPreset === 'databank'
+            ? 'md:grid-cols-4'
+            : 'md:grid-cols-3',
+      ]}
+    >
       {/* Brand */}
       <div>
         <div class="flex items-center gap-2 font-bold">
@@ -68,6 +80,22 @@ const legalLinks = ['about', 'faq', 'privacyPolicy', 'termsOfService', 'copyrigh
           }
         </ul>
       </div>
+
+      {/* Databank index column */}
+      {layoutPreset === 'databank' && (
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Index</h2>
+          <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+            {databankNavItems.map((item) => (
+              <li>
+                <a href={listPath(item.key, locale)} class="text-sm text-foreground/80 transition hover:text-nav">
+                  {item.key}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Legal */}
       <div>

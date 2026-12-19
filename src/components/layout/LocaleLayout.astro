@@ -20,6 +20,8 @@ interface Props {
   keywords?: string[];
   alternates?: Array<{ hreflang: string; href: string }>;
   image?: string;
+  /** Optional LCP image href forwarded to BaseLayout for <link rel="preload">. */
+  preloadImage?: string;
   jsonLd?: Record<string, unknown>[];
   article?: boolean;
   /** Wider canvas for the homepage; article and utility pages keep the standard reading width. */

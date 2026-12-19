@@ -12,6 +12,7 @@
  *   - Article + BreadcrumbList JSON-LD
  */
 import { Icon } from 'astro-icon/components';
+import { getImage } from 'astro:assets';
 import { render } from 'astro:content';
 import LocaleLayout from '~/components/layout/LocaleLayout.astro';
 import InContentAd from '~/components/ads/InContentAd.astro';
@@ -86,11 +87,22 @@ const coverSource = bodyFirstImage ? resolveArticleImage(bodyFirstImage) : undef
 if (!coverSource) {
   throw new Error(`Article must contain a first body image: ${entry.id}`);
 }
+const ogCover =
+  typeof coverSource === 'string'
+    ? null
+    : await getImage({ src: coverSource, width: Math.min(coverSource.width, 1200), format: 'webp' });
+const lcpCover =
+  typeof coverSource === 'string'
+    ? null
+    : await getImage({ src: coverSource, width: Math.min(coverSource.width, 800), format: 'webp' });
 const coverUrl = typeof coverSource === 'string'
   ? new URL(coverSource, siteUrl).href
-  : coverSource
-  ? `${siteUrl}${coverSource.src}`
+  : ogCover
+  ? `${siteUrl}${ogCover.src}`
   : `${siteUrl}/images/hero.webp`;
+const preloadCoverHref = typeof coverSource === 'string' ? coverSource : lcpCover?.src;
+const resolvedOgWidth = ogCover ? Number(ogCover.attributes.width) || undefined : undefined;
+const resolvedOgHeight = ogCover ? Number(ogCover.attributes.height) || undefined : undefined;
 
 // Visible codes FAQ — same strings feed faqPageJsonLd (marking up invisible
 // content violates Google's structured-data policy).
@@ -109,6 +121,7 @@ const widgetLabels = (shared.widgets ?? {}) as Record<string, any>;
 const { Content, headings } = await render(entry);
 
 const author = entry.data.author ?? site.defaultAuthor;
+const layoutPreset = site.layoutPreset ?? 'classic';
 const authorInfo = getAuthor(author);
 const summary = entry.data.summary;
 const showQuickAnswer = ARTICLE_TEMPLATE.fixedRegions.includes('quick-answer');
@@ -173,13 +186,14 @@ const jsonLd = [
   description={entry.data.description}
   keywords={entry.data.keywords}
   image={coverUrl}
+  preloadImage={preloadCoverHref}
   alternates={alternates}
   availableLocales={availableLocales}
   article={true}
   jsonLd={jsonLd}
   noindex={entry.data.noindex}
-  ogImageWidth={typeof coverSource === 'string' ? undefined : coverSource?.width}
-  ogImageHeight={typeof coverSource === 'string' ? undefined : coverSource?.height}
+  ogImageWidth={resolvedOgWidth}
+  ogImageHeight={resolvedOgHeight}
   articlePublished={entry.data.date}
   articleModified={entry.data.lastModified}
   contentLocale={servedLocale}
@@ -191,16 +205,59 @@ const jsonLd = [
   </div>
 
   <div
-    class="grid w-full gap-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[12rem_minmax(0,1fr)_160px]"
+    data-article-layout={layoutPreset}
+    class:list={[
+      'grid w-full gap-8 lg:gap-12',
+      layoutPreset === 'editorial'
+        ? 'lg:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_14rem_160px]'
+        : layoutPreset === 'databank'
+          ? 'lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_160px]'
+          : 'lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[12rem_minmax(0,1fr)_160px]',
+    ]}
   >
-    {/* Desktop TOC — left rail, anchored below sticky header while reading. */}
-    <aside class="hidden min-w-0 lg:block" aria-label={shared.onThisPage}>
+    {/* Desktop TOC — left rail in classic/databank, right rail in editorial. */}
+    <aside
+      class:list={[
+        'hidden min-w-0 lg:block',
+        layoutPreset === 'editorial' ? 'lg:order-2' : '',
+      ]}
+      aria-label={shared.onThisPage}
+    >
       <div class="sticky top-24">
         <TableOfContents headings={headings} heading={shared.onThisPage} />
       </div>
     </aside>
 
-    <article class="w-full min-w-0" data-page-id={entry.data.auditPageId ?? entry.id}>
+    <article
+      class:list={[
+        'w-full min-w-0',
+        layoutPreset === 'editorial' ? 'lg:order-1' : '',
+      ]}
+      data-page-id={entry.data.auditPageId ?? entry.id}
+    >
+      {layoutPreset === 'databank' && (
+        <div
+          class="mb-4 grid grid-cols-2 gap-2 rounded-lg border border-border bg-card/80 p-3 text-xs sm:grid-cols-4"
+          data-preset-block="databank-telemetry"
+        >
+          <div>
+            <span class="block text-[11px] uppercase tracking-wider text-muted-foreground">Section</span>
+            <span class="font-semibold text-foreground">{categoryLabel}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] uppercase tracking-wider text-muted-foreground">Game</span>
+            <span class="font-semibold text-foreground">{site.game.name}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] uppercase tracking-wider text-muted-foreground">{shared.lastUpdated ?? 'Updated'}</span>
+            <span class="font-semibold text-foreground">{(entry.data.lastModified ?? entry.data.date).toLocaleDateString(locale, { timeZone: 'UTC' })}</span>
+          </div>
+          <div>
+            <span class="block text-[11px] uppercase tracking-wider text-muted-foreground">Read</span>
+            <span class="font-semibold text-foreground">{readMinutes}{shared.minuteRead}</span>
+          </div>
+        </div>
+      )}
       {/* Breadcrumb */}
       <nav class="text-sm text-muted-foreground" aria-label={shared.breadcrumbAria ?? 'Breadcrumb'}>
         <a href={homeUrl(locale)} class="hover:text-nav">{nav.home}</a>

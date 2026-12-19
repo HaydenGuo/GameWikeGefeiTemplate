@@ -20,6 +20,7 @@ export interface SiteBrief {
   categories?: string[] | string;
   clearContent?: boolean;
   preset?: 'codes' | 'guides' | 'keep';
+  layoutPreset?: 'classic' | 'editorial' | 'databank';
   removeLanding?: boolean;
   heroDescription?: string;
   heroCtaPrimary?: string;

@@ -36,7 +36,7 @@ const { src, alt, imagePosition = 'left', caption } = Astro.props;
     />
     {caption && <figcaption class="mt-2 text-center text-sm text-muted-foreground">{caption}</figcaption>}
   </figure>
-  <div class="image-text__copy prose prose-base max-w-none dark:prose-invert" style="flex:1 0 min(24rem, 100%);min-width:0;direction:ltr;text-align:justify;text-justify:inter-word">
+  <div class="image-text__copy prose max-w-none dark:prose-invert" style="flex:1 0 min(24rem, 100%);min-width:0;direction:ltr;text-align:justify;text-justify:inter-word">
     <slot />
   </div>
 </div>
