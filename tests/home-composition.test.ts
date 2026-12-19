@@ -61,3 +61,18 @@ test('legacy and composed recent links browse all updates, not one category', ()
   expect(source).toMatch(/href=\{recentPath\(locale\)\}[^>]*data-home-slot="recent_updates_browse_all"/);
   expect(source).toContain("block.type === 'category' ? listPath(block.category!, locale) : recentPath(locale)");
 });
+
+for (const layout of ['grid','list','feature','compact','timeline','overlay','poster'] as const) {
+  test(layout + ': layout changes presentation, not filtering, capacity or curated order', () => {
+    const recent = {...grid, layout, offset: 1};
+    const category: Feed = {...recent, type:'category', category:'items', id:'filtered', columns:4, rows:5};
+    const picks: Feed = {...recent, type:'picks', id:'chosen', paths:['/items/0/','/items/2/','/items/7/']};
+    const homeModules = [overview, recent, category, picks];
+    const parsed = parseComposition({homeModules});
+    expect(parsed.homeModules).toEqual(homeModules);
+    const result = resolveShelves(parsed.homeModules, pool, 'en');
+    expect(result.get('new')).toEqual(pool.slice(22,34).reverse());
+    expect(result.get('filtered')).toEqual(pool.filter(x=>x.category==='items').reverse().slice(1));
+    expect(result.get('chosen')).toEqual([pool[2],pool[7]]);
+  });
+}

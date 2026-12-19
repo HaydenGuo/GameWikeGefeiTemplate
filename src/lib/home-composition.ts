@@ -1,5 +1,5 @@
 export const singles = ['steam','start','decisions','showcase','editorial','popular','explore','closing'] as const;
-export const layouts = ['grid','list','feature','compact','timeline'] as const;
+export const layouts = ['grid','list','feature','compact','timeline','overlay','poster'] as const;
 export type Feed = { type: 'recent'|'category'|'picks'; id: string; layout: typeof layouts[number]; columns: number; rows: number; title?: string; offset?: number; category?: string; paths?: string[] };
 export type Block = { type: typeof singles[number] } | Feed;
 export type Identity = { hero?: 'split'|'panorama'|'dispatch'; texture?: 'none'|'contours'|'blueprint'|'halftone'; lettering?: 'poster'|'arcade'|'gothic'|'playful'; emblem?: string };

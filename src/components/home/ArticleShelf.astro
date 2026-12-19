@@ -10,6 +10,8 @@ interface Props {
 const { feed, entries, title, browse, href, empty, locale } = Astro.props;
 const format = new Intl.DateTimeFormat(locale, { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' });
 const ids = shelfIds(feed.id);
+const poster = feed.layout === 'poster';
+const visual = poster || feed.layout === 'overlay';
 ---
 {(entries.length > 0 || feed.type === 'recent') && (
 <section class="section shelf" id={ids.section} data-home-module={feed.type} data-layout={feed.layout} aria-labelledby={ids.heading}>
@@ -18,23 +20,33 @@ const ids = shelfIds(feed.id);
   </header>
   {!entries.length ? <p>{empty}</p> : (
     <ol style={`--cols:${feed.columns};--mid:${Math.min(feed.columns, 2)}`}>
-      {entries.map((entry, i) => (
-        <li><a class:list={['transition-shadow', { 'hover:shadow-lg': ['grid','list','feature'].includes(feed.layout), 'overlay': feed.layout === 'feature' && i === 0 }]} href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
-          {feed.layout === 'timeline' ? <time datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time> :
-           feed.layout === 'compact' ? <b aria-hidden="true">{String(i+1).padStart(2,'0')}</b> :
-           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt={entry.title} class="shelf-art aspect-video w-full" /> :
-           <span class="number-art" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>}
-          {feed.layout === 'feature' && i === 0 && <span aria-hidden="true" class="veil"></span>}
-          <div class="copy">
-            {feed.layout !== 'compact' && <small>{entry.category}</small>}
-            <h3>{entry.title}</h3>
-            {['grid','feature','list'].includes(feed.layout) && <>
-              <p class="mt-2 line-clamp-2 text-sm leading-relaxed">{entry.description}</p>
-              <time class="mt-4 block text-sm" datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time>
-            </>}
-          </div>
-        </a></li>
-      ))}
+      {entries.map((entry, i) => {
+        const overImage = (feed.layout === 'feature' && i === 0) || (feed.layout === 'overlay' && !!entry.cover);
+        const fallback = visual && !entry.cover;
+        const dateFirst = feed.layout === 'timeline' || (fallback && !poster);
+        const excerpt = ['grid','feature','list','overlay'].includes(feed.layout) || fallback;
+        return (
+          <li><a class:list={['transition-shadow', { 'hover:shadow-lg': ['grid','list','feature'].includes(feed.layout), overlay: overImage, fallback, group: poster }]} href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
+            {/* HyperUI Blog Cards 4/6: date + tag or numbered tile when the cover is missing. */}
+            {fallback && poster ?
+              <span aria-hidden="true" class="tile flex size-11 items-center justify-center rounded-lg">{String(i+1).padStart(2,'0')}</span> :
+             dateFirst ? <time datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time> :
+             feed.layout === 'compact' ? <b aria-hidden="true">{String(i+1).padStart(2,'0')}</b> :
+             entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt={entry.title} class={poster ? 'shelf-art w-full' : 'shelf-art aspect-video w-full'} /> :
+             <span class="number-art" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>}
+            {overImage && <span aria-hidden="true" class="veil"></span>}
+            <div class:list={['copy', { 'relative pt-3': poster }]}>
+              {feed.layout !== 'compact' && !fallback && <small>{entry.category}</small>}
+              <h3>{entry.title}</h3>
+              {excerpt &&
+                <p class="mt-2 line-clamp-2 text-sm leading-relaxed">{entry.description}</p>}
+              {!dateFirst && feed.layout !== 'compact' &&
+                <time class="mt-4 block text-sm" datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time>}
+              {fallback && <small class:list={{'tag rounded-full px-2.5 py-0.5 text-xs font-medium': !poster}}>{entry.category}</small>}
+            </div>
+          </a></li>
+        );
+      })}
     </ol>
   )}
 </section>)}
@@ -64,11 +76,33 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px} li>a:hover h3
 :is([data-layout=grid],[data-layout=list],[data-layout=feature]) small{color:hsl(var(--brand-text))}
 [data-layout=list] li>a{align-items:stretch}
 [data-layout=list] li>a>:first-child{aspect-ratio:auto;min-height:8rem}
-[data-layout=feature] li>a.overlay{position:relative;isolation:isolate;justify-content:flex-end;min-height:clamp(17rem,38cqi,27rem);background:#030712;color:white}
+:is([data-layout=feature],[data-layout=overlay]) li>a.overlay{position:relative;isolation:isolate;justify-content:flex-end;min-height:clamp(17rem,38cqi,27rem);background:#030712;color:white}
 .overlay :global(.shelf-art),.overlay .number-art,.overlay .veil{position:absolute;inset:0;width:100%;height:100%;z-index:-2;opacity:.7}
 .overlay .veil{z-index:-1;opacity:1;background:linear-gradient(to top,#030712 0%,rgb(3 7 18/.85) 34%,rgb(3 7 18/.32) 100%)}
 [data-layout=feature] .overlay .copy{max-width:46rem;padding:clamp(1.25rem,4cqi,3rem)}
-[data-layout=feature] .overlay .copy :is(time,small,p){color:#e5e7eb}
+.overlay .copy :is(time,small,p){color:#e5e7eb}
 .overlay h3{color:white;text-wrap:pretty}
 @container(max-width:28rem){[data-layout=list] .copy{padding:.8rem}[data-layout=list] .copy p{display:none}}
+/* HyperUI Blog Cards 3: every image is a separate article, never a spanning lead. */
+[data-layout=overlay] li>a.overlay{min-height:clamp(16rem,27cqi,22rem);border-radius:1rem}
+[data-layout=overlay] .overlay .copy{padding:clamp(1rem,2cqi,1.5rem)}
+[data-layout=overlay] .overlay .veil{background:linear-gradient(to top,#030712 0%,rgb(3 7 18/.85) 45%,rgb(3 7 18/.65) 100%)}
+[data-layout=overlay] .overlay:focus-visible{outline-color:hsl(var(--brand-text))}
+/* HyperUI Product Collections 1: clipped zoom, stationary caption and date instead of price. */
+[data-layout=poster] li>a:not(.fallback){border:0;background:transparent;color:inherit;border-radius:0}
+[data-layout=poster] :global(.shelf-art){aspect-ratio:4/5;max-height:32rem;flex:none;overflow:hidden;border-radius:var(--radius)}
+[data-layout=poster] :global(.shelf-art img){width:100%;height:100%;object-fit:cover}
+[data-layout=poster] .copy{padding:.8rem 0 0}
+[data-layout=poster] .copy time{display:block;margin-top:.5rem}
+@media (prefers-reduced-motion:no-preference){
+  [data-layout=poster] :global(.shelf-art img){transition:transform .5s}
+  [data-layout=poster] a:is(:hover,:focus-visible) :global(.shelf-art img){transform:scale(1.05)}
+}
+li>a.fallback{padding:1.25rem;gap:1rem;border-radius:.85rem}
+li>a.fallback:hover{box-shadow:0 8px 20px rgb(0 0 0/.12)}
+li>a.fallback .copy{padding:0}
+.fallback small{margin:1rem 0 0}
+.tile,.tag{background:hsl(var(--muted));color:hsl(var(--brand-text))}
+.tile{flex:none;font:700 1.1rem/1 monospace}
+.tag{width:fit-content;max-width:100%}
 </style>
