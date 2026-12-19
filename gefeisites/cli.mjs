@@ -302,10 +302,30 @@ async function main() {
     if (!values['skip-guide'] && !values.fast) {
       await client.call('get_guide', { part: 'toc' });
     }
+    let targetSite = values.site;
+    if (values.create) {
+      let existing = null;
+      try {
+        existing = await client.call('get_site', { site: values.site });
+      } catch {
+        existing = null;
+      }
+      const existingId = existing?.site?.id || existing?.id;
+      if (existingId) {
+        targetSite = existingId;
+      } else {
+        const created = await client.call('create_site', {
+          domain: values.site,
+          name: values.name || project.site?.name || values.site,
+          lang: project.site?.lang || 'en',
+        });
+        targetSite = created?.site?.id || created?.id || values.site;
+      }
+    }
     const concurrency = Number.parseInt(values.concurrency, 10);
     if (!Number.isFinite(concurrency) || concurrency < 1) throw new Error('Use a positive integer for --concurrency');
     const paths = parseCsv(values.only);
-    console.log(JSON.stringify(await importProject(project, client, values.site, {
+    console.log(JSON.stringify(await importProject(project, client, targetSite, {
       write: values.write,
       status: values.status,
       concurrency,
