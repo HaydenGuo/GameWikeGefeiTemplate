@@ -55,7 +55,8 @@ const { homeModules, gameIdentity } = parseComposition(composition);
 const blocks: (Block | { type: 'legacy' })[] = homeModules ?? [
   {type:'steam'}, {type:'start'}, {type:'decisions'}, {type:'showcase'}, {type:'editorial'}, {type:'legacy'}, {type:'explore'}, {type:'closing'},
 ];
-const recent = await getRecentEntries(locale, home.updates?.limit ?? 8);
+const enabled = (name: string) => blocks.some(block => block.type === name);
+const recent = homeModules ? [] : await getRecentEntries(locale, home.updates?.limit ?? 8);
 const articleEntries = await getArticleIndex(locale);
 const articleCountsByCategory = new Map<string, number>();
 for (const entry of articleEntries) {
@@ -104,9 +105,9 @@ const steamStats = hero.steamStats ?? {};
 // guaranteed present — no hardcoded English fallbacks (UI text lives in the
 // locale JSON per the template's own rule).
 const updates = home.updates ?? {};
-const start = home.start ?? { cards: [] };
-const decisionGuide = home.decisionGuide;
-if (!decisionGuide || !Array.isArray(decisionGuide.groups) || decisionGuide.groups.length !== 3) {
+const start = (enabled('start') && home.start) || { cards: [] };
+const decisionGuide = enabled('decisions') ? home.decisionGuide : { groups: [] };
+if (enabled('decisions') && (!decisionGuide || !Array.isArray(decisionGuide.groups) || decisionGuide.groups.length !== 3)) {
   throw new Error(
     'Homepage contract violation: home.decisionGuide must define exactly three player groups below Quick Start.',
   );
@@ -117,7 +118,7 @@ if (decisionGuide.groups.some((group: any) => !Array.isArray(group?.directions) 
   );
 }
 const popular = home.popular ?? { quickLinks: [] };
-const explore = home.explore ?? { modules: [] };
+const explore = (enabled('explore') && home.explore) || { modules: [] };
 const closingCta = home.closingCta ?? {};
 const closingPrimaryHref = closingCta.primaryHref
   ? (/^https?:\/\//i.test(closingCta.primaryHref) ? closingCta.primaryHref : localizePath(closingCta.primaryHref, locale))
@@ -226,7 +227,7 @@ const orderedNavigation = NAVIGATION_CONFIG
   .map((item, index) => ({ item, index }))
   .sort((a, b) => (a.item.order ?? a.index + 1) - (b.item.order ?? b.index + 1) || a.index - b.index)
   .slice(0, 4);
-const startCardDefinitions = orderedNavigation.map(({ item }) => {
+const startCardDefinitions = (enabled('start') ? orderedNavigation : []).map(({ item }) => {
   const metadata = quickStartMetadata.get(item.key);
   const title = (ui.nav as Record<string, string>)[item.key];
   if (!title) {
@@ -288,7 +289,7 @@ const closingCtaImages = configuredClosingCtaImages.length > 0
   : ['/images/home/decision-new.webp', '/images/home/decision-progress.webp', '/images/home/decision-endgame.webp'];
 const closingCtaFrames = [closingCtaImages[closingCtaImages.length - 1], ...closingCtaImages, closingCtaImages[0]];
 const gaId = import.meta.env.PUBLIC_GA_ID as string | undefined;
-const popularRuntimeEnabled = import.meta.env.PUBLIC_POPULAR_ENABLED === 'true';
+const popularRuntimeEnabled = (enabled('popular') || enabled('legacy')) && import.meta.env.PUBLIC_POPULAR_ENABLED === 'true';
 
 // QuickLink may be a string or { label, href } — normalize for the sidebar list.
 type QuickLink = string | { label: string; href: string };
@@ -320,7 +321,7 @@ const recentCardImages = assignDistinctImages(
 );
 const recentImageByEntryId = new Map(recentImageCards.map((card, index) => [card.entryId, recentCardImages[index]]));
 const configuredPopularLinks: QuickLink[] = Array.isArray(popular.quickLinks) ? popular.quickLinks : [];
-const trendingLinks: QuickLink[] = articleFallbackLinks.length > 0 ? articleFallbackLinks : configuredPopularLinks;
+const trendingLinks: QuickLink[] = !enabled('popular') && !enabled('legacy') ? [] : articleFallbackLinks.length > 0 ? articleFallbackLinks : configuredPopularLinks;
 const popularCardFallbacks = ['/images/home/boss-card.svg', '/images/home/items-card.svg', '/images/home/reference-card.svg'];
 const popularImageKeys = new Set<string>();
 const popularCardImages = assignDistinctImages(

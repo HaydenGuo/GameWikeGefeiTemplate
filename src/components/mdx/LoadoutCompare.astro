@@ -96,7 +96,7 @@ const rows = Array.from(slots, (slot) => ({
   select, button { display: block; width: 100%; min-height: 2.75rem; padding: .5rem; margin-top: .25rem; border-radius: var(--radius); font-size: 1rem; }
   button:hover, button[aria-pressed=true] { background: hsl(var(--foreground)); color: hsl(var(--background)); }
   .matrix { overflow-x: auto; margin-top: 1rem; }
-  table { width: 100%; border-spacing: 0; border-collapse: separate; font-size: .925rem; }
+  .matrix > table { display: table; overflow: visible; max-width: none; width: 100%; border-spacing: 0; border-collapse: separate; font-size: .925rem; }
   th, td { min-width: 8rem; padding: .8rem; text-align: start; vertical-align: top; }
   thead { background: var(--surface-table-header); }
   tbody :is(th, td) { border-top: 1px solid hsl(var(--border)); }
