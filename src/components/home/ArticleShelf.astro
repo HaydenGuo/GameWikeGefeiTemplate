@@ -1,0 +1,56 @@
+---
+import ArticleCover from '~/components/article/ArticleCover.astro';
+import { selectArticles, type Feed } from '~/lib/home-composition';
+import type { ImageMetadata } from 'astro';
+interface Props {
+  feed: Feed;
+  articles: Array<{path:string; href:string; title:string; description:string; updated:number; category:string; cover?:string|ImageMetadata}>;
+  title:string; browse:string; href:string; empty:string; locale:string;
+}
+const { feed, articles, title, browse, href, empty, locale } = Astro.props;
+const entries = selectArticles(feed, articles);
+const format = new Intl.DateTimeFormat(locale, { month:'short', day:'numeric', year:'numeric', timeZone:'UTC' });
+const name = `shelf-${feed.id}`;
+---
+{(entries.length > 0 || feed.type === 'recent') && (
+<section class="section shelf" id={name} data-home-module={feed.type} data-layout={feed.layout} aria-labelledby={`${name}-heading`}>
+  <header><h2 id={`${name}-heading`} class="home-section-title">{title}</h2>
+    {feed.type !== 'picks' && <a href={href} data-home-slot={feed.type === 'recent' ? 'recent_updates_browse_all' : 'category_browse_all'} data-home-item="browse_all">{browse} <span aria-hidden="true">↗</span></a>}
+  </header>
+  {!entries.length ? <p>{empty}</p> : (
+    <ol style={`--cols:${feed.columns};--mid:${Math.min(feed.columns, 2)}`}>
+      {entries.map((entry, i) => (
+        <li><a href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
+          {feed.layout === 'timeline' ? <time datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time> :
+           feed.layout === 'compact' ? <b aria-hidden="true">{String(i+1).padStart(2,'0')}</b> :
+           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt={entry.title} class="shelf-art aspect-video w-full" /> :
+           <span class="number-art" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>}
+          <div class="copy">
+            {feed.layout !== 'compact' && <small>{entry.category}</small>}
+            <h3>{entry.title}</h3>
+            {['grid','feature'].includes(feed.layout) && <p>{entry.description}</p>}
+          </div>
+        </a></li>
+      ))}
+    </ol>
+  )}
+</section>)}
+<style>
+.shelf{border-top:1px solid hsl(var(--border));container-type:inline-size}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:.8rem;flex-wrap:wrap;border-bottom:1px solid hsl(var(--border));padding-bottom:.8rem;margin-bottom:1.15rem}
+header a,small,b,time{font-size:.82rem;font-weight:650;color:hsl(var(--muted-foreground))}
+header a:hover{text-decoration:underline} ol{display:grid;gap:1rem;list-style:none;padding:0;margin:0}
+li, .copy, header h2{min-width:0;overflow-wrap:anywhere} li>a{display:flex;height:100%;flex-direction:column;overflow:hidden;border:1px solid hsl(var(--border));border-radius:var(--radius);background:hsl(var(--card));color:hsl(var(--card-foreground))}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px} li>a:hover h3{text-decoration:underline;text-underline-offset:3px}
+.copy{padding:1rem} small{display:block;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.35rem} h3{font:700 1.1rem/1.28 var(--font-heading,system-ui)}
+.copy p{font-size:.9rem;line-height:1.55;margin-top:.5rem;color:hsl(var(--muted-foreground));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.number-art{display:grid;place-content:center;aspect-ratio:16/7;font:italic 700 2.5rem Georgia;background:repeating-linear-gradient(120deg,transparent 0 14px,hsl(var(--border)/.35) 14px 15px),hsl(var(--muted))}
+[data-layout=list] li>a,[data-layout=compact] li>a{flex-direction:row;align-items:center}
+[data-layout=list] li>a>:first-child{width:30%;flex-shrink:0;aspect-ratio:1;object-fit:cover;font-size:1.25rem}
+[data-layout=compact] li>a,[data-layout=timeline] li>a{border:0;border-bottom:1px solid hsl(var(--border));background:transparent;border-radius:0;color:inherit;padding:.8rem 0;gap:.8rem}
+[data-layout=compact] .copy,[data-layout=timeline] .copy{padding:0} b{font-family:monospace} [data-layout=timeline] li>a{padding-left:1.2rem;border-left:2px solid hsl(var(--border));gap:.45rem}
+[data-layout=timeline] time:before{content:'◆';margin-right:.55em;color:hsl(var(--brand-text))}
+[data-layout=feature] li:first-child h3{font-size:clamp(1.35rem,3cqi,2.1rem)}
+@container (min-width:38rem){ol{grid-template-columns:repeat(var(--mid),minmax(0,1fr))}[data-layout=feature] li:first-child{grid-column:1/-1}[data-layout=feature] li:first-child a{display:grid;grid-template-columns:1fr 1fr;align-items:center}}
+@container (min-width:62rem){ol{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}}
+</style>

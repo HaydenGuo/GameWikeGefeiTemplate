@@ -17,6 +17,9 @@
  * (merged into Recent Updates). Explore modules trimmed 8→4. Page length
  * compressed from ~7 screens to ~4.
  */
+import composition from '~/config/home-composition.json';
+import { parseComposition, type Block } from '~/lib/home-composition';
+import ArticleShelf from './ArticleShelf.astro';
 import { getImage } from 'astro:assets';
 import { Icon } from 'astro-icon/components';
 import heroBackdropAsset from '~/assets/branding/hero-backdrop.webp';
@@ -48,6 +51,10 @@ const ui = getUi(locale);
 const home = ui.home as any;
 const shared = ui.shared as unknown as Record<string, any>;
 
+const { homeModules, gameIdentity } = parseComposition(composition);
+const blocks: (Block | { type: 'legacy' })[] = homeModules ?? [
+  {type:'steam'}, {type:'start'}, {type:'decisions'}, {type:'showcase'}, {type:'editorial'}, {type:'legacy'}, {type:'explore'}, {type:'closing'},
+];
 const recent = await getRecentEntries(locale, home.updates?.limit ?? 8);
 const articleEntries = await getArticleIndex(locale);
 const articleCountsByCategory = new Map<string, number>();
@@ -154,6 +161,14 @@ for (const entry of articleEntries) {
   const articlePath = detailPath(parsed.category, parsed.slug, locale).replace(/\/+$/, '') || '/';
   articleCoverByPath.set(articlePath, cover);
 }
+const shelfArticles = homeModules ? articleEntries.flatMap(entry => {
+  const parsed = parseEntryId(entry.id);
+  if (!parsed) return [];
+  const { category, slug } = parsed;
+  const href = detailPath(category, slug, locale);
+  return [{ path:`/${category}/${slug}/`, href, category, title:entry.data.title, description:entry.data.description,
+    updated:new Date(entry.data.lastModified ?? entry.data.date).getTime(), cover:articleCoverByPath.get(href.replace(/\/+$/, '')) }];
+}) : [];
 const genericHomeImages = [
   '/images/home/guide-card.svg',
   '/images/home/boss-card.svg',
@@ -357,7 +372,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
   {/* ─────────────────────────────── Hero ─────────────────────────────── */}
-  <section data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
+  <section data-hero-layout={gameIdentity?.hero} data-hero-texture={gameIdentity?.texture} data-scene-hero={hero.scene?.enabled || undefined} style={heroSectionStyle} class="home-hero-section relative flex items-center overflow-hidden border-b border-border">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     {hero.scene?.enabled && <div class="scene-hero-veil" aria-hidden="true"></div>}
     {/* Subtle theme-color wash gives the hero a visual anchor while the global
@@ -369,6 +384,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
 
     <div class="relative z-10 mx-auto grid w-full max-w-[90rem] gap-8 px-5 py-12 md:grid-cols-[1.08fr_0.92fr] md:items-center md:gap-12 md:py-16">
       <div class="min-w-0">
+      {gameIdentity?.emblem && <img class="wiki-emblem" alt="" width="56" height="56" src={gameIdentity.emblem} />}
       {hero.badge && <p class="home-hero-badge">{hero.badge}</p>}
       <h1
         class="game-art-hero-title mt-4 max-w-2xl text-4xl font-black tracking-tight text-white drop-shadow-lg sm:text-5xl md:text-6xl"
@@ -442,6 +458,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     </div>
   </section>
 
+  {blocks.map((block) => (<>
+    {block.type === 'steam' && (<>
   <div class="mx-auto w-full max-w-[90rem] px-4 py-6 sm:py-8" data-home-steam-section hidden>
     <div class="game-art-hero-copy text-foreground" data-home-steam-app-id={site.game.steamAppId ?? ''} data-home-steam-copy={JSON.stringify(steamStats)}>
       <p class="home-steam-status" data-home-steam-status role="status">{site.game.steamAppId ? steamStats.loading : steamStats.configureHint}</p>
@@ -481,15 +499,16 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       </dl>
     </div>
   </div>
-
-  {/* ───────────────────────────── Quick Start ────────────────────────── */}
+    </>)}
+    {block.type === 'start' && (<>
   <QuickStart
     locale={locale}
     badge={start.badge}
     title={start.title}
     cards={startCards}
   />
-
+    </>)}
+    {block.type === 'decisions' && (<>
   <PlayerDecisionGuide
     eyebrow={decisionGuide.eyebrow}
     title={decisionGuide.title}
@@ -497,9 +516,11 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     routeLabel={decisionGuide.routeLabel}
     groups={decisionGuideGroups}
   />
-
+    </>)}
+    {block.type === 'showcase' && (<>
   <InteractiveShowcase config={home.interactiveShowcase} locale={locale} />
-
+    </>)}
+    {block.type === 'editorial' && (<>
   {(editorialSections.length > 0 || editorialFaq.length > 0) && (
     <section class="section border-t border-border" aria-labelledby={editorial.title ? 'home-editorial-title' : undefined}>
       <div class="home-editorial-panel">
@@ -557,7 +578,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       </div>
     </section>
   )}
-
+    </>)}
+    {block.type === 'legacy' && (<>
   {/* ───────────────────── Recent Updates + Trending ───────────────────── */}
   <section class="section border-t border-border">
     <div class="space-y-12">
@@ -653,7 +675,54 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       )}
     </div>
   </section>
-
+    </>)}
+    {block.type === 'popular' && (<>
+<section class="section" data-home-module="popular">      {/* Popular — full-width 3-column row below Recent Updates. */}
+      {trendingLinks.length > 0 && (
+        <div class="border-t border-border pt-8">
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-nav">{popular.badge}</p>
+              <h2 class="mt-1 text-2xl font-bold">{popular.title}</h2>
+            </div>
+          </div>
+          <ul class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {trendingLinks.slice(0, 3).map((link: QuickLink, index: number) => {
+              const href = trendingHref(link);
+              const label = trendingLabel(link);
+              return (
+                <li data-popular-item>
+                  {href ? (
+                    <a
+                      href={href}
+                      data-popular-link
+                      data-home-slot="popular"
+                      data-home-item={label}
+                      class="group block overflow-hidden rounded-md border bg-card text-sm font-medium transition hover:-translate-y-0.5 hover:border-nav/50 hover:shadow-md"
+                    >
+                      <ArticleCover src={popularCardImages[index]} title={label} alt={label} class="aspect-video w-full transition duration-300 group-hover:scale-[1.02]" />
+                      <span data-popular-label class="flex items-center gap-2 p-3 leading-snug">
+                        <Icon name="lucide:trending-up" class="h-4 w-4 shrink-0 text-nav" />
+                        {label}
+                      </span>
+                    </a>
+                  ) : (
+                    <div class="group overflow-hidden rounded-md border bg-card text-sm font-medium">
+                      <ArticleCover src={popularCardImages[index]} title={label} alt={label} class="aspect-video w-full" />
+                      <span data-popular-label class="flex items-center gap-2 p-3 leading-snug">
+                        <Icon name="lucide:trending-up" class="h-4 w-4 shrink-0 text-nav" />
+                        {label}
+                      </span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}</section>
+    </>)}
+    {block.type === 'explore' && (<>
   {/* ──────────────────────────── Explore Modules ─────────────────────── */}
   {
     explore.modules?.length > 0 && (
@@ -668,7 +737,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       </section>
     )
   }
-
+    </>)}
+    {block.type === 'closing' && (<>
   {/* ─────────────────────────────── Final CTA ────────────────────────── */}
   {
     closingCta.title && (
@@ -735,6 +805,11 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       </section>
     )
   }
+    </>)}
+    {'id' in block && <ArticleShelf feed={block} articles={shelfArticles} locale={locale}
+      title={home.moduleTitles?.[block.id] ?? block.title ?? (block.type === 'category' ? ui.nav?.[block.category as keyof typeof ui.nav] ?? block.category : block.type === 'picks' ? popular.title : updates.title)}
+      browse={shared.browseAll} empty={shared.noArticles} href={listPath(block.category ?? browseAllCategory?.key ?? 'guides', locale)} />}
+  </>))}
 </LocaleLayout>
 
 <script is:inline>
@@ -1039,3 +1114,17 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     }
   </script>
 )}
+
+<style>
+.wiki-emblem{display:block;margin-bottom:1rem;object-fit:contain}
+[data-hero-texture]::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.16}
+[data-hero-texture=blueprint]::after{background-image:linear-gradient(#fff6 1px,transparent 1px),linear-gradient(90deg,#fff6 1px,transparent 1px);background-size:36px 36px}
+[data-hero-texture=contours]::after{background:repeating-radial-gradient(ellipse at 90% 30%,transparent 0 22px,#fff7 23px,transparent 24px)}
+[data-hero-texture=halftone]::after{background:radial-gradient(#fff 1px,transparent 1.5px) 0 0/7px 7px}
+[data-hero-layout=panorama]>.grid{grid-template-columns:1fr;text-align:center;max-width:68rem}
+[data-hero-layout=panorama] :is(h1,p,.wiki-emblem,.home-hero-media){margin-inline:auto}
+[data-hero-layout=panorama] .flex{justify-content:center}
+[data-hero-layout=panorama] .home-hero-media{width:min(100%,42rem)}
+[data-hero-layout=dispatch]>.grid{padding-block:2rem}
+@media(min-width:48rem){[data-hero-layout=dispatch]>.grid{grid-template-columns:2fr 3fr}[data-hero-layout=dispatch]>.grid>:first-child{grid-area:1/2}[data-hero-layout=dispatch] .home-hero-media{grid-area:1/1}}
+</style>
