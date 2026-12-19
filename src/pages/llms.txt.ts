@@ -16,6 +16,7 @@ import { site, siteUrl } from '~/config/site';
 import { getCollection } from 'astro:content';
 import { parseEntryId } from '~/lib/content';
 import { defaultLocale } from '~/i18n/routing';
+import { getUi } from '~/i18n/ui';
 import { detailPath } from '~/lib/url';
 
 export const GET: APIRoute = async () => {
@@ -27,12 +28,15 @@ export const GET: APIRoute = async () => {
     })
     .sort((a, b) => a.data.category.localeCompare(b.data.category));
 
+  const llmsBrief = String((getUi(defaultLocale) as Record<string, any>)?.site?.llmsBrief || '').trim();
+  const introLine = llmsBrief || `Wiki for ${site.game.name} (${site.game.platform}, by ${site.game.developer}).`;
+
   const lines: string[] = [
     `# ${site.name}`,
     '',
     `> ${site.description}`,
     '',
-    `Wiki for ${site.game.name} (${site.game.platform}, by ${site.game.developer}). Articles cover boss guides, tier lists, codes, items, and beginner tips.`,
+    introLine,
     '',
     '## Articles',
     '',

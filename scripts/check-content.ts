@@ -55,6 +55,8 @@ const ARTICLE_IMAGE_IMPORT_RE = /import\s+[A-Za-z_$][\w$]*\s+from\s+["'][^"']*\/
 const ARTICLE_IMAGE_USE_RE = /<ArticleImage\b[^>]*\bsrc\s*=\s*\{\s*[A-Za-z_$][\w$]*\s*\}/;
 const FIXED_REGION_HEADING_RE = /^#{2,6}\s+(?:quick\s+answer|sources?)\b/i;
 const FIXED_REGION_COMPONENT_RE = /<(?:QuickAnswer|Sources)\b/i;
+const CALLOUT_TYPE_RE = /<Callout\b[^>]*\btype\s*=\s*["']([^"']+)["']/g;
+const VALID_CALLOUT_TYPES = new Set(['info', 'tip', 'warn', 'danger']);
 
 const files: string[] = [];
 (function walk(dir: string) {
@@ -145,6 +147,18 @@ for (const file of files) {
     // editable body causes duplicate information and breaks the shell order.
     if (FIXED_REGION_HEADING_RE.test(line) || FIXED_REGION_COMPONENT_RE.test(line)) {
       error(file, ln, 'Quick Answer and Sources are fixed page regions; keep the editable content between them and do not recreate either region in the body');
+    }
+
+    // Validate <Callout type="..."> so invalid values (e.g. warning/note) fail before astro build.
+    for (const match of line.matchAll(CALLOUT_TYPE_RE)) {
+      const calloutType = match[1];
+      if (!VALID_CALLOUT_TYPES.has(calloutType)) {
+        error(
+          file,
+          ln,
+          `invalid Callout type="${calloutType}"; expected one of: ${Array.from(VALID_CALLOUT_TYPES).join(', ')}`,
+        );
+      }
     }
 
     // 1. H1 in body.

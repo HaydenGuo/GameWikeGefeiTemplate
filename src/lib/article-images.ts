@@ -21,3 +21,12 @@ export function resolveArticleImage(ref: string): ImageMetadata | string | undef
   const match = Object.entries(articleAssets).find(([key]) => key.endsWith(normalized));
   return match?.[1];
 }
+
+const seenArticleImageRequests = new WeakSet<Request>();
+
+/** Prioritize the first ArticleImage per request so the LCP image loads eagerly once. */
+export function consumeFirstArticleImagePriority(request: Request): boolean {
+  if (seenArticleImageRequests.has(request)) return false;
+  seenArticleImageRequests.add(request);
+  return true;
+}

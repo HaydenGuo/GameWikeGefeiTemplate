@@ -53,6 +53,7 @@ interface Props {
   alternates?: Array<{ hreflang: string; href: string }>;
 }
 const { locale, jsonLd = [], alternates = [] } = Astro.props;
+const layoutPreset = site.layoutPreset ?? 'classic';
 const homeLayout = pageLayout(widgets, 'home');
 const QuickStart = resolveWidget(widgets, 'QuickStart', DefaultQuickStart, { panel: PanelQuickStart });
 const ui = getUi(locale);
@@ -388,6 +389,13 @@ const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','se
 const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
 const backdropHeroes = ['telemetry-split', 'banner-patch', 'wash-kpi', 'codex-ledger'];
 const shouldPreloadBackdrop = !useCustomHero || (!!gameIdentity?.hero && backdropHeroes.includes(gameIdentity.hero));
+const heroPreloadImage = shouldPreloadBackdrop
+  ? (hero.scene?.enabled && hero.scene.image
+      ? hero.scene.image
+      : hero.coverImage
+        ? hero.coverImage
+        : heroBackdropImage.src)
+  : undefined;
 const isModuleSingle = (type: string) => (moduleSingles as readonly string[]).includes(type);
 const hasModuleSingle = blocks.some((b) => isModuleSingle(b.type));
 const needsNavEntries = useCustomHero || hasModuleSingle;
@@ -463,7 +471,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   pageKind="home"
   title={meta.title}
   description={meta.description}
-  preloadImage={shouldPreloadBackdrop ? heroBackdropImage.src : undefined}
+  preloadImage={heroPreloadImage}
   alternates={alternates}
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >
@@ -569,7 +577,8 @@ const exploreModules = configuredExploreModules.map((module: any) =>
               height="720"
               class="block aspect-video h-auto w-full object-cover transition duration-300 group-hover:scale-[1.02]"
               loading="eager"
-              decoding="async"
+              decoding="sync"
+              fetchpriority="high"
             />
           </a>
           {hero.coverCaption && <p class="px-2 pb-1 pt-2.5 text-xs text-white/75">{hero.coverCaption}</p>}
@@ -582,6 +591,34 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       ) : null}
     </div>
   </section>
+  )}
+
+  {layoutPreset === 'databank' && (
+    <section class="border-b border-border bg-muted/30" data-preset-block="databank-index" aria-label="Database index">
+      <div class="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-2 px-5 py-3">
+        <span class="text-xs font-bold uppercase tracking-[0.14em] text-nav mr-2">{site.shortName} Index</span>
+        {NAVIGATION_CONFIG.filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false).map((navItem) => (
+          <a
+            href={listPath(navItem.key, locale)}
+            class="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-nav/60 hover:text-nav"
+          >
+            <span>{navItem.key}</span>
+            <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+              {articleCountsByCategory.get(navItem.key) ?? 0}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {layoutPreset === 'editorial' && (
+    <section class="border-b border-border/70 bg-card/40" data-preset-block="editorial-masthead" aria-label="Editorial brief">
+      <div class="mx-auto flex w-full max-w-[90rem] flex-wrap items-center justify-between gap-4 px-5 py-3 text-xs text-muted-foreground">
+        <span class="font-semibold uppercase tracking-[0.16em] text-nav">{site.game.genre} · {site.game.platform}</span>
+        <span>{articleEntries.length} curated guides · {site.game.developer}</span>
+      </div>
+    </section>
   )}
 
   {blocks.map((block) => (<>

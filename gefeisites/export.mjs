@@ -1,7 +1,72 @@
-import { readdir, readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+
+import { createRequire } from 'node:module';
+
+let cachedEsbuildTransform = null;
+function getEsbuildTransform() {
+  if (cachedEsbuildTransform !== null) return cachedEsbuildTransform || null;
+  try {
+    const req = createRequire(import.meta.url);
+    let esbuildMod = null;
+    try {
+      esbuildMod = req('esbuild');
+    } catch {
+      const tsxReq = createRequire(req.resolve('tsx'));
+      esbuildMod = tsxReq('esbuild');
+    }
+    cachedEsbuildTransform = typeof esbuildMod?.transformSync === 'function' ? esbuildMod.transformSync : false;
+  } catch {
+    cachedEsbuildTransform = false;
+  }
+  return cachedEsbuildTransform || null;
+}
+
+export function minifyInlineScripts(html = '') {
+  const transformSync = getEsbuildTransform();
+  if (!transformSync || !html) return html;
+  return String(html).replace(/<script([^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs = '', body = '') => {
+    if (/\bsrc\s*=/i.test(attrs) || /\bid\s*=\s*["']?gf-ab-patch\b/i.test(attrs)) return full;
+    const typeMatch = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attrs);
+    const scriptType = (typeMatch?.[1] ?? typeMatch?.[2] ?? typeMatch?.[3] ?? '').trim().toLowerCase();
+    if (scriptType && !['text/javascript', 'application/javascript', 'module'].includes(scriptType)) {
+      return full;
+    }
+    const trimmed = body.trim();
+    if (!trimmed) return full;
+    try {
+      const result = transformSync(trimmed, { minify: true, loader: 'js', target: 'es2020' });
+      const minified = String(result?.code || '').trim().replace(/<\/script/gi, '<\\/script');
+      if (!minified) return full;
+      return `<script${attrs}>${minified}</script>`;
+    } catch {
+      return full;
+    }
+  });
+}
+
+export function buildFontHead(collectedFontLinks) {
+  const rawFontLinks = [...collectedFontLinks];
+  const existingPreconnects = new Set(
+    rawFontLinks
+      .filter((tag) => /\brel=["']preconnect["']/i.test(tag))
+      .map((tag) => /\bhref=["']([^"']+)["']/i.exec(tag)?.[1]?.replace(/\/+$/, '').toLowerCase())
+      .filter(Boolean),
+  );
+  const hasGoogleFonts = rawFontLinks.some((tag) => /fonts\.(?:googleapis|gstatic)\.com/i.test(tag));
+  const preconnects = [];
+  if (hasGoogleFonts) {
+    if (!existingPreconnects.has('https://fonts.googleapis.com')) {
+      preconnects.push('<link rel="preconnect" href="https://fonts.googleapis.com">');
+    }
+    if (!existingPreconnects.has('https://fonts.gstatic.com')) {
+      preconnects.push('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
+    }
+  }
+  return [...preconnects, ...rawFontLinks].join('');
+}
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'gefeisites/export');
@@ -24,6 +89,24 @@ export function decodeText(value = '') {
     if (named[entity]) return named[entity];
     return String.fromCodePoint(entity.startsWith('&#x') ? parseInt(entity.slice(3), 16) : parseInt(entity.slice(2), 10));
   });
+}
+
+function extractFaqItems(value, out) {
+  if (Array.isArray(value)) {
+    for (const node of value) extractFaqItems(node, out);
+    return;
+  }
+  if (!value || typeof value !== 'object') return;
+  const type = value['@type'];
+  const types = Array.isArray(type) ? type : [type];
+  if (types.includes('FAQPage') && Array.isArray(value.mainEntity)) {
+    for (const q of value.mainEntity) {
+      const question = typeof q?.name === 'string' ? q.name.trim() : '';
+      const answer = typeof q?.acceptedAnswer?.text === 'string' ? q.acceptedAnswer.text.trim() : '';
+      if (question && answer) out.push({ q: question, a: answer });
+    }
+  }
+  if (Array.isArray(value['@graph'])) extractFaqItems(value['@graph'], out);
 }
 
 function faqCovered(node, content) {
@@ -89,7 +172,10 @@ export function splitDocument(html, content) {
   const body = /<body([^>]*)>([\s\S]*?)<\/body>/i.exec(html);
   const htmlAttributes = /<html([^>]*)>/i.exec(html)?.[1];
   if (head === undefined || !body || htmlAttributes === undefined) throw new Error('Source document needs html, head and body');
-  const metadata = (name) => decodeText(new RegExp(`<meta\\s+(?:name|property)=["']${name}["']\\s+content=["']([^"']*)["']`, 'i').exec(head)?.[1] || '');
+  const metadata = (name) => {
+    const match = new RegExp(`<meta\\s+(?:name|property)=(["'])${name}\\1\\s+content=(["'])([\\s\\S]*?)\\2`, 'i').exec(head);
+    return decodeText(match?.[3] || '');
+  };
   const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1]);
   // Preserve style nodes, stylesheet order, preload links, executable scripts,
   // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
@@ -97,6 +183,7 @@ export function splitDocument(html, content) {
   // FAQPage JSON-LD that the engine emits natively from home_type / content.faq,
   // plus Google Fonts links that exportSite() hoists into layout.html <head>.
   const fontLinks = head.match(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi) || [];
+  const extractedFaq = [];
   let retainedFaq = false;
   const presentationHead = head
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
@@ -104,6 +191,7 @@ export function splitDocument(html, content) {
     .replace(/(<script\b(?=[^>]*\stype\s*=\s*["']application\/ld\+json["'])[^>]*>)([\s\S]*?)(<\/script>)/gi, (full, open, json, close) => {
       let parsed;
       try { parsed = JSON.parse(json); } catch { return full; }
+      extractFaqItems(parsed, extractedFaq);
       const filtered = filterSchema(parsed, content);
       if (content?.faq?.length && hasFaq(filtered)) retainedFaq = true;
       if (filtered === parsed) return full;
@@ -117,7 +205,7 @@ export function splitDocument(html, content) {
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
+  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified, faq: extractedFaq };
 }
 
 export function buildSearchIndex(pages) {
@@ -140,24 +228,73 @@ export function buildSearchIndex(pages) {
     });
 }
 
+export async function pruneUnreferencedAstroPngs(distDir = dist) {
+  const astroDir = path.join(distDir, '_astro');
+  let astroFiles = [];
+  try {
+    astroFiles = await readdir(astroDir, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === 'ENOENT') return { removed: [] };
+    throw error;
+  }
+  const pngEntries = astroFiles.filter((entry) => entry.isFile() && /\.png$/i.test(entry.name));
+  if (!pngEntries.length) return { removed: [] };
+
+  const allFiles = await walk(distDir);
+  const referenced = new Set();
+  const textExts = /\.(?:html|css|js|xml|json|txt)$/i;
+  for (const rel of allFiles) {
+    if (!textExts.test(rel)) continue;
+    const text = await readFile(path.join(distDir, rel), 'utf8');
+    for (const match of text.matchAll(/\/_astro\/[^"')\s<>\\]+\.png/gi)) {
+      referenced.add(match[0]);
+    }
+  }
+
+  const removed = [];
+  for (const entry of pngEntries) {
+    const assetPath = `/_astro/${entry.name}`;
+    if (!referenced.has(assetPath)) {
+      await unlink(path.join(astroDir, entry.name));
+      removed.push(assetPath);
+    }
+  }
+  return { removed };
+}
+
 export async function exportSite() {
+  await pruneUnreferencedAstroPngs(dist);
   const files = await walk(dist);
   let faqItems = [];
   let homeFaqItems = [];
+  let overviewFaqByPath = {};
   let llmsBrief = '';
   try {
     const defaultLocale = JSON.parse(await readFile(path.join(root, 'src/locales/en.json'), 'utf8'));
     faqItems = (defaultLocale.home?.faq?.items || []).map(({ question, answer }) => ({ q: question, a: answer }));
     homeFaqItems = (defaultLocale.home?.editorial?.faq || []).map(({ question, answer }) => ({ q: question, a: answer }));
+    for (const [category, cfg] of Object.entries(defaultLocale.overview || {})) {
+      const items = Array.isArray(cfg?.overviewFaq)
+        ? cfg.overviewFaq.filter((item) => item?.question && item?.answer).map(({ question, answer }) => ({ q: question, a: answer }))
+        : [];
+      if (items.length) overviewFaqByPath[`/${category}/`] = items;
+    }
     llmsBrief = String(defaultLocale.site?.llmsBrief || '').trim();
   } catch { /* Optional locale FAQ */ }
   const pages = [];
   const collectedFontLinks = new Set();
   let notFound;
   for (const name of files.filter((name) => name.endsWith('.html'))) {
-    const html = await readFile(path.join(dist, name), 'utf8');
+    const htmlPath = path.join(dist, name);
+    const rawHtml = await readFile(htmlPath, 'utf8');
+    const html = minifyInlineScripts(rawHtml);
+    if (html !== rawHtml) await writeFile(htmlPath, html, 'utf8');
     const pagePath = name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`;
-    const faq = pagePath === '/' ? homeFaqItems : pagePath === '/faq/' ? faqItems : [];
+    let faq = pagePath === '/' ? homeFaqItems : pagePath === '/faq/' ? faqItems : (overviewFaqByPath[pagePath] ?? []);
+    if (!faq.length) {
+      const hoisted = splitDocument(html).faq;
+      if (hoisted.length) faq = hoisted;
+    }
     const candidateContent = {
       ...(faq.length ? { faq } : {}),
       ...(pagePath === '/' ? { home_type: 'index' } : {}),
@@ -204,7 +341,7 @@ export async function exportSite() {
   const abHead = '{{#if content.ab_css}}<style data-gf-ab-css>{{{ content.ab_css }}}</style>{{/if}}';
   const abRunner = '<script data-gf-ab-runner>(function(){try{var el=document.getElementById(\'gf-ab-patch\');if(!el)return;var p=JSON.parse(el.textContent||\'{}\');if(p.text)for(var s in p.text){var n=document.querySelector(s);if(n)n.textContent=p.text[s];}if(p.html)for(var s in p.html){var n=document.querySelector(s);if(n)n.innerHTML=p.html[s];}if(p.attr)for(var s in p.attr){var n=document.querySelector(s);if(n)for(var k in p.attr[s])n.setAttribute(k,p.attr[s][k]);}if(Array.isArray(p.hide))p.hide.forEach(function(s){document.querySelectorAll(s).forEach(function(n){n.hidden=true;});});if(p.addClass)for(var s in p.addClass){document.querySelectorAll(s).forEach(function(n){String(p.addClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.add(c);});});}if(p.removeClass)for(var s in p.removeClass){document.querySelectorAll(s).forEach(function(n){String(p.removeClass[s]).split(/\\s+/).filter(Boolean).forEach(function(c){n.classList.remove(c);});});}}catch(_){}})();</script>';
   const abBody = `{{#if content.ab_patch}}<script type="application/json" id="gf-ab-patch">{{{ content.ab_patch }}}</script>${abRunner}{{/if}}`;
-  const fontHead = [...collectedFontLinks].join('');
+  const fontHead = buildFontHead(collectedFontLinks);
   const layout = `<!DOCTYPE html>\n<html${field('html_attributes')}>\n<head>{{@head}}${fontHead}${field('source_head')}${abHead}</head>\n<body${field('body_attributes')}>{{@content}}${abBody}{{@body_end}}</body>${field('document_tail')}`;
   let customStyleCss = '';
   for (const candidate of [path.join(root, 'theme/style.css'), path.join(root, 'gefeisites/theme/style.css')]) {

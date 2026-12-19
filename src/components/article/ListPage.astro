@@ -15,7 +15,7 @@ import { NAVIGATION_CONFIG } from '~/config/navigation';
 import { type Locale } from '~/i18n/routing';
 import { getUi } from '~/i18n/ui';
 import { extractFirstBodyImage, getEntriesByCategory, parseEntryId } from '~/lib/content';
-import { collectionPageJsonLd, itemListJsonLd, pageTitle, simpleBreadcrumbJsonLd } from '~/lib/seo';
+import { collectionPageJsonLd, faqPageJsonLd, itemListJsonLd, pageTitle, simpleBreadcrumbJsonLd } from '~/lib/seo';
 import { detailPath, homeUrl, listPath, localizePath } from '~/lib/url';
 import { resolveArticleImage } from '~/lib/article-images';
 
@@ -50,6 +50,8 @@ const overview = (
         href?: string;
       }>;
       overviewTable?: OverviewTable;
+      overviewFaqHeading?: string;
+      overviewFaq?: Array<{ question: string; answer: string }>;
     }
   >
 )[category];
@@ -59,6 +61,8 @@ const title = overview?.overviewTitle ?? nav[category] ?? category;
 const overviewIntro = overview?.overviewIntro;
 const overviewSections = overview?.overviewSections ?? [];
 const overviewTable = overview?.overviewTable;
+const overviewFaq = (overview?.overviewFaq ?? []).filter((item) => item?.question && item?.answer);
+const overviewFaqHeading = overview?.overviewFaqHeading ?? shared.faqHeading ?? 'Frequently Asked Questions';
 // Localized default (locale JSON shared.defaultListDescription) — a hardcoded
 // English sentence here would leak into every locale the moment a fork adds
 // a 5th category without an overview entry.
@@ -135,6 +139,7 @@ const jsonLd = [
     locale,
     homeLabel: nav.home,
   }),
+  ...(overviewFaq.length > 0 ? [faqPageJsonLd(overviewFaq)] : []),
 ];
 const categoryLayout = pageLayout(widgets, 'category');
 const ArticleCover = resolveWidget(widgets, 'ArticleCover', DefaultArticleCover, { framed: FramedArticleCover });
@@ -306,6 +311,27 @@ const ArticleCover = resolveWidget(widgets, 'ArticleCover', DefaultArticleCover,
             </section>
           ))}
         </div>
+      )
+    }
+
+    {
+      overviewFaq.length > 0 && (
+        <section class="rounded-lg border bg-card p-5" aria-label={overviewFaqHeading}>
+          <h2 class="text-xl font-bold tracking-tight text-foreground" style="font-family: var(--font-heading, var(--font-sans))">
+            {overviewFaqHeading}
+          </h2>
+          <div class="mt-4 divide-y divide-border/70">
+            {overviewFaq.map((item) => (
+              <details class="group py-3 first:pt-0 last:pb-0">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-foreground">
+                  <span>{item.question}</span>
+                  <Icon name="lucide:chevron-down" class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       )
     }
   </div>
