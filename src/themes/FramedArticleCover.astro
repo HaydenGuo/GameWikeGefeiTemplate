@@ -1,0 +1,8 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Default from '~/components/article/ArticleCover.astro';
+type Props = ComponentProps<typeof Default>;
+---
+<div data-widget="ArticleCover:framed" class="min-w-0 border-b border-border bg-muted p-2">
+  <Default {...Astro.props} />
+</div>

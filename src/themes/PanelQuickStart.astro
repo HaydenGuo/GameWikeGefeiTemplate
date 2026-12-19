@@ -1,0 +1,8 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Default from '~/components/home/QuickStart.astro';
+type Props = ComponentProps<typeof Default>;
+---
+<div data-widget="QuickStart:panel" class="min-w-0 border-y border-border bg-muted/50">
+  <Default {...Astro.props} />
+</div>

@@ -1,0 +1,9 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Default from '~/components/article/TableOfContents.astro';
+type Props = ComponentProps<typeof Default>;
+const visible = Astro.props.headings.some(({ depth }) => depth === 2 || depth === 3);
+---
+{visible && <div data-widget="TableOfContents:panel" class="min-w-0 rounded-lg border-s-4 border-nav bg-muted/50 p-3">
+  <Default {...Astro.props} />
+</div>}
