@@ -20,15 +20,19 @@ const name = `shelf-${feed.id}`;
   {!entries.length ? <p>{empty}</p> : (
     <ol style={`--cols:${feed.columns};--mid:${Math.min(feed.columns, 2)}`}>
       {entries.map((entry, i) => (
-        <li><a href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
+        <li><a class:list={['transition-shadow', { 'hover:shadow-lg': ['grid','list','feature'].includes(feed.layout), 'overlay': feed.layout === 'feature' && i === 0 }]} href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
           {feed.layout === 'timeline' ? <time datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time> :
            feed.layout === 'compact' ? <b aria-hidden="true">{String(i+1).padStart(2,'0')}</b> :
-           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt={entry.title} class="shelf-art aspect-video w-full" /> :
+           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt="" class="shelf-art aspect-video w-full" /> :
            <span class="number-art" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>}
+          {feed.layout === 'feature' && i === 0 && <span aria-hidden="true" class="veil"></span>}
           <div class="copy">
             {feed.layout !== 'compact' && <small>{entry.category}</small>}
             <h3>{entry.title}</h3>
-            {['grid','feature'].includes(feed.layout) && <p>{entry.description}</p>}
+            {['grid','feature','list'].includes(feed.layout) && <>
+              <p class="mt-2 line-clamp-2 text-sm leading-relaxed">{entry.description}</p>
+              <time class="mt-4 block text-sm" datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time>
+            </>}
           </div>
         </a></li>
       ))}
@@ -51,6 +55,21 @@ a:focus-visible{outline:3px solid currentColor;outline-offset:3px} li>a:hover h3
 [data-layout=compact] .copy,[data-layout=timeline] .copy{padding:0} b{font-family:monospace} [data-layout=timeline] li>a{padding-left:1.2rem;border-left:2px solid hsl(var(--border));gap:.45rem}
 [data-layout=timeline] time:before{content:'◆';margin-right:.55em;color:hsl(var(--brand-text))}
 [data-layout=feature] li:first-child h3{font-size:clamp(1.35rem,3cqi,2.1rem)}
-@container (min-width:38rem){ol{grid-template-columns:repeat(var(--mid),minmax(0,1fr))}[data-layout=feature] li:first-child{grid-column:1/-1}[data-layout=feature] li:first-child a{display:grid;grid-template-columns:1fr 1fr;align-items:center}}
+@container (min-width:38rem){ol{grid-template-columns:repeat(var(--mid),minmax(0,1fr))}[data-layout=feature] li:first-child{grid-column:1/-1}}
 @container (min-width:62rem){ol{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}}
+/* HyperUI blog cards 1 (stacked), 2 (horizontal), 3 (image overlay).
+   Provenance and license: docs/component-sources.md. */
+:is([data-layout=grid],[data-layout=list],[data-layout=feature]) li>a{border-radius:.85rem;box-shadow:0 1px 3px rgb(0 0 0/.07)}
+:is([data-layout=grid],[data-layout=list],[data-layout=feature]) li>a:hover{box-shadow:0 8px 20px rgb(0 0 0/.14)}
+:is([data-layout=grid],[data-layout=list],[data-layout=feature]) .copy{padding:1.25rem}
+:is([data-layout=grid],[data-layout=list],[data-layout=feature]) small{color:hsl(var(--brand-text))}
+[data-layout=list] li>a{align-items:stretch}
+[data-layout=list] li>a>:first-child{aspect-ratio:auto;min-height:8rem}
+[data-layout=feature] li>a.overlay{position:relative;isolation:isolate;justify-content:flex-end;min-height:clamp(17rem,38cqi,27rem);background:#030712;color:white}
+.overlay :global(.shelf-art),.overlay .number-art,.overlay .veil{position:absolute;inset:0;width:100%;height:100%;z-index:-2;opacity:.7}
+.overlay .veil{z-index:-1;opacity:1;background:linear-gradient(to top,#030712 0%,rgb(3 7 18/.85) 34%,rgb(3 7 18/.32) 100%)}
+[data-layout=feature] .overlay .copy{max-width:46rem;padding:clamp(1.25rem,4cqi,3rem)}
+[data-layout=feature] .overlay .copy :is(time,small,p){color:#e5e7eb}
+.overlay h3{color:white;text-wrap:pretty}
+@container(max-width:28rem){[data-layout=list] .copy{padding:.8rem}[data-layout=list] .copy p{display:none}}
 </style>
