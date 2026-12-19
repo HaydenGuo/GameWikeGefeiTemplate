@@ -154,6 +154,7 @@ async function main() {
       try {
         await checkIndex(browser, url, false, expected);
         await checkIndex(browser, url, true, expected);
+        for (const [,port] of previews) await require('./ci-task-tools.cjs').checkTools(browser, `${origin(port)}/bosses/emberfang/`,out);
       } finally { await browser.close(); }
     }
     await new Promise((resolve, reject) => {

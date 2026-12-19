@@ -12,6 +12,7 @@ async function main() {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(pathToFileURL(path.resolve(__dirname,'../docs/home-composer.html')).href);
+    if (process.env.CI) await page.screenshot({path:'.gefei/parity/composer.png'});
     const el = id => page.locator('#'+id);
     const click = id => el(id).click();
     const disabled = async id => assert.ok(await el(id).isDisabled(), id);

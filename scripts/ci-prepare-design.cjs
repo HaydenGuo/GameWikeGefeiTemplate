@@ -26,7 +26,18 @@ import FieldIndex from '~/components/mdx/FieldIndex.astro'
 // capacities with distinct published URLs, never pad a real feed with repeats.
 const field = profile === 'field';
 const titles = ['Coal','Quartz','Iron','Silver','Gold','Ruby','Sapphire','Opal','Flint','Copper','Amber','Jade','Salt','Clay','Pearl','Slate','Granite','Bronze','Steel','Marble'];
-titles.forEach((material, i) => {
+require('./ci-task-tools.cjs').appendFixtures(file);
+const sharp = require('sharp');
+Promise.all(titles.map(async (material, i) => {
+  const hue = (i*37+15)%360;
+  const art = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="405" viewBox="0 0 720 405">
+    <rect width="720" height="405" fill="hsl(${hue},28%,15%)"/>
+    <g fill="none" stroke="#ffffff" opacity=".16">${Array.from({length:7},(_,k)=>`<circle cx="360" cy="202" r="${100+k*26}"/>`).join('')}</g>
+    <g transform="rotate(${i%5*8-16} 360 200)"><path fill="hsl(${hue},68%,60%)" d="M240 185L313 66H411L480 185 360 341Z"/>
+    <path fill="#fff" opacity=".45" d="M240 185L313 66 350 159 411 66 480 185Z"/><path fill="#000" opacity=".27" d="M350 159L480 185 360 341Z"/>
+    <path d="M240 185L350 159 360 341Z" fill="#fff" opacity=".15"/></g>
+    <text x="28" y="48" fill="#eee" font-family="sans-serif" font-size="20" letter-spacing="4">SAMPLE / ${String(i+1).padStart(2,'0')}</text></svg>`;
+  await sharp(Buffer.from(art)).png().toFile(`src/assets/articles/ci-${i}.png`);
   const date = `2026-11-${String(i+1).padStart(2,'0')}`;
   const title = `${material} • Workshop notes`;
   fs.writeFileSync(`src/content/wiki/en/items/sample-${i}.mdx`, `---
@@ -42,6 +53,11 @@ tags: ['workshop', '${material}']
 summary: 'Inspect ${material} at the workshop, check its grade and compare the result with the record for tray ${i+1}.'
 ---
 
+import ArticleImage from '~/components/mdx/ArticleImage.astro';
+import specimen from '~/assets/articles/ci-${i}.png';
+
+<ArticleImage src={specimen} alt="${material} workshop specimen" />
+
 ## Inspect the sample
 
 Workshop specimen ${i+1}: ${material}. Read the label and check the material grade before committing resources. Compare the sample with the workshop register.
@@ -50,7 +66,7 @@ Workshop specimen ${i+1}: ${material}. Read the label and check the material gra
 
 Use the ${material} entry to identify the tray, then return to the [forging guide](/guides/forging-guide/) for the next step.
 `);
-});
+})).catch(error => { console.error(error); process.exitCode = 1; });
 const recent = {type:'recent', id:'new', layout:'grid', columns:field?3:4, rows:field?4:5};
 const bosses = {type:'category', category:'bosses', title:'Boss dossiers', id:'bosses', layout:field?'feature':'list', columns:2, rows:2};
 const picks = {type:'picks',paths:['/guides/forging-guide/','/bosses/emberfang/'],title:'Editor picks',id:'picks',layout:field?'compact':'timeline',columns:2,rows:1};
