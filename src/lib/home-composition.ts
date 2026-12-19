@@ -45,7 +45,7 @@ export function parseComposition(raw: unknown): Composition {
     if (b.type === 'category') check(typeof b.category === 'string' && slug.test(b.category), 'category');
     if (b.type === 'picks') check(Array.isArray(b.paths) && b.paths.length && b.paths.every(path => typeof path === 'string' && /^\/(?:[a-zA-Z0-9_-]+\/){2,}$/.test(path)) && new Set(b.paths).size === b.paths.length, 'unique local article paths');
   }
-  check(seen.has('editorial') && homeModules.some(block => block.type === 'recent'), 'retain editorial and recent');
+  check(seen.has('editorial') && homeModules.some(block => 'id' in block), 'retain editorial and at least one article feed');
   return raw as Composition;
 }
 export function selectArticles<T extends { path: string; category: string; updated: number }>(feed: Feed, pool: T[]): T[] {

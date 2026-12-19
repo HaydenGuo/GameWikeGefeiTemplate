@@ -263,6 +263,8 @@ writeFileSync(join(scratch, 'site-brief.json'), JSON.stringify({
   gameName: 'Test Game', domain: 'testgame.pages.dev', steamAppId: 123456, steamTitle: 'Test Game',
   themeColor: '#3b82f6', locales: ['en', 'zh'], categories: ['bosses', 'guides', 'codes'],
   clearContent: false, preset, removeLanding: true, designProfile: 'field',
+  gameIdentity: {hero:'dispatch', texture:'blueprint'},
+  homeModules: [{type:'recent', id:'latest', layout:'grid', columns:3, rows:4}, {type:'editorial'}, {type:'start'}],
 }));
 const configured = spawnSync('pnpm', ['apply-template', '--', '--config', 'site-brief.json'],
   { cwd: scratch, encoding: 'utf8', shell: win, timeout: 90000 });
@@ -284,6 +286,8 @@ const rerun = spawnSync(
   },
 );
 if (selectedDesign() !== 'field') fail('answers rerun reset the selected design');
+const composition = JSON.parse(readFileSync(join(scratch,'src/config/home-composition.json'),'utf8'));
+if (composition.homeModules?.[0]?.columns !== 3 || composition.gameIdentity?.hero !== 'dispatch') fail('lost composition');
 if (rerun.status !== 0) {
   if (rerun.stderr) console.error(rerun.stderr);
   fail(`apply-template RE-RUN exited ${rerun.status}${rerun.error ? ` (${rerun.error.message})` : ''}`);

@@ -21,3 +21,40 @@ import FieldIndex from '~/components/mdx/FieldIndex.astro'
   ]}
 />
 `);
+
+// These additional articles live only in the ephemeral checkout. Exercise full
+// capacities with distinct published URLs, never pad a real feed with repeats.
+const field = profile === 'field';
+const titles = ['Coal','Quartz','Iron','Silver','Gold','Ruby','Sapphire','Opal','Flint','Copper','Amber','Jade','Salt','Clay','Pearl','Slate','Granite','Bronze','Steel','Marble'];
+titles.forEach((material, i) => {
+  const date = `2026-11-${String(i+1).padStart(2,'0')}`;
+  const title = `${material} • Workshop notes`;
+  fs.writeFileSync(`src/content/wiki/en/items/sample-${i}.mdx`, `---
+title: '${title}'
+draft: false
+description: 'Workshop record for ${material}: inspect the stored material, identify its grade and review the sample before choosing a crafting station.'
+category: 'items'
+date: ${date}
+lastModified: ${date}
+gameVersion: 'v2.5'
+author: 'Forge Master Kael'
+tags: ['workshop', '${material}']
+summary: 'Inspect ${material} at the workshop, check its grade and compare the result with the record for tray ${i+1}.'
+---
+
+## Inspect the sample
+
+Workshop specimen ${i+1}: ${material}. Read the label and check the material grade before committing resources. Compare the sample with the workshop register.
+
+## Record the result
+
+Use the ${material} entry to identify the tray, then return to the [forging guide](/guides/forging-guide/) for the next step.
+`);
+});
+const recent = {type:'recent', id:'new', layout:'grid', columns:field?3:4, rows:field?4:5};
+const bosses = {type:'category', category:'bosses', title:'Boss dossiers', id:'bosses', layout:field?'feature':'list', columns:2, rows:2};
+const picks = {type:'picks',paths:['/guides/forging-guide/','/bosses/emberfang/'],title:'Editor picks',id:'picks',layout:field?'compact':'timeline',columns:2,rows:1};
+const modules = [{type:'steam'}, ...(field ? [recent,{type:'start'},bosses,picks] : [{type:'start'},picks,bosses,recent]),
+  {type:'recent',id:'older',title:'From the archive',layout:'timeline',columns:2,rows:2,offset:field?12:20},
+  ...['decisions','showcase','editorial','popular','explore','closing'].map(type => ({type}))];
+fs.writeFileSync('src/config/home-composition.json',JSON.stringify({homeModules:modules,gameIdentity:{hero:field?'panorama':'dispatch',texture:field?'contours':'blueprint',lettering:field?'gothic':'poster'}}));

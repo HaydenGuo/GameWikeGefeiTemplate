@@ -108,6 +108,27 @@ async function checkIndex(browser, url, javaScriptEnabled, expected) {
   } finally { await page.close(); }
 }
 
+async function verifyComposition(page, profile, width, label) {
+  const field = profile === 'field';
+  assert.equal(await page.locator('h1').count(),1);
+  const shelves = page.locator('section.shelf');
+  if (!profile) { assert.equal(await shelves.count(),0); return; }
+  assert.deepEqual(await shelves.evaluateAll(nodes => nodes.map(n => n.id)),
+    (field?['new','bosses','picks','older']:['picks','bosses','new','older']).map(id=>'shelf-'+id));
+  const feed = page.locator('#shelf-new');
+  const urls = await feed.locator('li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
+  const archive = await page.locator('#shelf-older li a').evaluateAll(nodes => nodes.map(n=>n.pathname));
+  assert.equal(new Set(urls).size,field?12:20);
+  assert.equal(urls[0],'/items/sample-19/');
+  assert.ok(archive.length && archive.every(url => !urls.includes(url)));
+  assert.deepEqual(await page.locator('#shelf-picks li a').evaluateAll(nodes=>nodes.map(n=>n.pathname)),['/guides/forging-guide/','/bosses/emberfang/']);
+  assert.equal(await page.locator('#shelf-bosses li a[href^="/bosses/"]').count(),3);
+  const shape = await feed.locator('li').evaluateAll(nodes => ['left','top'].map(key=>new Set(nodes.map(n=>Math.round(n.getBoundingClientRect()[key]))).size));
+  assert.deepEqual(shape, width===1440 ? (field?[3,4]:[4,5]) : [1,urls.length]);
+  console.log('Measured recent grid',label,profile,width,shape,urls.length);
+  if(width===1440 && label==='migrated') await feed.screenshot({path:`${out}/recent-${shape.join('x')}.png`});
+}
+
 async function main() {
   const post = read('gefeisites/export/pages.json').find(entry => entry.kind === 'post')?.path;
   assert.ok(post && post !== '/', 'Missing article fixture');
@@ -152,7 +173,10 @@ async function main() {
       for (const [label, port] of previews) {
         for (const { route, width } of cases) {
           const page = await browser.newPage({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
-          try { await checkPage(page, origin(port) + route, expected); }
+          try {
+            await checkPage(page, origin(port) + route, expected);
+            if (route === '/') await verifyComposition(page,expected,width,label);
+          }
           finally { await page.close(); }
         }
         const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
