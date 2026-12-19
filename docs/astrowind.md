@@ -1,0 +1,3 @@
+# AstroWind integration
+
+Upstream: [onwidget/astrowind @ 14e1a69](https://github.com/onwidget/astrowind/tree/14e1a691f80548dcc36370847b1a02c0d0b12821), [MIT](../public/licenses/astrowind-MIT.txt). `src/components/ui/{WidgetWrapper,Headline}.astro` adapted as `src/components/widgets/{WidgetWrapper,Headline}.astro`, used by QuickStart and PlayerDecisionGuide. Keep the original notice. Shared title/tagline/subtitle, element selection and optional background slot; wiki spacing, heading IDs and escaped text replace HTML injection, animation hooks and tailwind-merge. No vendor runtime. The upstream `.agents/skills/use-widgets.md` catalogue informs selection; it does not ship a game-specific recommendation model. Do not use unverified HTML or marketing widgets as game content.

@@ -1,0 +1,13 @@
+---
+// AstroWind Headline adapted to the existing wiki typography and escaped strings.
+interface Props { id: string; title: string; subtitle?: string; tagline?: string; classes?: {container?:string;title?:string;subtitle?:string} }
+const { id, title, subtitle, tagline, classes = {} } = Astro.props;
+const {container:containerClass='',title:titleClass='',subtitle:subtitleClass='mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base'} = classes;
+---
+{(title || subtitle || tagline) && (
+  <header class:list={['home-section-heading',containerClass]}>
+    {tagline && <p class="home-section-kicker">{tagline}</p>}
+    <h2 id={id} class:list={['home-section-title',titleClass]}>{title}</h2>
+    {subtitle && <p class={subtitleClass}>{subtitle}</p>}
+  </header>
+)}

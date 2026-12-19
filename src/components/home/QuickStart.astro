@@ -1,4 +1,6 @@
 ---
+import WidgetWrapper from '../widgets/WidgetWrapper.astro';
+import Headline from '../widgets/Headline.astro';
 /**
  * QuickStart — prominent icon-card grid of the 4 things a new player needs.
  *
@@ -37,11 +39,8 @@ const sharedStrings = getUi(locale).shared as unknown as Record<string, any>;
 const open = sharedStrings.open ?? 'Open';
 ---
 {cards.length > 0 && (
-  <section class="section border-t border-border" aria-labelledby="quick-start-title">
-    <header class="home-section-heading">
-      <p class="home-section-kicker">{badge}</p>
-      <h2 id="quick-start-title" class="home-section-title">{title}</h2>
-    </header>
+  <WidgetWrapper labelledBy="quick-start-title">
+    <Headline id="quick-start-title" title={title} tagline={badge} />
     {design === 'field' ? (
       <ul class="wiki-plates">
         {cards.map((card) => (
@@ -130,5 +129,5 @@ const open = sharedStrings.open ?? 'Open';
       ))}
     </div>
     )}
-  </section>
+  </WidgetWrapper>
 )}

@@ -1,4 +1,6 @@
 ---
+import WidgetWrapper from '../widgets/WidgetWrapper.astro';
+import Headline from '../widgets/Headline.astro';
 /**
  * PlayerDecisionGuide — image-led player routes below QuickStart.
  *
@@ -35,12 +37,8 @@ const {
 ---
 
 {groups.length > 0 && (
-  <section class="section border-t border-border" aria-labelledby="player-decision-guide-title">
-    <div class="home-section-heading max-w-3xl">
-      <p class="home-section-kicker">{eyebrow}</p>
-      <h2 id="player-decision-guide-title" class="home-section-title">{title}</h2>
-      {description && <p class="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">{description}</p>}
-    </div>
+  <WidgetWrapper labelledBy="player-decision-guide-title">
+    <Headline id="player-decision-guide-title" title={title} tagline={eyebrow} subtitle={description} classes={{container:"max-w-3xl"}} />
 
     <div class="mt-7 grid gap-4 lg:grid-cols-3 lg:gap-5">
       {groups.slice(0, 3).map((group, groupIndex) => (
@@ -83,5 +81,5 @@ const {
         </article>
       ))}
     </div>
-  </section>
+  </WidgetWrapper>
 )}
