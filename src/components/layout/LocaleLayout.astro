@@ -49,6 +49,8 @@ interface Props {
   articleModified?: Date;
   /** Optional hero/LCP image URL to preload — forwarded to BaseLayout. */
   preloadImage?: string;
+  /** Page category for per-page CSS slice layering — forwarded to BaseLayout. */
+  pageKind?: 'home' | 'article' | 'category' | 'other';
 }
 const { locale, wide = false, flushTop = false, availableLocales, ...rest } = Astro.props;
 const currentPath = Astro.url.pathname;

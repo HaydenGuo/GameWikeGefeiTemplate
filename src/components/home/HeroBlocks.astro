@@ -278,7 +278,7 @@ const kpis = [
           <kbd class="wm-codex-kbd">⌘K</kbd>
         </button>
         <div class="wm-codex-chips">
-          {(populatedCats.length >= 2 ? populatedCats : categories).slice(0, 6).map((cat) => (
+          {(populatedCats.length >= 1 ? populatedCats : categories).slice(0, 6).map((cat) => (
             <a class="wm-codex-chip" href={listPath(cat.key, locale)}>{cat.label}</a>
           ))}
         </div>
@@ -323,35 +323,37 @@ const kpis = [
             <dd>{populatedCats[0]?.count ?? totalArticles}</dd>
           </div>
         </dl>
-        <div class="wm-codex-jumps">
-          <p class="wm-codex-jumps-label">Quick jumps &amp; latest</p>
-          <ul class="wm-codex-jump-list">
-            {(entries ?? []).slice(0, 4).map((entry) => (
-              <li>
-                <a href={entry.href} class="wm-codex-jump">
-                  <span class="wm-codex-tag">{entry.category}</span>
-                  <span class="wm-codex-jump-body">
-                    <strong>{entry.title}</strong>
-                    <small>{entry.description}</small>
-                  </span>
-                  <span class="wm-codex-arrow" aria-hidden="true">↗</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        {(entries ?? []).length > 0 && (
+          <div class="wm-codex-jumps">
+            <p class="wm-codex-jumps-label">Quick jumps &amp; latest</p>
+            <ul class="wm-codex-jump-list">
+              {(entries ?? []).slice(0, 4).map((entry) => (
+                <li>
+                  <a href={entry.href} class="wm-codex-jump">
+                    <span class="wm-codex-tag">{entry.category}</span>
+                    <span class="wm-codex-jump-body">
+                      <strong>{entry.title}</strong>
+                      <small>{entry.description}</small>
+                    </span>
+                    <span class="wm-codex-arrow" aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </aside>
     </div>
   </section>
 )}
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-open-search]').forEach((btn) => {
-    if (btn.dataset.openSearchBound) return;
-    btn.dataset.openSearchBound = 'true';
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
     btn.addEventListener('click', () => {
       (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
-      document.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
+      document.querySelectorAll<HTMLDetailsElement>('header details[open], .wm-sidebar-rail details[open]').forEach((d) => {
         d.open = false;
       });
     });

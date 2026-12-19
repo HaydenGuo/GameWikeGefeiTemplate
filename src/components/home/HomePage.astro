@@ -88,7 +88,7 @@ const meta = {
 };
 const hero = home.hero ?? {};
 const heroBackdropImage = await getImage({ src: heroBackdropAsset, width: 1440, format: 'webp', quality: 80 });
-const thumbCache = new Map<string, string>();
+const thumbPromiseCache = new Map<string, Promise<string>>();
 async function optimizeThumb(
   img: string | import('astro').ImageMetadata | undefined,
   width = 640,
@@ -96,11 +96,17 @@ async function optimizeThumb(
   if (!img) return undefined;
   if (typeof img === 'string') return img;
   const cacheKey = `${img.src}@${width}`;
-  const cached = thumbCache.get(cacheKey);
-  if (cached) return cached;
-  const optimized = await getImage({ src: img, width, format: 'webp', quality: 80 });
-  thumbCache.set(cacheKey, optimized.src);
-  return optimized.src;
+  let pending = thumbPromiseCache.get(cacheKey);
+  if (!pending) {
+    pending = getImage({ src: img, width, format: 'webp', quality: 80 })
+      .then((optimized) => optimized.src)
+      .catch((err) => {
+        thumbPromiseCache.delete(cacheKey);
+        throw err;
+      });
+    thumbPromiseCache.set(cacheKey, pending);
+  }
+  return pending;
 }
 const heroSectionStyle = [
   `--hero-backdrop-image: url('${heroBackdropImage.src}')`,
@@ -380,51 +386,65 @@ const exploreModuleImages = assignDistinctImages(
 let exploreImageIndex = 0;
 const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split','codex-ledger'];
 const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
-const navEntriesForModules = await Promise.all(
-  NAVIGATION_CONFIG
-    .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
-    .map(async (item) => {
-      const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
-      const catHref = listPath(item.key, locale).replace(/\/+$/, '');
-      const cov = articleCoversByCategory.get(catHref)?.[0];
-      return {
-        key: item.key,
-        label,
-        icon: item.icon,
-        path: item.path,
-        count: articleCountsByCategory.get(item.key) ?? 0,
-        description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
-        cover: await optimizeThumb(cov, 640),
-      };
-    }),
-);
-const moduleEntries = (
-  await Promise.all(
-    articleEntries.flatMap((entry) => {
-      const parsed = parseEntryId(entry.id);
-      if (!parsed) return [];
-      const href = detailPath(parsed.category, parsed.slug, locale);
-      const cov = articleCoverByPath.get(href.replace(/\/+$/, ''));
-      return [
-        (async () => ({
-          title: entry.data.title,
-          href,
-          category: parsed.category,
-          description: entry.data.description,
-          updated: new Date(entry.data.lastModified ?? entry.data.date).getTime(),
+const backdropHeroes = ['telemetry-split', 'banner-patch', 'wash-kpi', 'codex-ledger'];
+const shouldPreloadBackdrop = !useCustomHero || (!!gameIdentity?.hero && backdropHeroes.includes(gameIdentity.hero));
+const isModuleSingle = (type: string) => (moduleSingles as readonly string[]).includes(type);
+const hasModuleSingle = blocks.some((b) => isModuleSingle(b.type));
+const needsNavEntries = useCustomHero || hasModuleSingle;
+const needsModuleEntries = (useCustomHero && gameIdentity?.hero === 'codex-ledger') || hasModuleSingle;
+const navEntriesForModules = needsNavEntries
+  ? await Promise.all(
+      NAVIGATION_CONFIG
+        .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
+        .map(async (item) => {
+          const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
+          const catHref = listPath(item.key, locale).replace(/\/+$/, '');
+          const cov = articleCoversByCategory.get(catHref)?.[0];
+          return {
+            key: item.key,
+            label,
+            icon: item.icon,
+            path: item.path,
+            count: articleCountsByCategory.get(item.key) ?? 0,
+            description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
+            cover: await optimizeThumb(cov, 640),
+          };
+        }),
+    )
+  : [];
+const moduleEntries = needsModuleEntries
+  ? await Promise.all(
+      articleEntries
+        .flatMap((entry) => {
+          const parsed = parseEntryId(entry.id);
+          if (!parsed) return [];
+          const href = detailPath(parsed.category, parsed.slug, locale);
+          const cov = articleCoverByPath.get(href.replace(/\/+$/, ''));
+          return [
+            {
+              title: entry.data.title,
+              href,
+              category: parsed.category,
+              description: entry.data.description,
+              updated: new Date(entry.data.lastModified ?? entry.data.date).getTime(),
+              cov,
+            },
+          ];
+        })
+        .sort((a, b) => b.updated - a.updated)
+        .slice(0, 16)
+        .map(async ({ cov, ...item }) => ({
+          ...item,
           cover: await optimizeThumb(cov, 640),
-        }))(),
-      ];
-    }),
-  )
-).sort((a, b) => b.updated - a.updated);
+        })),
+    )
+  : [];
 let autoBandIndex = 0;
 const nextSurface = (explicit?: string) => {
   if (explicit) return explicit as any;
   if (!gameIdentity?.polarity) return undefined;
   return (autoBandIndex++ % 2 === 0 ? 'base' : 'subtle') as any;
 };
-const isModuleSingle = (type: string) => (moduleSingles as readonly string[]).includes(type);
 const exploreModules = configuredExploreModules.map((module: any) =>
   typeof module.image === 'string' && module.image.trim()
     ? { ...module, image: exploreModuleImages[exploreImageIndex++] }
@@ -436,9 +456,10 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   locale={locale}
   wide
   flushTop
+  pageKind="home"
   title={meta.title}
   description={meta.description}
-  preloadImage={heroBackdropImage.src}
+  preloadImage={shouldPreloadBackdrop ? heroBackdropImage.src : undefined}
   alternates={alternates}
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >

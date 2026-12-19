@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -205,6 +205,137 @@ describe('MDX ProgressTracker & ItemTooltipCard components', () => {
     expect(metricOut.textContent).toBe('2');
   });
 
+  it('ProgressTracker inline script is prototype-safe for reserved profile names and round-trips cleanly', () => {
+    const source = readComponent('ProgressTracker.astro');
+    const scriptMatch = source.match(/<script is:inline>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).not.toBeNull();
+    const inlineScript = scriptMatch![1];
+
+    const storageData = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => storageData.get(key) ?? null,
+      setItem: (key: string, val: string) => {
+        storageData.set(key, val);
+      },
+    };
+
+    const createHarness = () => {
+      const profileInput = makeFakeElement();
+      profileInput.value = 'Default';
+      const groupFilter = makeFakeElement();
+      groupFilter.value = '__all__';
+      const resetBtn = makeFakeElement();
+      const warningEl = makeFakeElement();
+      warningEl.hidden = true;
+      const statusEl = makeFakeElement();
+      const claimedOut = makeFakeElement();
+      const missedOut = makeFakeElement();
+      const unknownOut = makeFakeElement();
+      const selA = makeFakeElement();
+      const rowA = {
+        dataset: { ptItemId: 'item-a', ptGroup: 'Act 1', ptWeights: JSON.stringify({ points: 1 }), ptState: 'unknown' },
+        hidden: false,
+        querySelector: (sel: string) => (sel === '[data-pt-state-select]' ? selA : null),
+      };
+      const root = {
+        dataset: { ptId: 'proto-test', ptStorageKey: 'proto-safe' },
+        querySelector(sel: string) {
+          switch (sel) {
+            case '[data-pt-profile]': return profileInput;
+            case '[data-pt-group-filter]': return groupFilter;
+            case '[data-pt-reset]': return resetBtn;
+            case '[data-pt-warning]': return warningEl;
+            case '[data-pt-status]': return statusEl;
+            case '[data-pt-count-claimed]': return claimedOut;
+            case '[data-pt-count-missed]': return missedOut;
+            case '[data-pt-count-unknown]': return unknownOut;
+            default: return null;
+          }
+        },
+        querySelectorAll(sel: string) {
+          if (sel === '[data-pt-row]') return [rowA];
+          return [];
+        },
+      };
+      runInNewContext(inlineScript, {
+        document: { querySelectorAll: () => [root] },
+        window: { localStorage },
+        Number,
+        Set,
+        Object,
+        Array,
+        JSON,
+      });
+      return { profileInput, resetBtn, warningEl, claimedOut, missedOut, unknownOut, selA };
+    };
+
+    const h1 = createHarness();
+    const reservedProfiles = ['__proto__', 'constructor', 'toString', 'valueOf'];
+
+    for (const name of reservedProfiles) {
+      h1.profileInput.value = name;
+      h1.profileInput.emit('change');
+      expect(h1.claimedOut.textContent).toBe('0');
+      expect(h1.unknownOut.textContent).toBe('1');
+      h1.selA.value = name === 'constructor' ? 'missed' : 'claimed';
+      h1.selA.emit('change');
+      expect(h1.warningEl.hidden).toBe(true);
+    }
+
+    // Verify Object.prototype was not polluted.
+    expect(({} as Record<string, unknown>)['item-a']).toBeUndefined();
+    expect(Object.getPrototypeOf({})).toBe(Object.prototype);
+    expect(typeof ({}).toString).toBe('function');
+
+    // Verify serialized JSON keeps reserved keys as own entries.
+    const raw = storageData.get('wiki:progress:v1:proto-safe');
+    expect(raw).toBeDefined();
+    const parsed = JSON.parse(raw!);
+    for (const name of reservedProfiles) {
+      expect(Object.prototype.hasOwnProperty.call(parsed.profiles, name)).toBe(true);
+    }
+
+    // Reload from localStorage and verify clean round-trip for every reserved profile.
+    const h2 = createHarness();
+    for (const name of reservedProfiles) {
+      h2.profileInput.value = name;
+      h2.profileInput.emit('change');
+      if (name === 'constructor') {
+        expect(h2.missedOut.textContent).toBe('1');
+        expect(h2.claimedOut.textContent).toBe('0');
+      } else {
+        expect(h2.claimedOut.textContent).toBe('1');
+        expect(h2.missedOut.textContent).toBe('0');
+      }
+    }
+
+    // Reset clears only the active reserved profile.
+    h2.profileInput.value = '__proto__';
+    h2.profileInput.emit('change');
+    h2.resetBtn.emit('click');
+    expect(h2.unknownOut.textContent).toBe('1');
+    h2.profileInput.value = 'toString';
+    h2.profileInput.emit('change');
+    expect(h2.claimedOut.textContent).toBe('1');
+  });
+
+  it('ProgressTracker uses collision-proof indexed DOM IDs for distinct raw item IDs', () => {
+    const source = readComponent('ProgressTracker.astro');
+
+    expect(source).toContain('safeInstanceId');
+    expect(source).toContain('items.map((item, idx) =>');
+    expect(source).toContain('${safeInstanceId}-row-${idx}');
+    expect(source).toContain('for={rowSelectId}');
+    expect(source).toContain('id={rowSelectId}');
+
+    // Evaluate the exact template ID strategy on colliding normalized raw IDs.
+    const safeId = 'campaign';
+    const safeInstanceId = `pt-state-${safeId}`;
+    const rawIds = ['a-b', 'a_b', 'a b', 'a/b'];
+    const generated = rawIds.map((_raw, idx) => `${safeInstanceId}-row-${idx}`);
+    expect(new Set(generated).size).toBe(rawIds.length);
+  });
+
   it('ItemTooltipCard.astro is zero-JS, game-agnostic, and supports all 6 rarities', () => {
     const source = readComponent('ItemTooltipCard.astro');
 
@@ -228,10 +359,57 @@ describe('MDX ProgressTracker & ItemTooltipCard components', () => {
   });
 });
 
+function writeConsumerContracts(siteRoot: string) {
+  const files: Record<string, string> = {
+    'src/components/layout/BaseLayout.astro': '---\nconst { pageKind } = Astro.props;\nconst moduleStylesCss = "";\n---\n',
+    'src/components/layout/LocaleLayout.astro': "---\nconst headers = ['pill-dock'];\nconst lists = ['atlas-index'];\n---\n",
+    'src/components/home/HomePage.astro': '---\nconst hero = "codex-ledger";\nconst img = optimizeThumb(null);\n---\n',
+    'src/components/article/ArticlePage.astro': '---\nconst layouts = ["hero-banner", "db-dossier"];\n---\n',
+  };
+  for (const [relPath, content] of Object.entries(files)) {
+    const abs = join(siteRoot, relPath);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, content, 'utf8');
+  }
+}
+
 describe('sync-template.mjs CLI', () => {
-  it('supports dry-run and apply without touching denylisted site files', () => {
+  it('exits 2 and reports requires_merge for legacy 6b99760-style target without copying', () => {
+    const tmpSite = mkdtempSync(join(tmpdir(), 'gw-sync-legacy-'));
+    try {
+      const baseLayout = join(tmpSite, 'src/components/layout/BaseLayout.astro');
+      mkdirSync(dirname(baseLayout), { recursive: true });
+      writeFileSync(baseLayout, "---\nimport '../styles/modules.css';\n---\n", 'utf8');
+
+      const scriptPath = join(repoRoot, 'scripts/sync-template.mjs');
+      const result = spawnSync(
+        process.execPath,
+        [scriptPath, '--from', repoRoot, '--to', tmpSite, '--apply'],
+        { encoding: 'utf8' },
+      );
+
+      expect(result.status).toBe(2);
+      const report = JSON.parse(result.stdout);
+      expect(report.requires_merge).toHaveLength(4);
+      const mergeFiles = report.requires_merge.map((item: { file: string }) => item.file);
+      expect(mergeFiles).toEqual([
+        'src/components/layout/BaseLayout.astro',
+        'src/components/layout/LocaleLayout.astro',
+        'src/components/home/HomePage.astro',
+        'src/components/article/ArticlePage.astro',
+      ]);
+      expect(report.requires_merge[0].missing_markers).toEqual(['moduleStylesCss', 'pageKind']);
+      expect(existsSync(join(tmpSite, 'src/components/mdx/ProgressTracker.astro'))).toBe(false);
+    } finally {
+      rmSync(tmpSite, { recursive: true, force: true });
+    }
+  });
+
+  it('supports dry-run and apply for an up-to-date target without touching denylisted site files', () => {
     const tmpSite = mkdtempSync(join(tmpdir(), 'gw-sync-test-'));
     try {
+      writeConsumerContracts(tmpSite);
+
       const sentinelConfig = join(tmpSite, 'src/config/site.ts');
       const sentinelContent = join(tmpSite, 'src/content/wiki/en/guides/test.mdx');
       mkdirSync(dirname(sentinelConfig), { recursive: true });
@@ -250,6 +428,7 @@ describe('sync-template.mjs CLI', () => {
       });
       const dryRun = JSON.parse(dryRunRaw);
       expect(dryRun.mode).toBe('dry-run');
+      expect(dryRun.requires_merge).toEqual([]);
       expect(dryRun.planned_or_copied).toContain('src/components/mdx/ProgressTracker.astro');
       expect(dryRun.planned_or_copied).toContain('src/components/mdx/ItemTooltipCard.astro');
       expect(existsSync(join(tmpSite, 'src/components/mdx/ProgressTracker.astro'))).toBe(false);
@@ -262,6 +441,7 @@ describe('sync-template.mjs CLI', () => {
       );
       const applied = JSON.parse(applyRaw);
       expect(applied.mode).toBe('apply');
+      expect(applied.requires_merge).toEqual([]);
       expect(applied.planned_or_copied).toContain('src/components/mdx/ProgressTracker.astro');
       expect(applied.planned_or_copied).toContain('src/components/mdx/ItemTooltipCard.astro');
       expect(applied.planned_or_copied).toContain('src/components/home/HeroBlocks.astro');
@@ -284,6 +464,32 @@ describe('sync-template.mjs CLI', () => {
       expect(repeated.skipped_unchanged).toContain('src/components/mdx/ProgressTracker.astro');
       expect(repeated.skipped_unchanged).toContain('src/components/mdx/ItemTooltipCard.astro');
     } finally {
+      rmSync(tmpSite, { recursive: true, force: true });
+    }
+  });
+
+  it('exits 1 before writing anything when a required source file is missing', () => {
+    const tmpSource = mkdtempSync(join(tmpdir(), 'gw-sync-src-'));
+    const tmpSite = mkdtempSync(join(tmpdir(), 'gw-sync-dst-'));
+    try {
+      mkdirSync(join(tmpSource, 'src/themes'), { recursive: true });
+      mkdirSync(join(tmpSource, 'src/styles/modules'), { recursive: true });
+      writeFileSync(join(tmpSource, 'src/themes/demo.css'), '/* demo */\n', 'utf8');
+      writeConsumerContracts(tmpSite);
+
+      const scriptPath = join(repoRoot, 'scripts/sync-template.mjs');
+      const result = spawnSync(
+        process.execPath,
+        [scriptPath, '--from', tmpSource, '--to', tmpSite, '--apply'],
+        { encoding: 'utf8' },
+      );
+
+      expect(result.status).toBe(1);
+      const report = JSON.parse(result.stdout);
+      expect(report.missing_in_source).toContain('src/components/mdx/ProgressTracker.astro');
+      expect(existsSync(join(tmpSite, 'src/themes/demo.css'))).toBe(false);
+    } finally {
+      rmSync(tmpSource, { recursive: true, force: true });
       rmSync(tmpSite, { recursive: true, force: true });
     }
   });

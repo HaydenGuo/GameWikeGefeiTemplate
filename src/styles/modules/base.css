@@ -128,7 +128,7 @@ html[data-polarity]::-webkit-scrollbar-thumb:hover {
 
 /* Unified focus-visible indicator across modular interactive elements */
 :is(
-  .wm-btn-main, .wm-btn-ghost, .wm-dir-row, .wm-rank-row, .wm-tier-chip,
+  .wm-btn-main, .wm-btn-ghost, .wm-codex-ghost, .wm-dir-row, .wm-rank-row, .wm-tier-chip,
   .wm-code-copy, .wm-step-card, .wm-fan-card, .wm-rarity-card, .wm-portal-card,
   .wm-rail-link, .wm-db-tab, .wm-db-input, .wm-header-nav-link
 ):focus-visible {
@@ -229,6 +229,37 @@ html[data-font-pair="clean-mono"] {
   transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
 .wm-btn-ghost:hover { border-color: hsl(var(--brand)); background: hsl(var(--brand) / 0.1); transform: translateY(-1px); }
+.wm-codex-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0.6rem 1.2rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(11, 16, 28, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-weight: 650;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+.wm-codex-ghost:hover {
+  border-color: hsl(var(--brand) / 0.75);
+  background: rgba(11, 16, 28, 0.78);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+.wm-rail-card { border: 1px solid var(--mod-hairline); border-radius: 0.85rem; background: var(--mod-surface-elevated); padding: 1rem; box-shadow: var(--mod-shadow-soft); }
+.wm-rail-title { font: 700 0.72rem/1 ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.12em; color: hsl(var(--muted-foreground)); margin-bottom: 0.75rem; }
+.wm-rail-list { display: grid; gap: 0.25rem; }
+.wm-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.48rem 0.6rem; border-radius: 0.45rem; font-size: 0.86rem; font-weight: 600; color: hsl(var(--foreground)); transition: background .12s ease; }
+.wm-rail-link:hover { background: hsl(var(--brand) / 0.12); }
 .wm-rail-count { font: 700 0.72rem/1 ui-monospace, monospace; padding: 0.22rem 0.5rem; border-radius: 9999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .wm-mod-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--mod-hairline); }
 .wm-mod-header h2 { font: 800 clamp(1.3rem, 2.1vw, 1.75rem)/1.2 var(--font-heading, system-ui); letter-spacing: -0.02em; color: hsl(var(--foreground)); }
@@ -237,7 +268,8 @@ html[data-font-pair="clean-mono"] {
 
 @media (prefers-reduced-motion: reduce) {
   .wm-btn-main,
-  .wm-btn-ghost {
+  .wm-btn-ghost,
+  .wm-codex-ghost {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     transform: none !important;

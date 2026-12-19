@@ -45,15 +45,14 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
             <summary
               class:list={['wm-pilldock-link', { 'is-active': isActive }]}
               data-nav-summary
-              aria-haspopup="menu"
               aria-expanded="false"
             >
               <span>{group.label}</span>
               <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 transition-transform" />
             </summary>
-            <div class="wm-pilldock-menu" role="menu">
+            <div class="wm-pilldock-menu">
               {group.subnavigations.map((sub) => (
-                <a href={`${path}#${sub.key}`} class="wm-pilldock-menuitem" role="menuitem">
+                <a href={`${path}#${sub.key}`} class="wm-pilldock-menuitem">
                   {sub.label}
                 </a>
               ))}
@@ -131,12 +130,12 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 </header>
 
 <script>
-  document.querySelectorAll<HTMLButtonElement>('[data-open-search]').forEach((btn) => {
-    if (btn.dataset.openSearchBound) return;
-    btn.dataset.openSearchBound = 'true';
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
     btn.addEventListener('click', () => {
       (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
-      document.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
+      document.querySelectorAll<HTMLDetailsElement>('header details[open], .wm-sidebar-rail details[open]').forEach((d) => {
         d.open = false;
       });
     });
@@ -158,16 +157,16 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
   document.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Node)) return;
-    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open], .wm-pilldock-mobile[open]').forEach((menu) => {
       if (!menu.contains(target)) menu.open = false;
     });
   });
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open], .wm-pilldock-mobile[open]').forEach((menu) => {
       menu.open = false;
-      menu.querySelector<HTMLElement>('[data-nav-summary]')?.focus();
+      menu.querySelector<HTMLElement>('[data-nav-summary], :scope > summary')?.focus();
     });
   });
 </script>

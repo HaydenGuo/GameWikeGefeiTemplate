@@ -70,6 +70,7 @@ const showZoneColumn = items.some((item) => isNonEmpty(item.zone));
 const showHowToColumn = items.some((item) => isNonEmpty(item.howTo));
 
 const safeId = id.trim().replace(/[^a-zA-Z0-9_-]+/g, '-');
+const safeInstanceId = `pt-state-${safeId}`;
 const headingId = `pt-heading-${safeId}`;
 const profileInputId = `pt-profile-${safeId}`;
 const groupSelectId = `pt-group-${safeId}`;
@@ -186,9 +187,10 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
         </tr>
       </thead>
       <tbody>
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const itemId = item.id.trim();
           const itemGroup = item.group.trim();
+          const rowSelectId = `${safeInstanceId}-row-${idx}`;
           const serializedWeights = item.weights ? JSON.stringify(item.weights) : '{}';
           const isExternalHref = Boolean(item.href && /^https?:\/\//i.test(item.href));
           return (
@@ -225,11 +227,11 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
                 <td class="pt-cell-howto">{item.howTo ?? '—'}</td>
               )}
               <td class="pt-cell-state">
-                <label class="sr-only" for={`pt-state-${safeId}-${itemId.replace(/[^a-zA-Z0-9_-]+/g, '-')}`}>
+                <label class="sr-only" for={rowSelectId}>
                   Status for {item.title}
                 </label>
                 <select
-                  id={`pt-state-${safeId}-${itemId.replace(/[^a-zA-Z0-9_-]+/g, '-')}`}
+                  id={rowSelectId}
                   class="pt-state-select"
                   data-pt-state-select
                   data-pt-item-id={itemId}
@@ -590,6 +592,21 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
   (() => {
     const VALID_STATES = new Set(['unknown', 'not_reached', 'claimed', 'missed']);
     const DEFAULT_PROFILE = 'Default';
+    const dict = () => Object.create(null);
+    const own = (obj, k) => Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, k);
+    const toPlainObject = (src) => {
+      const out = {};
+      if (!src || typeof src !== 'object') return out;
+      Object.entries(src).forEach(([k, v]) => {
+        Object.defineProperty(out, k, {
+          value: v,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      });
+      return out;
+    };
 
     const sanitizeProfile = (value) => {
       const cleaned = typeof value === 'string' ? value.trim() : '';
@@ -622,14 +639,16 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
       const rows = Array.from(root.querySelectorAll('[data-pt-row]'));
 
       const rowMeta = rows.map((row) => {
-        let weights = {};
+        let weights = dict();
         try {
           const parsed = JSON.parse(row.dataset.ptWeights || '{}');
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            weights = parsed;
+            Object.entries(parsed).forEach(([k, v]) => {
+              weights[k] = v;
+            });
           }
         } catch {
-          weights = {};
+          weights = dict();
         }
         return {
           row,
@@ -642,7 +661,7 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
 
       const knownIds = new Set(rowMeta.map((entry) => entry.id));
 
-      let store = { profile: DEFAULT_PROFILE, profiles: {} };
+      let store = { profile: DEFAULT_PROFILE, profiles: dict() };
 
       const showWarning = (visible) => {
         if (warningEl) warningEl.hidden = !visible;
@@ -658,14 +677,15 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
           }
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            const profiles = {};
+            const profiles = dict();
             if (parsed.profiles && typeof parsed.profiles === 'object' && !Array.isArray(parsed.profiles)) {
               Object.keys(parsed.profiles).forEach((profileName) => {
+                if (!own(parsed.profiles, profileName)) return;
                 const rawEntries = parsed.profiles[profileName];
                 if (!rawEntries || typeof rawEntries !== 'object' || Array.isArray(rawEntries)) return;
-                const cleanEntries = {};
+                const cleanEntries = dict();
                 Object.keys(rawEntries).forEach((itemId) => {
-                  if (knownIds.has(itemId)) {
+                  if (own(rawEntries, itemId) && knownIds.has(itemId)) {
                     const state = normalizeState(rawEntries[itemId]);
                     if (state !== 'unknown') {
                       cleanEntries[itemId] = state;
@@ -691,7 +711,24 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
       const writeStore = () => {
         if (!storageKey) return;
         try {
-          window.localStorage.setItem(storageKey, JSON.stringify(store));
+          const plainProfiles = {};
+          Object.entries(store.profiles).forEach(([profileName, entries]) => {
+            if (!entries || typeof entries !== 'object') return;
+            const plainEntries = toPlainObject(entries);
+            if (Object.keys(plainEntries).length > 0) {
+              Object.defineProperty(plainProfiles, profileName, {
+                value: plainEntries,
+                enumerable: true,
+                writable: true,
+                configurable: true,
+              });
+            }
+          });
+          const payload = {
+            profile: getCurrentProfile(),
+            profiles: plainProfiles,
+          };
+          window.localStorage.setItem(storageKey, JSON.stringify(payload));
           showWarning(false);
         } catch {
           showWarning(true);
@@ -701,8 +738,11 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
       const getCurrentProfile = () => sanitizeProfile(store.profile);
 
       const getProfileMap = (profileName) => {
-        const existing = store.profiles[profileName];
-        return existing && typeof existing === 'object' ? existing : {};
+        if (own(store.profiles, profileName)) {
+          const existing = store.profiles[profileName];
+          if (existing && typeof existing === 'object') return existing;
+        }
+        return dict();
       };
 
       const updateSummary = () => {
@@ -711,7 +751,7 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
         let claimedCount = 0;
         let missedCount = 0;
         let unknownCount = 0;
-        const metricTotals = {};
+        const metricTotals = dict();
 
         metricEls.forEach((el) => {
           const key = el.dataset.ptMetric;
@@ -719,11 +759,11 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
         });
 
         rowMeta.forEach((entry) => {
-          const state = normalizeState(profileMap[entry.id]);
+          const state = own(profileMap, entry.id) ? normalizeState(profileMap[entry.id]) : 'unknown';
           if (state === 'claimed') {
             claimedCount += 1;
             Object.keys(metricTotals).forEach((metricKey) => {
-              const rawWeight = Number(entry.weights[metricKey]);
+              const rawWeight = own(entry.weights, metricKey) ? Number(entry.weights[metricKey]) : NaN;
               if (Number.isFinite(rawWeight) && rawWeight > 0) {
                 metricTotals[metricKey] += rawWeight;
               }
@@ -762,7 +802,7 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
           profileInput.value = profileName;
         }
         rowMeta.forEach((entry) => {
-          const state = normalizeState(profileMap[entry.id]);
+          const state = own(profileMap, entry.id) ? normalizeState(profileMap[entry.id]) : 'unknown';
           entry.row.dataset.ptState = state;
           if (entry.select) entry.select.value = state;
         });
@@ -815,8 +855,8 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
         entry.select.addEventListener('change', () => {
           const profileName = getCurrentProfile();
           const nextState = normalizeState(entry.select.value);
-          if (!store.profiles[profileName]) {
-            store.profiles[profileName] = {};
+          if (!own(store.profiles, profileName)) {
+            store.profiles[profileName] = dict();
           }
           if (nextState === 'unknown') {
             delete store.profiles[profileName][entry.id];
@@ -835,7 +875,9 @@ const stateOptions: Array<{ value: ProgressState; label: string }> = [
       if (resetBtn) {
         resetBtn.addEventListener('click', () => {
           const profileName = getCurrentProfile();
-          delete store.profiles[profileName];
+          if (own(store.profiles, profileName)) {
+            delete store.profiles[profileName];
+          }
           writeStore();
           applyProfileToRows();
         });

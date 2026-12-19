@@ -21,7 +21,6 @@ import { widgets } from '~/themes/design';
 import { moduleStylesCss } from '~/lib/module-styles';
 const parsedComposition = parseComposition(composition);
 const identity = parsedComposition.gameIdentity;
-const moduleStyle = moduleStylesCss(parsedComposition, widgets);
 import fieldStyle from '../../styles/field.css?raw';
 import tacticalStyle from '../../styles/tactical.css?raw';
 const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
@@ -73,6 +72,8 @@ interface Props {
   contentLocale?: Locale;
   /** Optional hero/LCP image URL to preload in <head> with high fetch priority. */
   preloadImage?: string;
+  /** Page category for per-page CSS slice layering (defaults from `article`). */
+  pageKind?: 'home' | 'article' | 'category' | 'other';
   /**
    * Override the <title> suffix (defaults to site.name). Pass an empty string
    * to suppress the suffix entirely (e.g. for the project landing page where
@@ -98,7 +99,11 @@ const {
   articleModified,
   contentLocale,
   preloadImage,
+  pageKind,
 } = Astro.props;
+
+const effectivePageKind = pageKind ?? (article ? 'article' : 'other');
+const moduleStyle = moduleStylesCss(parsedComposition, widgets, effectivePageKind);
 
 // Language of the main content (falls back to the UI locale).
 const mainLocale = contentLocale ?? locale;
@@ -337,7 +342,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
       <>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono:wght@500;600&display=swap" />
       </>
     )}
     {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}

@@ -136,6 +136,13 @@ html[data-material="codex"] :is(.wm-btn-main, .btn-primary):hover {
   transform: translateY(-1px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 24px hsl(var(--brand) / 0.28);
 }
+html[data-material="codex"]:not(.dark):not(.black) :is(.wm-btn-main, .btn-primary) {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.2));
+  box-shadow: 0 6px 18px hsl(var(--brand) / 0.22);
+}
+html[data-material="codex"]:not(.dark):not(.black) :is(.wm-btn-main, .btn-primary):hover {
+  filter: brightness(0.92);
+}
 
 /* Atlas prose refinements */
 html[data-material="codex"] .prose h2 {

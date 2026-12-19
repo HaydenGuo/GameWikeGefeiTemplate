@@ -87,6 +87,28 @@ const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group
 </header>
 
 <script>
+  document.querySelectorAll('[data-open-search]').forEach((btn) => {
+    if ((btn as HTMLElement).dataset.openSearchBound) return;
+    (btn as HTMLElement).dataset.openSearchBound = 'true';
+    btn.addEventListener('click', () => {
+      (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
+      document.querySelectorAll<HTMLDetailsElement>('header details[open], .wm-sidebar-rail details[open]').forEach((d) => {
+        d.open = false;
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLDetailsElement>('.wm-sidebar-rail [data-nav-dropdown]').forEach((menu) => {
+    if (menu.dataset.navDropdownBound) return;
+    menu.dataset.navDropdownBound = 'true';
+    const syncExpanded = () => {
+      const summary = menu.querySelector<HTMLElement>('[data-nav-summary]');
+      summary?.setAttribute('aria-expanded', String(menu.open));
+    };
+    syncExpanded();
+    menu.addEventListener('toggle', syncExpanded);
+  });
+
   document.querySelectorAll<HTMLDetailsElement>('.wm-sidebar-mobile-menu').forEach((drawer) => {
     document.addEventListener('click', (event) => {
       if (drawer.open && event.target instanceof Node && !drawer.contains(event.target)) {

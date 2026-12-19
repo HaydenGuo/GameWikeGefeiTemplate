@@ -204,32 +204,6 @@ html:not(.dark) .wm-codex-masthead {
   color: rgba(226, 232, 240, 0.8);
   font-variant-numeric: tabular-nums;
 }
-.wm-codex-ghost {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.65rem;
-  padding: 0.6rem 1.2rem;
-  border-radius: 0.6rem;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  background: rgba(11, 16, 28, 0.52);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #f8fafc;
-  font-weight: 650;
-  font-size: 0.875rem;
-  line-height: 1.2;
-  text-decoration: none;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
-}
-.wm-codex-ghost:hover {
-  border-color: hsl(var(--brand) / 0.75);
-  background: rgba(11, 16, 28, 0.78);
-  color: #ffffff;
-  transform: translateY(-1px);
-}
 .wm-codex-ledger {
   display: flex;
   flex-direction: column;
@@ -401,8 +375,51 @@ html.dark .wm-codex-ledger {
   transform: translateX(2px);
 }
 
+@media (max-width: 63.99rem) {
+  .wm-codex-ledger {
+    display: flex;
+    flex-direction: column;
+  }
+  .wm-codex-ledger-head {
+    order: 1;
+  }
+  .wm-codex-jumps {
+    order: 2;
+    margin-top: 0.75rem;
+    padding-top: 0;
+    border-top: 0;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--mod-hairline);
+  }
+  .wm-codex-stats {
+    order: 3;
+    margin-top: 0.85rem;
+  }
+}
+@media (max-width: 40rem) {
+  .wm-codex-masthead {
+    padding: 1.1rem;
+  }
+  .wm-codex-title {
+    font-size: clamp(1.45rem, 6vw, 1.95rem);
+  }
+  .wm-codex-meta {
+    display: none;
+  }
+  .wm-codex-search {
+    margin-top: 0.95rem;
+  }
+  .wm-codex-chips {
+    margin-top: 0.65rem;
+  }
+  .wm-codex-foot {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+  }
+}
+
 /* Focus-visible parity for codex-ledger controls */
-:is(.wm-codex-search, .wm-codex-chip, .wm-codex-ghost, .wm-codex-jump):focus-visible {
+:is(.wm-codex-search, .wm-codex-chip, .wm-codex-jump):focus-visible {
   outline: 2px solid var(--focus-ring, hsl(var(--brand-text)));
   outline-offset: 2px;
 }

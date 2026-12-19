@@ -83,9 +83,25 @@ const facts = [
 const codeEntries = entries.filter((e) => e.category === 'codes');
 const flagship = entries.slice(0, 5);
 const populatedCategories = categories.filter((c) => c.count > 0);
-const activeCategories = populatedCategories.length >= 2 ? populatedCategories : categories;
+const activeCategories = populatedCategories.length >= 1 ? populatedCategories : categories;
 const steps = activeCategories.slice(0, 4);
 const kpiCategories = activeCategories.slice(0, 5);
+const rawFeaturedEntries = entries.length > 8
+  ? entries.slice(8, 14)
+  : [...entries]
+      .sort((a, b) => a.category.localeCompare(b.category) || b.updated - a.updated)
+      .slice(0, 6);
+const featuredEntries = rawFeaturedEntries.length > 0 ? rawFeaturedEntries : entries.slice(0, 6);
+function shortStageLabel(label: string): string {
+  if (/new\b|beginner|start/i.test(label)) return 'Beginner';
+  if (/mid\b|progress|campaign/i.test(label)) return 'Progressing';
+  if (/endgame|experienc|advanced|late/i.test(label)) return 'Endgame';
+  if (label.length > 14) {
+    const words = label.trim().split(/\s+/);
+    return words.slice(0, 2).join(' ');
+  }
+  return label;
+}
 const fallbackStageTabs = activeCategories.slice(0, 3).map((cat) => {
   const catEntries = entries.filter((e) => e.category === cat.key).slice(0, 3);
   return {
@@ -373,7 +389,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
   </section>
 )}
 
-{type === 'asymmetric-desk' && (
+{type === 'asymmetric-desk' && entries.length > 0 && (
   <section class="section" data-home-module="asymmetric-desk" data-surface={surface}>
     <div class="wm-desk-grid">
       <div class="wm-desk-main">
@@ -404,11 +420,11 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       <aside class="wm-desk-rail">
         <div class="wm-desk-panel">
           <div class="wm-desk-panel-head">
-            <h3>Popular Pages</h3>
+            <h3>Featured Pages</h3>
             <Icon name="lucide:flame" class="h-4 w-4 wm-desk-accent" />
           </div>
           <ol class="wm-desk-rank-list">
-            {entries.slice(0, 6).map((entry, idx) => (
+            {featuredEntries.map((entry, idx) => (
               <li>
                 <a class="wm-desk-rank-link" href={entry.href}>
                   <span class="wm-desk-rank-num">{String(idx + 1).padStart(2, '0')}</span>
@@ -431,10 +447,11 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
                   class="wm-stage-tab"
                   data-wm-stage-tab={idx}
                   id={`wm-stage-tab-${idx}`}
+                  title={tab.label}
                   aria-selected={idx === 0 ? 'true' : 'false'}
                   aria-controls={`wm-stage-panel-${idx}`}
                 >
-                  {tab.label}
+                  {shortStageLabel(tab.label)}
                 </button>
               ))}
             </div>

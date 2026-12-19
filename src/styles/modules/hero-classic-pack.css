@@ -120,11 +120,6 @@ html[data-polarity="dark"].dark .wm-hero-telemetry::after {
 .wm-hero-media img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
 .wm-fact-pills { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1rem; }
 .wm-fact-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 600; background: var(--mod-surface-elevated); border: 1px solid var(--mod-hairline); color: hsl(var(--foreground)); }
-.wm-rail-card { border: 1px solid var(--mod-hairline); border-radius: 0.85rem; background: var(--mod-surface-elevated); padding: 1rem; box-shadow: var(--mod-shadow-soft); }
-.wm-rail-title { font: 700 0.72rem/1 ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.12em; color: hsl(var(--muted-foreground)); margin-bottom: 0.75rem; }
-.wm-rail-list { display: grid; gap: 0.25rem; }
-.wm-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.48rem 0.6rem; border-radius: 0.45rem; font-size: 0.86rem; font-weight: 600; color: hsl(var(--foreground)); transition: background .12s ease; }
-.wm-rail-link:hover { background: hsl(var(--brand) / 0.12); }
 
 /* banner-patch (poe2k) */
 .wm-hero-patch { padding-bottom: 0; }

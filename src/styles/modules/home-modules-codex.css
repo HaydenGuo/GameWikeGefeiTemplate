@@ -14,7 +14,10 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-/* Orphan-free hub-grid balancing for 2, 4, and 5 cards */
+/* Orphan-free hub-grid balancing for 1, 2, 4, and 5 cards */
+.wm-hub-grid:has(> :only-child) {
+  max-width: 28rem;
+}
 @media (min-width: 38rem) {
   .wm-hub-grid:has(> :nth-child(2):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -33,6 +36,16 @@
   }
   .wm-hub-grid:has(> :nth-child(5):last-child) > :nth-child(n+4) {
     grid-column: span 3;
+  }
+}
+@media (min-width: 64rem) and (max-width: 75.99rem) {
+  .wm-hub-grid:has(> :nth-child(4):last-child) .wm-hub-media {
+    aspect-ratio: 16 / 9;
+  }
+}
+@media (min-width: 76rem) {
+  .wm-hub-grid:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .wm-hub-card {
@@ -233,7 +246,7 @@
 }
 .wm-desk-rail {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
   min-width: 0;
 }
 @media (min-width: 64rem) {
@@ -247,7 +260,7 @@
   border: 1px solid var(--mod-hairline);
   border-radius: 0.875rem;
   background: var(--mod-surface-elevated);
-  padding: 1.25rem;
+  padding: 1.05rem;
 }
 .wm-desk-panel-head {
   display: flex;
@@ -353,7 +366,7 @@
 }
 .wm-stage-banner {
   position: relative;
-  height: 7rem;
+  height: 5.75rem;
   margin-top: 0.75rem;
   overflow: hidden;
   border-radius: 0.6rem;
