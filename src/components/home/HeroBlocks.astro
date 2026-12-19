@@ -38,12 +38,14 @@ interface Props {
   texture?: string;
   emblem?: string;
   searchLabel?: string;
+  entries?: Array<{ title: string; href: string; category: string; description: string; updated: number; cover?: string }>;
 }
 const {
   variant, locale, siteName, gameName, badge, title, description,
   primaryLabel, primaryHref, primaryExternal, secondaryLabel, secondaryHref, secondaryExternal,
   backdropSrc, coverImage, coverAlt, coverCaption, videoId, videoCaption,
   totalArticles, categories, version = '1.0', texture, emblem, searchLabel = 'Search guides, items, builds…',
+  entries = [],
 } = Astro.props;
 const titleWords = title.trim().split(/\s+/);
 const titleLead = titleWords.length > 1 ? titleWords.slice(0, -1).join(' ') : '';
@@ -260,7 +262,101 @@ const kpis = [
   </section>
 )}
 
+{variant === 'codex-ledger' && (
+  <section class="wm-hero wm-hero-codex" data-hero-layout="codex-ledger" data-hero-texture={texture}>
+    <div class="wm-hero-inner wm-codex-grid">
+      <div class="wm-codex-masthead" style={`--codex-hero-bg: url('${backdropSrc}')`}>
+        <p class="wm-codex-badge">
+          <span class="wm-codex-dot" aria-hidden="true"></span>
+          <span>{badge ?? `${gameName} · VERSION ${version}`}</span>
+        </p>
+        <h1 class="wm-codex-title">{title}</h1>
+        {description && <p class="wm-codex-desc">{description}</p>}
+        <button type="button" data-open-search class="wm-codex-search">
+          <Icon name="lucide:search" class="h-4 w-4 shrink-0" />
+          <span class="truncate">{searchLabel}</span>
+          <kbd class="wm-codex-kbd">⌘K</kbd>
+        </button>
+        <div class="wm-codex-chips">
+          {categories.slice(0, 6).map((cat) => (
+            <a class="wm-codex-chip" href={listPath(cat.key, locale)}>{cat.label}</a>
+          ))}
+        </div>
+        <div class="wm-codex-foot">
+          <p class="wm-codex-meta">{totalArticles} Verified Entries · {categories.length} Core Sections · Version {version}</p>
+          <div class="wm-hero-actions">
+            {primaryLabel && (
+              <a
+                href={primaryHref}
+                target={primaryExternal ? '_blank' : undefined}
+                rel={primaryExternal ? 'noopener noreferrer' : undefined}
+                class="wm-btn-main"
+                data-home-slot="hero_primary"
+                data-home-item="primary_category"
+              >{primaryLabel}</a>
+            )}
+            {secondaryLabel && (
+              <a
+                href={secondaryHref}
+                target={secondaryExternal ? '_blank' : undefined}
+                rel={secondaryExternal ? 'noopener noreferrer' : undefined}
+                class="wm-codex-ghost"
+                data-home-slot="hero_secondary"
+                data-home-item="official"
+              >{secondaryLabel}</a>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <aside class="wm-codex-ledger" aria-label="Field Ledger">
+        <div class="wm-codex-ledger-head">
+          <h2>Field Ledger</h2>
+          <span class="wm-codex-count">{totalArticles} ENTRIES</span>
+        </div>
+        <dl class="wm-codex-stats">
+          <div class="wm-codex-stat"><dt>Total Entries</dt><dd>{totalArticles}</dd></div>
+          <div class="wm-codex-stat"><dt>Sections</dt><dd>{categories.length}</dd></div>
+          <div class="wm-codex-stat"><dt>Active Version</dt><dd>{version}</dd></div>
+          <div class="wm-codex-stat">
+            <dt>{populatedCats[0]?.label ?? 'Top Hub'}</dt>
+            <dd>{populatedCats[0]?.count ?? totalArticles}</dd>
+          </div>
+        </dl>
+        <div class="wm-codex-jumps">
+          <p class="wm-codex-jumps-label">Quick jumps &amp; latest</p>
+          <ul class="wm-codex-jump-list">
+            {(entries ?? []).slice(0, 4).map((entry) => (
+              <li>
+                <a href={entry.href} class="wm-codex-jump">
+                  <span class="wm-codex-tag">{entry.category}</span>
+                  <span class="wm-codex-jump-body">
+                    <strong>{entry.title}</strong>
+                    <small>{entry.description}</small>
+                  </span>
+                  <span class="wm-codex-arrow" aria-hidden="true">↗</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+)}
+
 <script>
+  document.querySelectorAll<HTMLButtonElement>('[data-open-search]').forEach((btn) => {
+    if (btn.dataset.openSearchBound) return;
+    btn.dataset.openSearchBound = 'true';
+    btn.addEventListener('click', () => {
+      (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
+      document.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
+        d.open = false;
+      });
+    });
+  });
+
   document.querySelectorAll<HTMLElement>('[data-wm-calc]').forEach((root) => {
     const h = root.querySelector<HTMLInputElement>('[data-calc-hours]');
     const r = root.querySelector<HTMLInputElement>('[data-calc-rate]');

@@ -1,0 +1,173 @@
+---
+import { Icon } from 'astro-icon/components';
+import { site } from '~/config/site';
+import { type Locale } from '~/i18n/routing';
+import { getUi } from '~/i18n/ui';
+import { getDynamicNavigation } from '~/lib/navigation';
+import { localeSwitchPath, localizePath } from '~/lib/url';
+import ThemeToggle from '~/components/header/ThemeToggle.astro';
+import SearchButton from '~/components/header/SearchButton.astro';
+import LanguageSwitcher from '~/components/header/LanguageSwitcher.astro';
+
+interface Props {
+  locale: Locale;
+  currentPath: string;
+  availableLocales?: readonly Locale[];
+}
+const { locale, currentPath, availableLocales } = Astro.props;
+const ui = getUi(locale);
+const nav: Record<string, string> = ui.nav as Record<string, string>;
+const headerIcon = '/brand-mark-512.png';
+const navigationGroups = (await getDynamicNavigation(locale, nav)).filter((group) => group.showInPrimaryNavigation);
+---
+<header class="wm-header-pilldock" data-widget="SiteHeader:pill-dock">
+  <div class="wm-pilldock-inner">
+    <a class="wm-pilldock-brand" href={localizePath('/', locale)} aria-label={site.name}>
+      <img
+        src={headerIcon}
+        alt=""
+        width="512"
+        height="512"
+        aria-hidden="true"
+        data-game-icon
+        class="wm-pilldock-logo"
+      />
+      <span class="wm-pilldock-wordmark">{site.shortName}</span>
+    </a>
+
+    <nav class="wm-pilldock-nav site-primary-nav" aria-label={nav.primaryNavigation ?? 'Primary navigation'}>
+      {navigationGroups.map((group) => {
+        const path = localizePath(group.path, locale);
+        const activePrefix = path.endsWith('/') ? path : path + '/';
+        const isActive = currentPath === path || currentPath.startsWith(activePrefix);
+        return group.hasDropdown ? (
+          <details class="wm-pilldock-drop" data-nav-dropdown>
+            <summary
+              class:list={['wm-pilldock-link', { 'is-active': isActive }]}
+              data-nav-summary
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <span>{group.label}</span>
+              <Icon name="lucide:chevron-down" class="h-3.5 w-3.5 transition-transform" />
+            </summary>
+            <div class="wm-pilldock-menu" role="menu">
+              {group.subnavigations.map((sub) => (
+                <a href={`${path}#${sub.key}`} class="wm-pilldock-menuitem" role="menuitem">
+                  {sub.label}
+                </a>
+              ))}
+            </div>
+          </details>
+        ) : (
+          <a
+            class:list={['wm-pilldock-link', { 'is-active': isActive }]}
+            aria-current={isActive ? 'page' : undefined}
+            href={path}
+          >
+            {group.label}
+          </a>
+        );
+      })}
+    </nav>
+
+    <div class="wm-pilldock-actions">
+      <SearchButton locale={locale} />
+      <LanguageSwitcher
+        locale={locale}
+        availableLocales={availableLocales}
+        pathFor={(targetLocale) => localeSwitchPath(currentPath, locale, targetLocale)}
+      />
+      <ThemeToggle />
+
+      <details class="wm-pilldock-mobile">
+        <summary
+          class="inline-flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full transition [&::-webkit-details-marker]:hidden"
+          aria-label={nav.primaryNavigation ?? 'Menu'}
+        >
+          <Icon name="lucide:menu" class="h-5 w-5" />
+        </summary>
+        <div class="wm-pilldock-drawer">
+          <button
+            type="button"
+            data-open-search
+            class="flex w-full items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium text-nav transition hover:bg-muted"
+          >
+            <Icon name="lucide:search" class="h-4 w-4" />
+            <span>{nav.search ?? 'Search'}</span>
+          </button>
+          {navigationGroups.map((group) => {
+            const path = localizePath(group.path, locale);
+            return group.hasDropdown ? (
+              <details class="group border-b border-border last:border-0" data-mobile-nav-group>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted [&::-webkit-details-marker]:hidden">
+                  <span class="min-w-0 truncate">{group.label}</span>
+                  <Icon name="lucide:chevron-down" class="h-4 w-4 transition-transform group-open:rotate-180" />
+                </summary>
+                <div class="bg-muted/30 pb-1">
+                  {group.subnavigations.map((sub) => (
+                    <a
+                      href={`${path}#${sub.key}`}
+                      class="block border-t border-border/70 px-6 py-2.5 text-sm text-foreground/75 transition hover:bg-muted hover:text-foreground"
+                    >
+                      {sub.label}
+                    </a>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <a
+                href={path}
+                class="flex items-center border-b border-border px-4 py-2.5 text-sm transition last:border-0 hover:bg-muted"
+              >
+                {group.label}
+              </a>
+            );
+          })}
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-open-search]').forEach((btn) => {
+    if (btn.dataset.openSearchBound) return;
+    btn.dataset.openSearchBound = 'true';
+    btn.addEventListener('click', () => {
+      (document.getElementById('search-trigger') as HTMLButtonElement | null)?.click();
+      document.querySelectorAll<HTMLDetailsElement>('details[open]').forEach((d) => {
+        d.open = false;
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown]').forEach((menu) => {
+    if (menu.dataset.navDropdownBound) return;
+    menu.dataset.navDropdownBound = 'true';
+    menu.addEventListener('toggle', () => {
+      const summary = menu.querySelector<HTMLElement>('[data-nav-summary]');
+      summary?.setAttribute('aria-expanded', String(menu.open));
+      if (!menu.open) return;
+      document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((other) => {
+        if (other !== menu) other.open = false;
+      });
+    });
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+      if (!menu.contains(target)) menu.open = false;
+    });
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll<HTMLDetailsElement>('[data-nav-dropdown][open]').forEach((menu) => {
+      menu.open = false;
+      menu.querySelector<HTMLElement>('[data-nav-summary]')?.focus();
+    });
+  });
+</script>

@@ -130,14 +130,57 @@ section>.row,section p{background:#f1f5f9}
 #canvas.is-dark[data-material="glass"] .block{
   background:rgba(20,27,40,.58);border-color:rgba(255,255,255,.16);box-shadow:0 10px 26px rgba(0,0,0,.32);
 }
-#canvas[data-footer="compact-bar"]::after,#canvas[data-footer="editorial-band"]::after{
+#canvas[data-footer="compact-bar"]::after,#canvas[data-footer="editorial-band"]::after,#canvas[data-footer="atlas-index"]::after{
   display:block;font:600 11px/1.4 ui-monospace,SFMono-Regular,monospace;color:#64748b;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.75);
 }
 #canvas[data-shell="sidebar"]:not(.phone)[data-footer]::after{grid-column:2}
 #canvas[data-footer="compact-bar"]::after{content:'FOOTER · compact-bar  |  Guides · Items · Codes · © 2026';border-top:2px solid #0d9488}
 #canvas[data-footer="editorial-band"]::after{content:'FOOTER · editorial-band  |  Brand Summary · Directory Columns · Legal';border-top:2px solid #0f172a;padding:13px 12px}
+#canvas[data-footer="atlas-index"]::after{content:'FOOTER · atlas-index  |  Brand · Wiki Index · Community · 2-Col Legal';border-top:2px solid #f59e0b;padding:13px 12px}
 #canvas.is-dark[data-footer]::after{background:rgba(19,26,36,.82);color:#94a3b8;border-color:rgba(255,255,255,.12)}
 #canvas.is-dark[data-footer="editorial-band"]::after{border-top-color:#e2e8f0}
+#canvas.is-dark[data-footer="atlas-index"]::after{border-top-color:#f59e0b;background:rgba(11,14,20,.9)}
+#canvas[data-shell="pill-dock"]::before{
+  content:'ATLAS  ·  ( Builds | Items | Maps | Bosses )  ·  ⌘K';
+  display:block;text-align:center;padding:8px 12px;border-radius:999px;
+  border:1px solid rgba(217,119,6,.38);background:rgba(250,246,238,.92);color:#44403c;
+  font:700 11px/1.2 Georgia,'Times New Roman',serif;letter-spacing:.04em;
+  box-shadow:0 4px 14px rgba(15,23,42,.08);
+}
+#canvas.is-dark[data-shell="pill-dock"]::before{
+  background:rgba(11,14,20,.9);color:#f8fafc;border-color:rgba(245,158,11,.42);
+  box-shadow:0 8px 20px rgba(0,0,0,.36);
+}
+#canvas[data-material="codex"]{
+  background:radial-gradient(circle at 15% 16%,rgba(245,158,11,.14),transparent 44%),radial-gradient(circle at 86% 78%,rgba(99,102,241,.10),transparent 46%),#f7f1e3;
+  border-radius:12px;padding:10px;
+}
+#canvas.is-dark[data-material="codex"]{
+  background:radial-gradient(circle at 16% 18%,rgba(245,158,11,.18),transparent 44%),radial-gradient(circle at 85% 76%,rgba(99,102,241,.18),transparent 46%),#0b0e14;
+}
+#canvas[data-material="codex"] .block{
+  background:#fdfaf3;border:1px solid rgba(120,53,15,.24);border-radius:8px;box-shadow:0 4px 14px rgba(68,64,60,.08);
+}
+#canvas[data-material="codex"] .block strong{font-family:Georgia,'Times New Roman',serif;letter-spacing:.02em}
+#canvas.is-dark[data-material="codex"] .block{
+  background:rgba(16,20,29,.88);border-color:rgba(245,158,11,.28);color:#f1f5f9;box-shadow:0 8px 22px rgba(0,0,0,.34);
+}
+#canvas[data-hero="codex-ledger"] .hero{
+  border:1px solid rgba(245,158,11,.36);
+  background:radial-gradient(circle at 84% 20%,rgba(245,158,11,.24),transparent 54%),linear-gradient(145deg,#121722 45%,#0b0e14);
+}
+#canvas[data-hero="codex-ledger"] .hero strong{font-family:Georgia,'Times New Roman',serif;letter-spacing:.02em}
+.hero-ledger{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}
+.hero-ledger span{background:rgba(11,14,20,.68);border:1px solid rgba(245,158,11,.28);border-radius:5px;padding:4px 6px;text-align:center;font:700 10px/1.2 ui-monospace,SFMono-Regular,monospace;color:#fbbf24}
+.hero-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px}
+.hero-chips span{font:700 9px/1 ui-monospace,SFMono-Regular,monospace;padding:3px 6px;border-radius:999px;border:1px solid rgba(245,158,11,.42);color:#fde68a;background:rgba(245,158,11,.1)}
+.schem-hubs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.schem-hubs i{padding:7px 6px;border:1px solid var(--line);border-top:2px solid var(--accent,#f59e0b);border-radius:6px;background:#f8fafc;font:700 10px/1.2 system-ui;font-style:normal;color:#334155}
+.schem-asym{display:grid;grid-template-columns:1.55fr .95fr;gap:6px}
+.schem-asym i{padding:7px;border:1px solid var(--line);border-radius:6px;background:#f8fafc;font:600 10px/1.35 system-ui;font-style:normal;color:#475569}
+.schem-cta{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;background:linear-gradient(120deg,#0f141e,rgba(245,158,11,.24));border:1px dashed rgba(245,158,11,.55);font:700 11px/1.2 Georgia,'Times New Roman',serif;color:#f8fafc}
+#canvas.is-dark .schem-hubs i,#canvas.is-dark .schem-asym i{background:#121722;color:#e2e8f0;border-color:rgba(245,158,11,.24)}
+#canvas.phone .schem-hubs,#canvas.phone .schem-asym{grid-template-columns:repeat(2,1fr)}
 </style>
 <header><span class="logo"></span><h1>首页编排器</h1><small>WIKI STUDIO</small><div class="row push"><a href="module-catalog.html" style="color:#c5efe6;font-size:13px;font-weight:700;text-decoration:none;padding:7px 10px">模组目录 ↗</a><button id="load">导入 JSON</button><button class="primary" id="save">导出与复制</button></div></header>
 <main>
@@ -150,11 +193,11 @@ section>.row,section p{background:#f1f5f9}
 <details id="siteDesign" class="sitePanel"><summary>整站外观与极性（选填 · 完整往返导出）</summary><div class="siteGrid">
     <label>外观档案<select id="sdProfile"><option value="">未指定</option><option value="classic">classic</option><option value="field">field</option><option value="tactical">tactical</option></select></label>
     <label>极性<select id="sdPolarity"><option value="">默认</option><option value="dark">dark 深色</option><option value="light">light 浅色</option></select></label>
-    <label>Hero 首屏<select id="sdHero"><option value="">默认</option><option value="split">split</option><option value="panorama">panorama</option><option value="dispatch">dispatch</option><option value="telemetry-split">telemetry-split</option><option value="tool-split">tool-split</option><option value="wiki-rail">wiki-rail</option><option value="banner-patch">banner-patch</option><option value="search-season">search-season</option><option value="wash-kpi">wash-kpi</option><option value="comic-split">comic-split</option></select></label>
+    <label>Hero 首屏<select id="sdHero"><option value="">默认</option><option value="split">split</option><option value="panorama">panorama</option><option value="dispatch">dispatch</option><option value="telemetry-split">telemetry-split</option><option value="tool-split">tool-split</option><option value="wiki-rail">wiki-rail</option><option value="banner-patch">banner-patch</option><option value="search-season">search-season</option><option value="wash-kpi">wash-kpi</option><option value="comic-split">comic-split</option><option value="codex-ledger">codex-ledger</option></select></label>
     <label>字体配对<select id="sdFont"><option value="">默认</option><option value="default">default</option><option value="tactical">tactical</option><option value="dark-fantasy">dark-fantasy</option><option value="cozy-rounded">cozy-rounded</option><option value="comic-pop">comic-pop</option><option value="clean-mono">clean-mono</option></select></label>
-    <label>顶栏 / 外壳<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option><option value="sidebar-rail">sidebar-rail</option></select></label>
-    <label>材质皮肤<select id="sdMaterial"><option value="">默认</option><option value="clean">clean</option><option value="editorial">editorial</option><option value="hud">hud</option><option value="ink">ink</option><option value="glass">glass</option></select></label>
-    <label>页脚样式<select id="sdFooter"><option value="">默认</option><option value="default">default</option><option value="compact-bar">compact-bar</option><option value="editorial-band">editorial-band</option></select></label>
+    <label>顶栏 / 外壳<select id="sdHeader"><option value="">默认</option><option value="default">default</option><option value="glass-bar">glass-bar</option><option value="compact-db">compact-db</option><option value="ink-brand">ink-brand</option><option value="sidebar-rail">sidebar-rail</option><option value="pill-dock">pill-dock</option></select></label>
+    <label>材质皮肤<select id="sdMaterial"><option value="">默认</option><option value="clean">clean</option><option value="editorial">editorial</option><option value="hud">hud</option><option value="ink">ink</option><option value="glass">glass</option><option value="codex">codex</option></select></label>
+    <label>页脚样式<select id="sdFooter"><option value="">默认</option><option value="default">default</option><option value="compact-bar">compact-bar</option><option value="editorial-band">editorial-band</option><option value="atlas-index">atlas-index</option></select></label>
     <label>文章页<select id="sdArticle"><option value="">默认</option><option value="default">default</option><option value="right-rail">right-rail</option><option value="wiki-rail">wiki-rail</option><option value="hero-banner">hero-banner</option><option value="db-dossier">db-dossier</option></select></label>
     <label>配色色阶<select id="sdPalette"><option value="">未指定</option><option value="default">default</option><option value="amber">amber</option><option value="blue">blue</option><option value="crimson">crimson</option><option value="cyan">cyan</option><option value="gold">gold</option><option value="green">green</option><option value="indigo">indigo</option><option value="jade">jade</option><option value="orange">orange</option><option value="purple">purple</option><option value="red">red</option><option value="slate">slate</option><option value="teal">teal</option><option value="violet">violet</option></select></label>
   </div>
@@ -168,6 +211,7 @@ section>.row,section p{background:#f1f5f9}
     <button type="button" data-preset="cozy">卡通描边</button>
     <button type="button" data-preset="glassLoot">毛玻璃刷宝</button>
     <button type="button" data-preset="minimal">极简无框</button>
+    <button type="button" data-preset="poe2Codex">POE2 暗黑典籍</button>
   </div>
 </details>
 <div id="sources">
@@ -190,13 +234,13 @@ section>.row,section p{background:#f1f5f9}
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const moduleSingles = ['kpi-bar','directory-rows','rank-split','tier-lanes','codes-snapshot','roadmap-steps','quick-facts','flagship-fan','rarity-strip','patch-banner','portal-cards'];
-const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam','kpi-bar':'KPI 统计栏','directory-rows':'数据库目录行','rank-split':'双栏榜单排行','tier-lanes':'S/A/B/C 分级泳道','codes-snapshot':'兑换码快照','roadmap-steps':'新手路线图','quick-facts':'快速档案格','flagship-fan':'旗舰展示架','rarity-strip':'稀有度跳转条','patch-banner':'版本更新横幅','portal-cards':'分类入口宫格'};
+const moduleSingles = ['kpi-bar','directory-rows','rank-split','tier-lanes','codes-snapshot','roadmap-steps','quick-facts','flagship-fan','rarity-strip','patch-banner','portal-cards','hub-cards','asymmetric-desk','cta-bar'];
+const names = {recent:'最新文章',category:'分类文章',picks:'手选文章',start:'快速开始',decisions:'决策指南',showcase:'内容展示',editorial:'编辑推荐',popular:'热门内容',explore:'探索更多',closing:'结尾引导',steam:'Steam','kpi-bar':'KPI 统计栏','directory-rows':'数据库目录行','rank-split':'双栏榜单排行','tier-lanes':'S/A/B/C 分级泳道','codes-snapshot':'兑换码快照','roadmap-steps':'新手路线图','quick-facts':'快速档案格','flagship-fan':'旗舰展示架','rarity-strip':'稀有度跳转条','patch-banner':'版本更新横幅','portal-cards':'分类入口宫格','hub-cards':'核心目录 3×2 卡','asymmetric-desk':'非对称 8+4 工作台','cta-bar':'星盘收尾横幅'};
 const surfaces = ['base','subtle','elevated','contrast','accent-tint'];
-const allHeroes = ['split','panorama','dispatch','telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
+const allHeroes = ['split','panorama','dispatch','telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split','codex-ledger'];
 const allPolarities = ['dark','light'];
 const allFonts = ['default','tactical','dark-fantasy','cozy-rounded','comic-pop','clean-mono'];
-const allMaterials = ['clean','editorial','hud','ink','glass'];
+const allMaterials = ['clean','editorial','hud','ink','glass','codex'];
 const allProfiles = ['classic','field','tactical'];
 const allPalettes = ['default','gray','mauve','slate','sage','olive','sand','tomato','red','ruby','crimson','pink','plum','purple','violet','iris','indigo','blue','cyan','teal','jade','green','grass','brown','sky','mint','lime','yellow','amber','orange','gold'];
 let extraDesign = {};
@@ -405,9 +449,13 @@ function preview() {
   $('save').disabled=!!error;
   const canvas=$('canvas');
   if (gameIdentity?.material) canvas.dataset.material=gameIdentity.material; else delete canvas.dataset.material;
-  if (extraDesign.widgetDesign?.components?.SiteHeader==='sidebar-rail') canvas.dataset.shell='sidebar'; else delete canvas.dataset.shell;
+  const headerVariant=extraDesign.widgetDesign?.components?.SiteHeader;
+  if (headerVariant==='sidebar-rail') canvas.dataset.shell='sidebar';
+  else if (headerVariant==='pill-dock') canvas.dataset.shell='pill-dock';
+  else delete canvas.dataset.shell;
   const footerVariant=extraDesign.widgetDesign?.components?.SiteFooter;
-  if (footerVariant==='compact-bar' || footerVariant==='editorial-band') canvas.dataset.footer=footerVariant; else delete canvas.dataset.footer;
+  if (['compact-bar','editorial-band','atlas-index'].includes(footerVariant)) canvas.dataset.footer=footerVariant; else delete canvas.dataset.footer;
+  if (gameIdentity?.hero) canvas.dataset.hero=gameIdentity.hero; else delete canvas.dataset.hero;
   const hero=make('div',undefined,'hero');
   const heroType=gameIdentity?.hero||'split';
   const palColors={amber:'#f59e0b',gold:'#d4a756',jade:'#10b981',teal:'#14b8a6',blue:'#3b82f6',indigo:'#6366f1',orange:'#f97316',red:'#ef4444',crimson:'#e93d82',violet:'#8b5cf6',purple:'#a855f7',cyan:'#06b6d4',green:'#22c55e',slate:'#64748b'};
@@ -442,6 +490,19 @@ function preview() {
     mini.append(make('div',undefined,'hero-bar sm'),make('span',undefined,'hero-cta'));
     const strip=make('div',undefined,'hero-card'); strip.append(make('small','PATCH BANNER · v0.9 → v1.0'));
     mini.append(strip);
+  } else if (heroType==='codex-ledger') {
+    mini.classList.add('two');
+    const left=make('div'); left.style.display='grid'; left.style.gap='5px';
+    left.append(make('div','⌘K  Search the codex…','hero-search'));
+    const chips=make('div',undefined,'hero-chips');
+    for (const c of ['Builds','Uniques','Atlas','Bosses']) chips.append(make('span',c));
+    left.append(chips);
+    const right=make('div',undefined,'hero-card');
+    right.append(make('small','CODEX LEDGER · 7+5 SPLIT'));
+    const lg=make('div',undefined,'hero-ledger');
+    for (const lbl of ['48 PAGES','12 GUIDES','6 HUBS','FAST JUMPS']) lg.append(make('span',lbl));
+    right.append(lg);
+    mini.append(left,right);
   } else {
     mini.append(make('div',undefined,'hero-bar sm'),make('span',undefined,'hero-cta'));
   }
@@ -490,6 +551,9 @@ function preview() {
       else if (m.type==='rarity-strip') { const r=make('span',undefined,'schem-rarity'); ['#94a3b8','#4ade80','#38bdf8','#a78bfa','#f59e0b'].forEach(c=>{const i=make('i');i.style.setProperty('--c',c);r.append(i);}); s.append(r); }
       else if (m.type==='patch-banner') { const b=make('span',undefined,'schem-banner'); b.append(make('span','Version Highlight · Read updates →'),make('em')); s.append(b); }
       else if (m.type==='portal-cards') { const r=make('span',undefined,'schem-kpi'); ['Guides →','Builds →','Items →','Maps →'].forEach(t=>r.append(make('i',t))); s.append(r); }
+      else if (m.type==='hub-cards') { const r=make('span',undefined,'schem-hubs'); ['Guides · 14','Builds · 9','Items · 24','Bosses · 8','Maps · 6','Lore · 11'].forEach(t=>r.append(make('i',t))); s.append(r); }
+      else if (m.type==='asymmetric-desk') { const r=make('span',undefined,'schem-asym'); r.append(make('i','8-Col Horizontal Entries (2×N)'),make('i','4-Col Sticky Popular 01–06 + 3-Tab Stage')); s.append(r); }
+      else if (m.type==='cta-bar') { const b=make('span',undefined,'schem-cta'); b.append(make('span','Astrolabe CTA · Explore Full Atlas'),make('span','Enter →')); s.append(b); }
       block.append(s);
     }
     else { if (m.surface) block.dataset.surface=m.surface; for (let j=0;j<size;j++) tiles.append(make('i')); block.append(tiles); }
@@ -679,6 +743,7 @@ const stylePresets = {
   cozy: {designProfile:'classic',palette:'orange',widgetDesign:{layouts:{category:'db-catalog',article:'right-rail'},components:{SiteHeader:'ink-brand',SiteFooter:'compact-bar'}},gameIdentity:{hero:'comic-split',material:'ink',polarity:'light',fontPair:'comic-pop'}},
   glassLoot: {designProfile:'field',palette:'violet',widgetDesign:{layouts:{category:'db-catalog',article:'db-dossier'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band'}},gameIdentity:{hero:'wiki-rail',material:'glass',polarity:'dark',fontPair:'clean-mono'}},
   minimal: {designProfile:'field',palette:'slate',widgetDesign:{layouts:{category:'rows',article:'right-rail'},components:{SiteHeader:'glass-bar',SiteFooter:'editorial-band'}},gameIdentity:{hero:'wash-kpi',material:'editorial',polarity:'light',fontPair:'clean-mono'}},
+  poe2Codex: {designProfile:'field',palette:'amber',widgetDesign:{layouts:{category:'db-catalog',article:'wiki-rail'},components:{SiteHeader:'pill-dock',SiteFooter:'atlas-index'}},gameIdentity:{hero:'codex-ledger',material:'codex',polarity:'dark',fontPair:'dark-fantasy'},homeModules:[{type:'hub-cards',surface:'base'},{type:'asymmetric-desk',surface:'subtle'},{type:'recent',id:'codex-feed',layout:'badge-feed',columns:1,rows:5},{type:'editorial'},{type:'cta-bar',surface:'contrast'}]},
 };
 document.querySelectorAll('[data-preset]').forEach(btn=>{
   btn.onclick=()=>{
@@ -686,7 +751,8 @@ document.querySelectorAll('[data-preset]').forEach(btn=>{
     if (!p) return;
     extraDesign={designProfile:p.designProfile,palette:p.palette,widgetDesign:JSON.parse(JSON.stringify(p.widgetDesign))};
     gameIdentity={...p.gameIdentity};
-    syncSitePanel(); showIdentity(); preview();
+    if (p.homeModules) { modules=JSON.parse(JSON.stringify(p.homeModules)); index=0; }
+    syncSitePanel(); showIdentity(); render();
   };
 });
 syncSitePanel();

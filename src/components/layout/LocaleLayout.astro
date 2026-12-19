@@ -11,11 +11,13 @@ import GlassSiteHeader from '~/themes/GlassSiteHeader.astro';
 import CompactDbHeader from '~/themes/CompactDbHeader.astro';
 import InkBrandHeader from '~/themes/InkBrandHeader.astro';
 import SidebarRailHeader from '~/themes/SidebarRailHeader.astro';
+import PillDockHeader from '~/themes/PillDockHeader.astro';
 import { widgets } from '~/themes/design';
 import { resolveWidget } from '~/lib/widget-registry';
 import DefaultSiteFooter from '~/components/footer/SiteFooter.astro';
 import CompactSiteFooter from '~/themes/CompactSiteFooter.astro';
 import EditorialSiteFooter from '~/themes/EditorialSiteFooter.astro';
+import AtlasIndexFooter from '~/themes/AtlasIndexFooter.astro';
 import InterfaceMotion from '~/components/interactive/InterfaceMotion.astro';
 import StickyBanner from '~/components/ads/StickyBanner.astro';
 import { type Locale } from '~/i18n/routing';
@@ -54,10 +56,12 @@ const SiteHeader = resolveWidget(widgets, 'SiteHeader', DefaultSiteHeader, {
   'compact-db': CompactDbHeader,
   'ink-brand': InkBrandHeader,
   'sidebar-rail': SidebarRailHeader,
+  'pill-dock': PillDockHeader,
 });
 const SiteFooter = resolveWidget(widgets, 'SiteFooter', DefaultSiteFooter, {
   'compact-bar': CompactSiteFooter,
   'editorial-band': EditorialSiteFooter,
+  'atlas-index': AtlasIndexFooter,
 });
 const isSidebarShell = widgets.components?.SiteHeader === 'sidebar-rail';
 ---

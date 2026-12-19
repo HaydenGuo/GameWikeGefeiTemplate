@@ -6,8 +6,8 @@ export const widgetRegistry = {
     article: ['right-rail', 'wiki-rail', 'hero-banner', 'db-dossier'],
   },
   components: {
-    SiteHeader: ['glass-bar', 'compact-db', 'ink-brand', 'sidebar-rail'],
-    SiteFooter: ['compact-bar', 'editorial-band'],
+    SiteHeader: ['glass-bar', 'compact-db', 'ink-brand', 'sidebar-rail', 'pill-dock'],
+    SiteFooter: ['compact-bar', 'editorial-band', 'atlas-index'],
     QuickStart: ['panel'],
     ArticleCover: ['framed'],
     TableOfContents: ['panel'],

@@ -14,8 +14,11 @@ test('select independent page layouts and actual component implementations', () 
   expect(pageLayout(parseWidgetDesign({layouts:{category:'rows', article:'right-rail'}}), 'category')).toBe('rows');
   const base = () => 'default';
   const wrap = () => 'panel';
-  expect(resolveWidget(config, 'SiteHeader', base, {'glass-bar':base, 'compact-db':base, 'ink-brand':base, 'sidebar-rail':wrap})).toBe(wrap);
-  expect(resolveWidget(config, 'SiteFooter', base, {'compact-bar':base, 'editorial-band':wrap})).toBe(wrap);
+  expect(resolveWidget(config, 'SiteHeader', base, {'glass-bar':base, 'compact-db':base, 'ink-brand':base, 'sidebar-rail':wrap, 'pill-dock':base})).toBe(wrap);
+  expect(resolveWidget(config, 'SiteFooter', base, {'compact-bar':base, 'editorial-band':wrap, 'atlas-index':base})).toBe(wrap);
+  const codex = parseWidgetDesign({components:{SiteHeader:'pill-dock', SiteFooter:'atlas-index'}});
+  expect(resolveWidget(codex, 'SiteHeader', base, {'glass-bar':base, 'compact-db':base, 'ink-brand':base, 'sidebar-rail':base, 'pill-dock':wrap})).toBe(wrap);
+  expect(resolveWidget(codex, 'SiteFooter', base, {'compact-bar':base, 'editorial-band':base, 'atlas-index':wrap})).toBe(wrap);
   expect(resolveWidget(config, 'QuickStart', base, {panel:wrap})).toBe(wrap);
   expect(resolveWidget(config, 'TableOfContents', base, {panel:wrap})).toBe(wrap);
   expect(resolveWidget(config, 'ArticleCover', base, {framed:wrap})).toBe(wrap);
@@ -26,8 +29,8 @@ test('omitted and explicit defaults keep originals without leaking choices', () 
     const config = parseWidgetDesign(raw);
     expect(pageLayout(config, 'home')).toBeUndefined();
     expect(resolveWidget(config, 'QuickStart', 'original', {panel:'custom'})).toBe('original');
-    expect(resolveWidget(config, 'SiteHeader', 'orig-h', {'glass-bar':'g', 'compact-db':'c', 'ink-brand':'i', 'sidebar-rail':'s'})).toBe('orig-h');
-    expect(resolveWidget(config, 'SiteFooter', 'orig-f', {'compact-bar':'cb', 'editorial-band':'eb'})).toBe('orig-f');
+    expect(resolveWidget(config, 'SiteHeader', 'orig-h', {'glass-bar':'g', 'compact-db':'c', 'ink-brand':'i', 'sidebar-rail':'s', 'pill-dock':'p'})).toBe('orig-h');
+    expect(resolveWidget(config, 'SiteFooter', 'orig-f', {'compact-bar':'cb', 'editorial-band':'eb', 'atlas-index':'ai'})).toBe('orig-f');
   }
 });
 test('reject wrong page, slot, type, inherited names and executable paths', () => {

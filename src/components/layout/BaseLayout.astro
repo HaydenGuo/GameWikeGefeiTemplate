@@ -327,6 +327,13 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         });
       })();
     </script>
+    {identity?.material === 'codex' && (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" />
+      </>
+    )}
     {designStyle && <style is:inline set:html={designStyle} />}
     <style is:inline set:html={paletteStyle} />
   </head>

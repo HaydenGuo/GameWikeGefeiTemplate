@@ -2,17 +2,19 @@ export const coreSingles = ['steam','start','decisions','showcase','editorial','
 export const moduleSingles = [
   'kpi-bar','directory-rows','rank-split','tier-lanes','codes-snapshot',
   'roadmap-steps','quick-facts','flagship-fan','rarity-strip','patch-banner','portal-cards',
+  'hub-cards','asymmetric-desk','cta-bar',
 ] as const;
 export const singles = [...coreSingles, ...moduleSingles] as const;
 export const layouts = ['grid','list','feature','compact','timeline','overlay','poster','bento','stat-grid','badge-feed'] as const;
 export const heroes = [
   'split','panorama','dispatch',
   'telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split',
+  'codex-ledger',
 ] as const;
 export const surfaces = ['base','subtle','elevated','contrast','accent-tint'] as const;
 export const polarities = ['dark','light'] as const;
 export const fontPairs = ['default','tactical','dark-fantasy','cozy-rounded','comic-pop','clean-mono'] as const;
-export const materials = ['clean','editorial','hud','ink','glass'] as const;
+export const materials = ['clean','editorial','hud','ink','glass','codex'] as const;
 
 export type Surface = typeof surfaces[number];
 export type Polarity = typeof polarities[number];

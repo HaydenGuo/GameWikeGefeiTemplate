@@ -360,7 +360,7 @@ const exploreModuleImages = assignDistinctImages(
   exploreImageKeys,
 );
 let exploreImageIndex = 0;
-const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split'];
+const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split','codex-ledger'];
 const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
 const navEntriesForModules = NAVIGATION_CONFIG
   .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
@@ -439,6 +439,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       videoCaption={hero.videoCaption}
       totalArticles={articleEntries.length}
       categories={navEntriesForModules}
+      entries={moduleEntries}
       version={(site.game as any).version ?? '1.0'}
       texture={gameIdentity?.texture}
       emblem={gameIdentity?.emblem}
@@ -895,6 +896,17 @@ const exploreModules = configuredExploreModules.map((module: any) =>
         categories={navEntriesForModules}
         entries={moduleEntries}
         heroBackdrop={heroBackdropImage.src}
+        decisionGroups={decisionGuideGroups.length ? decisionGuideGroups : (Array.isArray(home.decisionGuide?.groups) ? home.decisionGuide.groups : [])}
+        closingCta={{
+          title: closingCta.title,
+          description: closingCta.description,
+          primary: closingCta.primary,
+          primaryHref: closingPrimaryHref,
+          primaryExternal: closingPrimaryIsExternal,
+          secondary: closingCta.secondary,
+          secondaryHref: closingSecondaryHref,
+          secondaryExternal: closingSecondaryIsExternal,
+        }}
       />
     )}
     {'id' in block && <ArticleShelf feed={block} entries={shelves.get(block.id)!} locale={locale}

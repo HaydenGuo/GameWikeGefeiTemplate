@@ -79,7 +79,7 @@ for (const layout of ['grid','list','feature','compact','timeline','overlay','po
 
 test('new benchmark-derived heroes, polarity, fontPair, surfaces and functional modules parse strictly', () => {
   const rich = parseComposition({
-    gameIdentity: { hero: 'telemetry-split', polarity: 'dark', fontPair: 'tactical', texture: 'blueprint', material: 'hud' },
+    gameIdentity: { hero: 'codex-ledger', polarity: 'dark', fontPair: 'dark-fantasy', texture: 'blueprint', material: 'codex' },
     homeModules: [
       { type: 'kpi-bar', surface: 'subtle', title: 'Live Stats' },
       { type: 'directory-rows', surface: 'base' },
@@ -92,19 +92,23 @@ test('new benchmark-derived heroes, polarity, fontPair, surfaces and functional 
       { type: 'rarity-strip' },
       { type: 'patch-banner', surface: 'accent-tint' },
       { type: 'portal-cards' },
+      { type: 'hub-cards', surface: 'base', title: 'Core Wiki Hubs' },
+      { type: 'asymmetric-desk', surface: 'subtle', title: 'Recently Verified' },
+      { type: 'cta-bar', surface: 'base' },
       { ...grid, id: 'bento-feed', layout: 'bento', columns: 4, rows: 2, surface: 'contrast' },
       { ...grid, id: 'stat-feed', layout: 'stat-grid', columns: 4, rows: 2 },
       { ...grid, id: 'badge-feed-1', layout: 'badge-feed', columns: 2, rows: 3 },
       editorial,
     ],
   });
+  expect(rich.gameIdentity?.hero).toBe('codex-ledger');
   expect(rich.gameIdentity?.polarity).toBe('dark');
-  expect(rich.gameIdentity?.fontPair).toBe('tactical');
-  expect(rich.gameIdentity?.material).toBe('hud');
-  for (const material of ['clean', 'editorial', 'hud', 'ink', 'glass'] as const) {
+  expect(rich.gameIdentity?.fontPair).toBe('dark-fantasy');
+  expect(rich.gameIdentity?.material).toBe('codex');
+  for (const material of ['clean', 'editorial', 'hud', 'ink', 'glass', 'codex'] as const) {
     expect(parseComposition({ gameIdentity: { material } }).gameIdentity?.material).toBe(material);
   }
-  expect(rich.homeModules).toHaveLength(15);
+  expect(rich.homeModules).toHaveLength(18);
   for (const badId of [
     { hero: 'unknown-hero' },
     { polarity: 'neon' },
