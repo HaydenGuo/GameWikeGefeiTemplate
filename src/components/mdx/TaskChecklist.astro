@@ -1,0 +1,86 @@
+---
+interface Props {
+  title: string;
+  items: { id: string; label: string }[];
+  storageKey?: string;
+  locale?: string;
+  labels?: Partial<Record<'progress' | 'reset' | 'unavailable', string>>;
+}
+const { title, items, storageKey, locale = Astro.currentLocale ?? 'en', labels } = Astro.props;
+const text = (s: unknown) => typeof s === 'string' && s.trim().length > 0;
+if (!text(title) || !Array.isArray(items) || !items.length || items.some(item => !item || !text(item.id) || !text(item.label)) ||
+    new Set(items.map(item => item.id.trim())).size !== items.length || (storageKey !== undefined && !text(storageKey))) {
+  throw new Error('TaskChecklist: supply a title, unique item IDs, labels and a nonblank storageKey if provided.');
+}
+const fmt = new Intl.NumberFormat(locale);
+const zh = /^zh(?:-|$)/i.test(locale);
+const copy = { ...(zh
+  ? { progress: '已完成', reset: '重置', unavailable: '无法保存进度。' }
+  : { progress: 'Completed', reset: 'Reset', unavailable: 'Progress could not be saved.' }), ...labels };
+if (!Object.values(copy).every(text)) throw new Error('TaskChecklist: empty label.');
+---
+<section lang={locale} aria-label={title} data-task-checklist data-key={storageKey?.trim()}
+  class="not-prose my-8 rounded-2xl border border-border bg-card p-4 text-foreground [overflow-wrap:anywhere] sm:p-5">
+  <h3 class="text-lg font-bold">{title}</h3>
+  <div hidden data-controls>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span role="status" aria-atomic="true">{copy.progress} <strong class="tabular-nums" data-count>{fmt.format(0)}</strong> / {fmt.format(items.length)}</span>
+      <button type="button" class="min-h-11 rounded-lg border border-border px-4 font-semibold hover:bg-muted disabled:opacity-50">{copy.reset}</button>
+    </div>
+    <progress aria-label={copy.progress} class="mt-3 block h-2 w-full overflow-hidden rounded-full accent-[hsl(var(--nav))]" max={items.length} value="0"></progress>
+    <p hidden role="alert" class="mt-2 text-sm">{copy.unavailable}</p>
+  </div>
+  <ul class="mt-4 grid gap-2">
+    {items.map(item => (
+      <li>
+        <label class="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-3 hover:bg-muted/60 has-[:checked]:bg-nav/10">
+          <input type="checkbox" value={item.id.trim()} class="peer mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--nav))]" />
+          <span class="peer-checked:text-muted-foreground peer-checked:line-through">{item.label}</span>
+        </label>
+      </li>
+    ))}
+  </ul>
+</section>
+<script is:inline>
+  (() => {
+    document.querySelectorAll('[data-task-checklist]').forEach(root => {
+      const controls = root.querySelector('[data-controls]');
+      if (!controls.hidden) return;
+      const boxes = Array.from(root.querySelectorAll('input'));
+      const reset = root.querySelector('button');
+      const fmt = new Intl.NumberFormat(root.lang);
+      const key = root.dataset.key && 'wiki:checklist:v1:' + JSON.stringify([location.pathname, root.dataset.key]);
+      const warning = root.querySelector('[role="alert"]');
+      if (key) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(key) ?? '[]');
+          const checked = new Set(Array.isArray(saved) ? saved : []);
+          boxes.forEach(box => { box.checked = checked.has(box.value); });
+        } catch { warning.hidden = false; }
+      }
+      const render = () => {
+        const ids = boxes.filter(box => box.checked).map(box => box.value);
+        root.querySelector('progress').value = ids.length;
+        root.querySelector('[data-count]').textContent = fmt.format(ids.length);
+        reset.disabled = !ids.length;
+        return ids;
+      };
+      const save = () => {
+        const ids = render();
+        if (!key) return;
+        try {
+          if (ids.length) localStorage.setItem(key, JSON.stringify(ids));
+          else localStorage.removeItem(key);
+          warning.hidden = true;
+        } catch { warning.hidden = false; }
+      };
+      root.addEventListener('change', save);
+      reset.addEventListener('click', () => {
+        boxes.forEach(box => { box.checked = false; });
+        save();
+      });
+      render();
+      controls.hidden = false;
+    });
+  })();
+</script>
