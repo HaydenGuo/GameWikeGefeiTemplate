@@ -1,0 +1,25 @@
+/* Selected at build time. Brand hue stays owned by apply-template. */
+html[data-wiki-design="field"] {
+  --font-heading: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Noto Serif SC', serif;
+  --radius: .25rem;
+}
+html[data-wiki-design="field"]:not(.dark):not(.amoled) {
+  --background: 48 42% 96%; --foreground: 164 41% 16%; --muted: 80 25% 90%;
+  --muted-foreground: 156 18% 32%; --border: 80 14% 74%; --card: 48 60% 99%; --card-foreground: var(--foreground);
+}
+.wiki-plates { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:1rem; margin-block:1.5rem; }
+.wiki-plates a { display:block; height:100%; background:hsl(var(--card)); border:1px solid hsl(var(--border)); overflow-wrap:anywhere; }
+.wiki-plates img { width:100%; aspect-ratio:16/9; object-fit:cover; height:auto; }
+.wiki-plates a>svg { margin:1rem 1rem 0; }
+.wiki-plates a>div { padding:1rem 1.15rem 1.25rem; }
+.wiki-plates span { font:600 .85rem ui-monospace,monospace; color:hsl(var(--brand-text)); letter-spacing:.12em; }
+.wiki-plates h3 { font:700 1.45rem/1.2 var(--font-heading); margin:.35rem 0 .6rem; }
+.wiki-plates p { color:hsl(var(--muted-foreground)); line-height:1.55; }
+.wiki-plates a:is(:hover,:focus-visible) { outline:2px solid hsl(var(--brand-text)); outline-offset:3px; }
+html[data-wiki-design="field"] :is(.home-section-heading,.wiki-list-heading,article[data-page-id]>header) { border-bottom:3px double hsl(var(--border)); padding-bottom:1.25rem; }
+html[data-wiki-design="field"] :is(.game-art-hero-title,article[data-page-id] h1,.wiki-list-heading h1) { font-family:var(--font-heading); text-wrap:balance; overflow-wrap:anywhere; }
+html[data-wiki-design="field"] .home-hero-backdrop::after { background:linear-gradient(105deg,#071f1de8,#0b29259c 65%,#14221666); }
+@media (min-width: 64rem) {
+  html[data-wiki-design="field"] .home-hero-section>.grid { grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); }
+  html[data-wiki-design="field"] .home-hero-media { border:4px double #fff9; border-radius:0; }
+}

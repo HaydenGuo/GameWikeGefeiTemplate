@@ -14,6 +14,10 @@
 // export works in some consumers but is not consistently discovered by
 // Astro/Vite when this package is installed from a private GitHub source.
 import '../../styles/globals.css';
+import { design } from '~/lib/wiki-design';
+import fieldStyle from '../../styles/field.css?raw';
+import tacticalStyle from '../../styles/tactical.css?raw';
+const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
 import '../../styles/theme-tokens.css';
 import { site, siteUrl } from '~/config/site';
 import { artTypographyStyle } from '~/config/art-typography';
@@ -140,7 +144,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle}>
+<html lang={mainLocale} class="scroll-smooth" data-game-art-style={artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -311,6 +315,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         });
       })();
     </script>
+    {designStyle && <style is:inline set:html={designStyle} />}
   </head>
   <body class="min-h-screen text-foreground antialiased">
     <slot />

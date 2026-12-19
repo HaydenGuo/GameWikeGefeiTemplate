@@ -1,7 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { parseDesign, type WikiDesign } from '../../src/lib/wiki-design';
+
 export interface SiteBrief {
+  designProfile?: WikiDesign;
   gameName: string;
   shortName?: string;
   domain: string;
@@ -45,6 +48,7 @@ export function briefToAnswers(
   brief: SiteBrief,
   { dryRun = false, keepContent = false, keepLanding = false }: { dryRun?: boolean; keepContent?: boolean; keepLanding?: boolean } = {},
 ): string[] {
+  if (brief?.designProfile !== undefined) parseDesign(brief.designProfile);
   const gameName = String(brief?.gameName || '').trim();
   const domain = normalizeDomain(brief?.domain || '');
   if (!gameName) throw new Error('Site brief requires a non-empty "gameName".');
@@ -94,6 +98,14 @@ export function applyBriefExtras(
   brief: SiteBrief,
   { dryRun = false }: { dryRun?: boolean } = {},
 ): { updatedLocale: string | null; updatedPackageJson: boolean } {
+  if (brief.designProfile !== undefined) {
+    const profile = parseDesign(brief.designProfile);
+    if (!dryRun) {
+      const directory = path.resolve(rootDir, 'src/config');
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(path.join(directory, 'wiki-design.json'), JSON.stringify({ profile }) + '\n', 'utf8');
+    }
+  }
   const localeList = toCsv(brief.locales)
     .split(',')
     .map((item) => item.trim())

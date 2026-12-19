@@ -15,6 +15,8 @@ import { type Locale } from '~/i18n/routing';
 import { localizePath } from '~/lib/url';
 import { getUi } from '~/i18n/ui';
 
+import { design } from '~/lib/wiki-design';
+
 interface StartCard {
   number: string;
   title: string;
@@ -40,6 +42,29 @@ const open = sharedStrings.open ?? 'Open';
       <p class="home-section-kicker">{badge}</p>
       <h2 id="quick-start-title" class="home-section-title">{title}</h2>
     </header>
+    {design === 'field' ? (
+      <ul class="wiki-plates">
+        {cards.map((card) => (
+          <li><a data-home-start-card href={localizePath(card.href, locale)}>
+            {card.image ? (typeof card.image === 'string'
+              ? <img src={card.image} width="480" height="270" loading="lazy" alt="" />
+              : <Image src={card.image} width={480} loading="lazy" alt="" />)
+              : <Icon name={card.icon} class="h-8 w-8" />}
+            <div><span>{card.number}</span><h3>{card.title}</h3><p>{card.description}</p></div>
+          </a></li>
+        ))}
+      </ul>
+    ) : design === 'tactical' ? (
+      <ol class="wiki-routes">
+        {cards.map((card, index) => (
+          <li><a data-home-start-card href={localizePath(card.href, locale)}>
+            <span aria-hidden="true">{card.number || String(index + 1).padStart(2, '0')}</span>
+            <h3>{card.title}</h3><p>{card.description}</p>
+            <Icon name="lucide:arrow-right" class="h-5 w-5" />
+          </a></li>
+        ))}
+      </ol>
+    ) : (
     <div class="home-start-board mt-7 grid gap-3 md:grid-cols-12 md:gap-4">
       {cards.map((card: StartCard, index: number) => (
         <a
@@ -96,5 +121,6 @@ const open = sharedStrings.open ?? 'Open';
         </a>
       ))}
     </div>
+    )}
   </section>
 )}

@@ -1,0 +1,35 @@
+html[data-wiki-design="tactical"] {
+  --font-heading: 'Bahnschrift', 'Arial Narrow', system-ui, sans-serif;
+  --radius: .125rem;
+}
+html[data-wiki-design="tactical"]:not(.dark):not(.amoled) {
+  --background: 195 18% 95%; --foreground: 202 28% 14%; --muted: 198 18% 89%;
+  --muted-foreground: 200 17% 32%; --border: 199 14% 71%; --card: 200 22% 99%; --card-foreground:var(--foreground);
+}
+html[data-wiki-design="tactical"].dark:not(.amoled) {
+  --background: 183 21% 8%; --foreground: 165 20% 94%; --muted: 181 14% 16%;
+  --muted-foreground: 168 12% 73%; --border: 178 11% 30%; --card: 182 16% 12%; --card-foreground:var(--foreground);
+}
+html[data-wiki-design="tactical"] .home-hero-section { min-height:0; border-radius:0; }
+html[data-wiki-design="tactical"] .home-hero-section>.grid { padding-block:clamp(1.5rem,3vw,3rem); }
+html[data-wiki-design="tactical"] .home-hero-media { border-radius:0; }
+html[data-wiki-design="tactical"] :is(.game-art-hero-title,article[data-page-id] h1) { font-family:var(--font-heading); overflow-wrap:anywhere; line-height:1.06; }
+html[data-wiki-design="tactical"] :is(.wiki-list-heading,article[data-page-id]>header) { padding-inline-start:1rem; border-inline-start:4px solid hsl(var(--brand)); }
+.wiki-routes { border-block:2px solid currentColor; margin-block:1.25rem; }
+.wiki-routes li+li { border-top:1px solid hsl(var(--border)); }
+.wiki-routes a { display:grid; grid-template-columns:3rem 1fr 1.7fr 1.5rem; align-items:center; gap:1rem; padding:1rem .65rem; overflow-wrap:anywhere; }
+.wiki-routes a:is(:hover,:focus-visible) { background:hsl(var(--muted)); outline:2px solid hsl(var(--brand-text)); }
+.wiki-routes span { font:600 1rem ui-monospace,monospace; color:hsl(var(--brand-text)); }
+.wiki-routes h3 { font:700 1.25rem/1.25 var(--font-heading); }
+.wiki-routes p { color:hsl(var(--muted-foreground)); }
+@media (max-width: 47.99rem) {
+  .wiki-routes a { grid-template-columns:2rem 1fr 1.25rem; gap:.5rem; }
+  .wiki-routes p { grid-column:2/-1; }
+  .wiki-routes svg { grid-area:1/3; }
+}
+@media (min-width: 48rem) {
+  html[data-wiki-design="tactical"] .wiki-entries { grid-template-columns:1fr; gap:.6rem; }
+  .wiki-entries>.card { display:flex; align-items:center; border-radius:0; overflow-wrap:anywhere; }
+  .wiki-entries>.card>* { min-width:0; }
+  .wiki-entries>.card>:first-child:not(:only-child) { width:24%; flex-shrink:0; }
+}
