@@ -278,7 +278,7 @@ const kpis = [
           <kbd class="wm-codex-kbd">⌘K</kbd>
         </button>
         <div class="wm-codex-chips">
-          {categories.slice(0, 6).map((cat) => (
+          {(populatedCats.length >= 2 ? populatedCats : categories).slice(0, 6).map((cat) => (
             <a class="wm-codex-chip" href={listPath(cat.key, locale)}>{cat.label}</a>
           ))}
         </div>

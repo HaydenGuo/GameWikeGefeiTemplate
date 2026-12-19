@@ -47,6 +47,8 @@ interface Props {
   /** Article dates for og article:published/modified_time — forwarded to BaseLayout. */
   articlePublished?: Date;
   articleModified?: Date;
+  /** Optional hero/LCP image URL to preload — forwarded to BaseLayout. */
+  preloadImage?: string;
 }
 const { locale, wide = false, flushTop = false, availableLocales, ...rest } = Astro.props;
 const currentPath = Astro.url.pathname;

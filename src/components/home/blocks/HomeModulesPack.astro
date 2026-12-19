@@ -82,10 +82,11 @@ const facts = [
 ];
 const codeEntries = entries.filter((e) => e.category === 'codes');
 const flagship = entries.slice(0, 5);
-const steps = (categories.length ? categories : []).slice(0, 4);
 const populatedCategories = categories.filter((c) => c.count > 0);
-const kpiCategories = (populatedCategories.length >= 2 ? populatedCategories : categories).slice(0, 5);
-const fallbackStageTabs = categories.slice(0, 3).map((cat) => {
+const activeCategories = populatedCategories.length >= 2 ? populatedCategories : categories;
+const steps = activeCategories.slice(0, 4);
+const kpiCategories = activeCategories.slice(0, 5);
+const fallbackStageTabs = activeCategories.slice(0, 3).map((cat) => {
   const catEntries = entries.filter((e) => e.category === cat.key).slice(0, 3);
   return {
     label: cat.label,
@@ -294,7 +295,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       <h2>{heading}</h2>
     </div>
     <div class="wm-rarity-strip">
-      {categories.slice(0, 5).map((cat, idx) => (
+      {activeCategories.slice(0, 5).map((cat, idx) => (
         <a href={listPath(cat.key, locale)} class="wm-rarity-card" style={`--rar-c:${rarityColors[idx % rarityColors.length]}`}>
           <span class="inline-flex items-center gap-2"><i class="wm-rarity-dot" aria-hidden="true"></i><strong>{cat.label}</strong></span>
           <span>{cat.count} entries</span>
@@ -324,7 +325,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       <h2>{heading}</h2>
     </div>
     <div class="wm-portal-grid">
-      {categories.map((cat) => (
+      {activeCategories.map((cat) => (
         <a href={listPath(cat.key, locale)} class="wm-portal-card">
           <div class="flex items-center justify-between gap-2">
             <Icon name={cat.icon} class="h-5 w-5 text-nav" />
@@ -346,7 +347,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       <a href={recentPath(locale)}>Browse all →</a>
     </div>
     <div class="wm-hub-grid">
-      {categories.slice(0, 6).map((cat) => (
+      {activeCategories.slice(0, 6).map((cat) => (
         <a class="wm-hub-card" href={listPath(cat.key, locale)}>
           <div class="wm-hub-media">
             {cat.cover ? (

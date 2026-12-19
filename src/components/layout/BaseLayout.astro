@@ -17,12 +17,15 @@ import '../../styles/globals.css';
 import { design } from '~/lib/wiki-design';
 import composition from '~/config/home-composition.json';
 import { parseComposition } from '~/lib/home-composition';
-const identity = parseComposition(composition).gameIdentity;
+import { widgets } from '~/themes/design';
+import { moduleStylesCss } from '~/lib/module-styles';
+const parsedComposition = parseComposition(composition);
+const identity = parsedComposition.gameIdentity;
+const moduleStyle = moduleStylesCss(parsedComposition, widgets);
 import fieldStyle from '../../styles/field.css?raw';
 import tacticalStyle from '../../styles/tactical.css?raw';
 const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
 import '../../styles/theme-tokens.css';
-import '../../styles/modules.css';
 import paletteConfig from '~/config/palette.json';
 import { parsePalette, paletteCss } from '~/lib/palette';
 const palette = parsePalette(paletteConfig.palette);
@@ -68,6 +71,8 @@ interface Props {
    * the body language instead of the chrome language.
    */
   contentLocale?: Locale;
+  /** Optional hero/LCP image URL to preload in <head> with high fetch priority. */
+  preloadImage?: string;
   /**
    * Override the <title> suffix (defaults to site.name). Pass an empty string
    * to suppress the suffix entirely (e.g. for the project landing page where
@@ -92,6 +97,7 @@ const {
   articlePublished,
   articleModified,
   contentLocale,
+  preloadImage,
 } = Astro.props;
 
 // Language of the main content (falls back to the UI locale).
@@ -334,8 +340,10 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" />
       </>
     )}
+    {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
     {designStyle && <style is:inline set:html={designStyle} />}
     <style is:inline set:html={paletteStyle} />
+    {moduleStyle && <style is:inline set:html={moduleStyle} />}
   </head>
   <body class="min-h-screen text-foreground antialiased">
     <slot />

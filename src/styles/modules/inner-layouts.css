@@ -1,0 +1,268 @@
+/* ── 7. Category db-catalog & Article wiki-rail ── */
+.wm-db-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; padding: 0.75rem 0.85rem; border-radius: 0.8rem; border: 1px solid var(--mod-hairline); background: var(--mod-surface-elevated); margin-bottom: 1.1rem; box-shadow: var(--mod-shadow-soft); }
+.wm-db-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; flex: 1; min-width: 12rem; }
+.wm-db-tab { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.42rem 0.8rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 650; border: 1px solid var(--mod-hairline); background: var(--mod-surface-base); color: hsl(var(--foreground)); cursor: pointer; transition: border-color .14s ease, background .14s ease, color .14s ease; }
+.wm-db-tab:hover { border-color: hsl(var(--brand)); }
+.wm-db-tab[aria-pressed="true"], .wm-db-tab.is-active { background: var(--action-bg, hsl(var(--brand))); color: var(--action-fg, #ffffff); border-color: transparent; }
+.wm-db-input { padding: 0.45rem 0.78rem; border-radius: 0.5rem; border: 1px solid var(--mod-hairline); background: var(--mod-surface-base); color: hsl(var(--foreground)); font-size: 0.85rem; }
+.wm-db-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.wm-db-table th, .wm-db-table td { text-align: left; padding: 0.72rem 0.85rem; border-bottom: 1px solid var(--mod-hairline); }
+.wm-db-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: hsl(var(--muted-foreground)); }
+[data-widget-layout="db-catalog"][data-view="table"] .wiki-entries { display: none; }
+[data-widget-layout="db-catalog"]:not([data-view="table"]) .wm-db-table-wrap { display: none; }
+
+/* ── 10. Article Layouts (hero-banner & db-dossier) ── */
+.wm-article-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(18rem, 32vw, 25rem);
+  margin-bottom: 2rem;
+  border-radius: 1rem;
+  border: 1px solid var(--mod-hairline);
+  background: #0d1117;
+  color: #f8fafc;
+  box-shadow: var(--mod-shadow);
+}
+.wm-article-banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+}
+.wm-article-banner-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(6, 9, 14, 0.94) 0%,
+    rgba(6, 9, 14, 0.74) 45%,
+    rgba(6, 9, 14, 0.18) 82%,
+    rgba(6, 9, 14, 0.08) 100%
+  );
+}
+.wm-article-banner-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: clamp(1.35rem, 3.4vw, 2.65rem);
+  display: grid;
+  gap: 0.85rem;
+}
+.wm-article-banner-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: rgba(226, 232, 240, 0.84);
+}
+.wm-article-banner-crumb a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.wm-article-banner-header {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 56rem;
+}
+.wm-article-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.28rem 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--brand) / 0.55);
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font: 700 0.72rem/1 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+.wm-article-banner-title {
+  font-family: var(--font-display, var(--font-heading, system-ui));
+  font-weight: 800;
+  font-size: clamp(1.85rem, 4vw, 3.1rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.42);
+  text-wrap: balance;
+}
+.wm-article-banner-desc {
+  max-width: 60ch;
+  font-size: clamp(0.92rem, 1.25vw, 1.05rem);
+  line-height: 1.55;
+  color: rgba(241, 245, 249, 0.9);
+}
+.wm-article-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1.05rem;
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  color: rgba(226, 232, 240, 0.88);
+}
+.wm-article-banner-meta a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.wm-article-banner-version {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  font-weight: 600;
+}
+.wm-article-banner-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+}
+.wm-article-banner-share {
+  margin-left: auto;
+}
+.wm-article-banner-share :is(button, a) {
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.45);
+}
+.wm-article-banner-share :is(button, a):hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.wm-article-dossier {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.15rem, 2.4vw, 1.65rem);
+  border-radius: 0.9rem;
+  border: 1px solid var(--mod-hairline);
+  background: var(--mod-surface-elevated);
+  box-shadow: var(--mod-shadow-soft);
+}
+@media (min-width: 68rem) {
+  .wm-article-dossier {
+    grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr);
+    align-items: start;
+    gap: 1.75rem;
+  }
+}
+.wm-article-dossier-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.wm-dossier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.26rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid hsl(var(--brand) / 0.35);
+  background: hsl(var(--brand) / 0.1);
+  font: 700 0.7rem/1 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--foreground));
+}
+.wm-dossier-title {
+  font-family: var(--font-display, var(--font-heading, system-ui));
+  font-weight: 800;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: hsl(var(--foreground));
+  text-wrap: balance;
+}
+.wm-dossier-desc {
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: hsl(var(--muted-foreground));
+}
+.wm-dossier-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+  gap: 1px;
+  background: var(--mod-hairline);
+  border: 1px solid var(--mod-hairline);
+  border-radius: 0.65rem;
+  overflow: hidden;
+  margin-top: 0.15rem;
+}
+.wm-dossier-meta:has(> :nth-child(5):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+}
+.wm-dossier-meta:has(> :nth-child(5):last-child) > :nth-child(4) {
+  grid-column: span 2;
+}
+@media (max-width: 48rem) {
+  .wm-dossier-meta:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wm-dossier-meta:has(> :nth-child(5):last-child) > :nth-child(4) {
+    grid-column: auto;
+  }
+  .wm-dossier-meta:has(> :nth-child(5):last-child) > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+.wm-dossier-meta > div {
+  background: var(--mod-surface-base);
+  padding: 0.58rem 0.75rem;
+  min-width: 0;
+}
+.wm-dossier-meta dt {
+  font: 700 0.65rem/1.1 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+.wm-dossier-meta dd {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.wm-dossier-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.15rem;
+}
+.wm-article-dossier-media {
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--mod-hairline);
+  background: var(--mod-surface-subtle);
+  aspect-ratio: 16 / 10;
+  box-shadow: var(--mod-shadow-soft);
+}
+.wm-article-dossier-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

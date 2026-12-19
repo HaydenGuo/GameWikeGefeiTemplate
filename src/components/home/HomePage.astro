@@ -87,7 +87,21 @@ const meta = {
   description: home.meta?.description ?? site.description,
 };
 const hero = home.hero ?? {};
-const heroBackdropImage = await getImage({ src: heroBackdropAsset, width: 1600, format: 'webp' });
+const heroBackdropImage = await getImage({ src: heroBackdropAsset, width: 1440, format: 'webp', quality: 80 });
+const thumbCache = new Map<string, string>();
+async function optimizeThumb(
+  img: string | import('astro').ImageMetadata | undefined,
+  width = 640,
+): Promise<string | undefined> {
+  if (!img) return undefined;
+  if (typeof img === 'string') return img;
+  const cacheKey = `${img.src}@${width}`;
+  const cached = thumbCache.get(cacheKey);
+  if (cached) return cached;
+  const optimized = await getImage({ src: img, width, format: 'webp', quality: 80 });
+  thumbCache.set(cacheKey, optimized.src);
+  return optimized.src;
+}
 const heroSectionStyle = [
   `--hero-backdrop-image: url('${heroBackdropImage.src}')`,
   ...(hero.scene?.enabled ? [`--hero-scene-image: url('${hero.scene.image}')`] : []),
@@ -281,10 +295,14 @@ const decisionGuideImages = assignDistinctImages(
   'What should you do next cards',
   decisionGuideImageKeys,
 );
-const decisionGuideGroups = decisionGuideDefinitions.map((group: any, index: number) => {
-  const { imageCandidates: _imageCandidates, ...decisionGroup } = group;
-  return { ...decisionGroup, image: decisionGuideImages[index] };
-});
+const decisionGuideGroups = await Promise.all(
+  decisionGuideDefinitions.map(async (group: any, index: number) => {
+    const { imageCandidates: _imageCandidates, ...decisionGroup } = group;
+    const rawImage = decisionGuideImages[index];
+    const image = await optimizeThumb(rawImage, 640);
+    return { ...decisionGroup, image };
+  }),
+);
 const configuredClosingCtaImages = Array.isArray(closingCta.images)
   ? closingCta.images.filter((src: unknown): src is string => typeof src === 'string' && src.trim().length > 0)
   : [];
@@ -362,36 +380,44 @@ const exploreModuleImages = assignDistinctImages(
 let exploreImageIndex = 0;
 const newHeroes = ['telemetry-split','tool-split','wiki-rail','banner-patch','search-season','wash-kpi','comic-split','codex-ledger'];
 const useCustomHero = !homeLayout && !!gameIdentity?.hero && newHeroes.includes(gameIdentity.hero);
-const navEntriesForModules = NAVIGATION_CONFIG
-  .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
-  .map((item) => {
-    const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
-    const catHref = listPath(item.key, locale).replace(/\/+$/, '');
-    const cov = articleCoversByCategory.get(catHref)?.[0];
-    return {
-      key: item.key,
-      label,
-      icon: item.icon,
-      path: item.path,
-      count: articleCountsByCategory.get(item.key) ?? 0,
-      description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
-      cover: typeof cov === 'string' ? cov : cov?.src,
-    };
-  });
-const moduleEntries = articleEntries.flatMap((entry) => {
-  const parsed = parseEntryId(entry.id);
-  if (!parsed) return [];
-  const href = detailPath(parsed.category, parsed.slug, locale);
-  const cov = articleCoverByPath.get(href.replace(/\/+$/, ''));
-  return [{
-    title: entry.data.title,
-    href,
-    category: parsed.category,
-    description: entry.data.description,
-    updated: new Date(entry.data.lastModified ?? entry.data.date).getTime(),
-    cover: typeof cov === 'string' ? cov : cov?.src,
-  }];
-}).sort((a, b) => b.updated - a.updated);
+const navEntriesForModules = await Promise.all(
+  NAVIGATION_CONFIG
+    .filter((navItem) => navItem.isContentType && navItem.showInPrimaryNavigation !== false)
+    .map(async (item) => {
+      const label = (ui.nav as Record<string, string>)[item.key] ?? item.key;
+      const catHref = listPath(item.key, locale).replace(/\/+$/, '');
+      const cov = articleCoversByCategory.get(catHref)?.[0];
+      return {
+        key: item.key,
+        label,
+        icon: item.icon,
+        path: item.path,
+        count: articleCountsByCategory.get(item.key) ?? 0,
+        description: quickStartMetadata.get(item.key)?.description ?? `Browse ${label} guides and reference entries.`,
+        cover: await optimizeThumb(cov, 640),
+      };
+    }),
+);
+const moduleEntries = (
+  await Promise.all(
+    articleEntries.flatMap((entry) => {
+      const parsed = parseEntryId(entry.id);
+      if (!parsed) return [];
+      const href = detailPath(parsed.category, parsed.slug, locale);
+      const cov = articleCoverByPath.get(href.replace(/\/+$/, ''));
+      return [
+        (async () => ({
+          title: entry.data.title,
+          href,
+          category: parsed.category,
+          description: entry.data.description,
+          updated: new Date(entry.data.lastModified ?? entry.data.date).getTime(),
+          cover: await optimizeThumb(cov, 640),
+        }))(),
+      ];
+    }),
+  )
+).sort((a, b) => b.updated - a.updated);
 let autoBandIndex = 0;
 const nextSurface = (explicit?: string) => {
   if (explicit) return explicit as any;
@@ -412,6 +438,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
   flushTop
   title={meta.title}
   description={meta.description}
+  preloadImage={heroBackdropImage.src}
   alternates={alternates}
   jsonLd={[...jsonLd, ...(editorialFaq.length > 0 ? [faqPageJsonLd(editorialFaq)] : [])]}
 >

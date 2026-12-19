@@ -1,0 +1,75 @@
+/* ── 4. Header Variants ── */
+.wm-header-glass {
+  position: sticky; top: 0; z-index: 50;
+  height: 3.75rem;
+  background: color-mix(in srgb, var(--mod-surface-base) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--mod-hairline);
+  color: hsl(var(--foreground));
+}
+.wm-header-compact {
+  position: sticky; top: 0; z-index: 50;
+  height: 3.4rem;
+  background: var(--mod-surface-elevated);
+  border-bottom: 1px solid var(--mod-hairline);
+  color: hsl(var(--foreground));
+}
+.wm-compact-cta {
+  min-height: 2rem !important;
+  padding: 0.35rem 0.85rem !important;
+  font-size: 0.78rem !important;
+}
+.wm-header-ink {
+  position: sticky; top: 0; z-index: 50;
+  min-height: 4.1rem;
+  background: var(--action-bg, hsl(var(--brand)));
+  color: var(--action-fg, #ffffff);
+  border-bottom: 2px solid #0f172a;
+}
+.wm-header-ink a, .wm-header-ink button { color: inherit; }
+.wm-header-ink .wm-header-nav-link:hover { background: rgba(0, 0, 0, 0.14); opacity: 1; }
+.wm-header-ink .wm-header-nav-link.is-active,
+.wm-header-ink .wm-header-nav-link[aria-current="page"] {
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+  font-weight: 700;
+}
+.wm-header-ink .wm-header-nav-link.is-active::after,
+.wm-header-ink .wm-header-nav-link[aria-current="page"]::after {
+  background: currentColor;
+}
+.wm-header-ink .wm-brand-pill {
+  border: 2px solid #0f172a;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 2px 2px 0 #0f172a;
+  border-radius: 9999px;
+}
+.wm-header-nav-link {
+  position: relative;
+  border-radius: 0.45rem;
+  transition: color .14s ease, background .14s ease, opacity .14s ease;
+}
+.wm-header-nav-link:hover {
+  background: hsl(var(--muted) / 0.72);
+  opacity: 1;
+}
+.wm-header-nav-link.is-active,
+.wm-header-nav-link[aria-current="page"] {
+  background: hsl(var(--brand) / 0.13);
+  color: hsl(var(--brand-text));
+  opacity: 1;
+  font-weight: 700;
+}
+.wm-header-nav-link.is-active::after,
+.wm-header-nav-link[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: 0.18rem;
+  height: 2px;
+  border-radius: 9999px;
+  background: hsl(var(--brand));
+}
