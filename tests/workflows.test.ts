@@ -63,7 +63,7 @@ describe('shared gates composite action', () => {
 
 describe('ci.yml verifies GeFeiSites template export and contracts', () => {
   const wf = readWorkflow(CI) as Workflow;
-  const steps = wf.jobs?.theme?.steps ?? [];
+  const steps = wf.jobs?.['theme-matrix']?.steps ?? wf.jobs?.theme?.steps ?? [];
   const runs = steps.map((s) => (s.run ?? '').trim()).filter(Boolean);
 
   test('triggers on push and pull_request targeting main with read-only permissions', () => {
