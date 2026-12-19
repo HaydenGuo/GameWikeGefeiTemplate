@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [default, field, tactical]
+        profile: ${{ fromJSON(github.repository == 'HaydenGuo/GameWikeGefeiTemplate' && '["default","field","tactical"]' || '["default"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
@@ -29,8 +29,12 @@ jobs:
           cache: pnpm
       - name: Install locked source dependencies
         run: pnpm install --frozen-lockfile
+      - name: Detect demo content before running template-only fixtures
+        id: demo
+        if: github.repository == 'HaydenGuo/GameWikeGefeiTemplate' || hashFiles('src/content/wiki/en/bosses/emberfang.mdx') != ''
+        run: echo "available=true" >> "$GITHUB_OUTPUT"
       - name: Select wiki design for this build
-        if: matrix.profile != 'default'
+        if: matrix.profile != 'default' && steps.demo.outputs.available == 'true'
         run: node scripts/ci-prepare-design.cjs ${{ matrix.profile }}
       - name: Build original template and export engine pages
         id: build
@@ -52,7 +56,7 @@ jobs:
         run: pnpm test:e2e
       - name: Install isolated visual test dependencies and Chromium
         id: visual_tools
-        if: '!cancelled() && steps.build.outcome == ''success'''
+        if: '!cancelled() && steps.demo.outputs.available == ''true'' && steps.build.outcome == ''success'''
         shell: pwsh
         run: |
           $tools = Join-Path $env:RUNNER_TEMP 'wiki-visual'

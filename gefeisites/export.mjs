@@ -67,6 +67,22 @@ function filterSchema(value, content) {
   return result;
 }
 
+function hasFaq(node) {
+  if (Array.isArray(node)) return node.some(hasFaq);
+  if (!node || typeof node !== 'object') return false;
+  return [node['@type']].flat().includes('FAQPage') || hasFaq(node['@graph']);
+}
+
+// If even one FAQ is unmatched, preserve ALL source FAQs and disable native
+// emission for this page. Otherwise mixed scripts could lose or repeat answers.
+export function splitForExport(html, content) {
+  const source = splitDocument(html, content);
+  if (!source.retainedFaq) return { source, content };
+  const fallback = { ...content };
+  delete fallback.faq;
+  return { source: splitDocument(html, fallback), content: fallback };
+}
+
 // Pass the exact engine fields for this page. Legacy callers assume a home page.
 export function splitDocument(html, content) {
   const head = /<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1];
@@ -81,6 +97,7 @@ export function splitDocument(html, content) {
   // FAQPage JSON-LD that the engine emits natively from home_type / content.faq,
   // plus Google Fonts links that exportSite() hoists into layout.html <head>.
   const fontLinks = head.match(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"']*["'][^>]*>/gi) || [];
+  let retainedFaq = false;
   const presentationHead = head
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\b[^>]*>/gi, '')
@@ -88,6 +105,7 @@ export function splitDocument(html, content) {
       let parsed;
       try { parsed = JSON.parse(json); } catch { return full; }
       const filtered = filterSchema(parsed, content);
+      if (content?.faq?.length && hasFaq(filtered)) retainedFaq = true;
       if (filtered === parsed) return full;
       if (filtered === undefined) return '';
       // Re-encoding must not turn escaped text into a literal closing script tag.
@@ -99,7 +117,7 @@ export function splitDocument(html, content) {
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
+  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified };
 }
 
 export function buildSearchIndex(pages) {
@@ -140,11 +158,11 @@ export async function exportSite() {
     const html = await readFile(path.join(dist, name), 'utf8');
     const pagePath = name === 'index.html' ? '/' : `/${name.replace(/index\.html$/, '')}`;
     const faq = pagePath === '/' ? homeFaqItems : pagePath === '/faq/' ? faqItems : [];
-    const engineContent = {
+    const candidateContent = {
       ...(faq.length ? { faq } : {}),
       ...(pagePath === '/' ? { home_type: 'index' } : {}),
     };
-    const source = splitDocument(html, engineContent);
+    const { source, content: engineContent } = splitForExport(html, candidateContent);
     for (const tag of source.fontLinks) collectedFontLinks.add(tag);
     let image = source.image;
     try {
