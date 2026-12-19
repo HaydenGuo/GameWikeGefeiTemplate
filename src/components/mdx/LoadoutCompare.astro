@@ -1,0 +1,111 @@
+---
+interface Props {
+  id: string;
+  title: string;
+  loadouts: { id: string; name: string; gear: Record<string, string> }[];
+  labels?: { first?: string; second?: string; slot?: string; all?: string; missing?: string };
+}
+
+const { id, title, loadouts, labels } = Astro.props;
+const ui = {
+  first: labels?.first ?? 'First class', second: labels?.second ?? 'Second class',
+  slot: labels?.slot ?? 'Slot', all: labels?.all ?? 'Show all', missing: labels?.missing ?? 'Not listed',
+};
+const text = (s: unknown) => typeof s === 'string' && !!s.trim();
+const slug = (s: string) => text(s) && /^[a-zA-Z0-9][\w-]*$/.test(s);
+if (!slug(id) || !text(title) || !Object.values(ui).every(text) || !Array.isArray(loadouts) || loadouts.length < 2) {
+  throw new Error('LoadoutCompare: provide an anchor-safe id, title, non-empty labels and at least two loadouts');
+}
+const seen = new Set<string>();
+const slots = new Set<string>();
+for (const item of loadouts) {
+  if (!item || !slug(item.id) || seen.has(item.id) || !text(item.name) ||
+      !item.gear || typeof item.gear !== 'object' || Array.isArray(item.gear) ||
+      !Object.keys(item.gear).length || !Object.entries(item.gear).every(([k,v]) => text(k) && text(v))) {
+    throw new Error(`LoadoutCompare ${id}: invalid or duplicate loadout at index ${seen.size}`);
+  }
+  seen.add(item.id);
+  Object.keys(item.gear).forEach((key) => slots.add(key));
+}
+const rows = Array.from(slots, (slot) => ({
+  slot, cells: loadouts.map(({ gear }) => Object.hasOwn(gear, slot) ? gear[slot] : ui.missing),
+}));
+---
+
+<section id={id} data-loadout-compare aria-label={title} class="compare not-prose my-6 rounded-xl border border-border bg-background p-4 text-foreground">
+  <h2 class="text-xl font-bold">{title}</h2>
+  <div data-controls hidden>
+    <div class="choices">
+      {[ui.first, ui.second].map((label, index) => (
+        <label>{label}
+          <select class="border border-border bg-background text-foreground">
+            {loadouts.map((item, i) => <option value={item.id} selected={i === index}>{item.name}</option>)}
+          </select>
+        </label>
+      ))}
+      <button type="button" class="border border-border">{ui.all}</button>
+    </div>
+  </div>
+  <div class="matrix rounded-lg border border-border" role="region" tabindex="0" aria-label={title}>
+    <table>
+      <caption class="sr-only">{title}</caption>
+      <thead><tr><th scope="col">{ui.slot}</th>{loadouts.map(({ name }) => <th scope="col">{name}</th>)}</tr></thead>
+      <tbody>
+        {rows.map(({ slot, cells }) => (
+          <tr><th scope="row">{slot}</th>{cells.map((cell) => <td>{cell}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <script is:inline>
+    (() => {
+      const root = document.currentScript.closest('[data-loadout-compare]');
+      const controls = root.querySelector('[data-controls]');
+      const choices = Array.from(controls.querySelectorAll('select'));
+      const reset = controls.querySelector('button');
+      const rows = Array.from(root.querySelectorAll('tr'), row => Array.from(row.cells).slice(1));
+      function display(all) {
+        const pair = choices.map(select => select.selectedIndex);
+
+        rows.forEach(cells => {
+          cells.forEach(cell => { cell.hidden = true; });
+          const visible = all ? cells : pair.map(index => cells[index]);
+          visible.forEach(cell => {
+            cell.hidden = false;
+            cell.parentElement.append(cell);
+          });
+        });
+        reset.setAttribute('aria-pressed', String(all));
+      }
+      choices.forEach((select, i) => select.addEventListener('change', () => {
+        if (choices[0].value === choices[1].value) choices[1 - i].selectedIndex = select.selectedIndex === 0 ? 1 : 0;
+        display(false);
+      }));
+      reset.addEventListener('click', () => display(reset.getAttribute('aria-pressed') !== 'true'));
+      choices[0].selectedIndex = 0;
+      choices[1].selectedIndex = 1;
+      display(false);
+      controls.hidden = false;
+    })();
+  </script>
+</section>
+
+<style>
+  .compare { min-width: 0; scroll-margin-top: 6rem; overflow-wrap: anywhere; }
+  .choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) auto; align-items: end; gap: .75rem; margin-top: 1rem; font-size: .875rem; font-weight: 600; }
+  select, button { display: block; width: 100%; min-height: 2.75rem; padding: .5rem; margin-top: .25rem; border-radius: var(--radius); font-size: 1rem; }
+  button:hover, button[aria-pressed=true] { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+  .matrix { overflow-x: auto; margin-top: 1rem; }
+  table { width: 100%; border-spacing: 0; border-collapse: separate; font-size: .925rem; }
+  th, td { min-width: 8rem; padding: .8rem; text-align: start; vertical-align: top; }
+  thead { background: var(--surface-table-header); }
+  tbody :is(th, td) { border-top: 1px solid hsl(var(--border)); }
+  tr > th:first-child { position: sticky; inset-inline-start: 0; min-width: 5rem; width: 23%; background: hsl(var(--background)); border-inline-end: 1px solid hsl(var(--border)); }
+  tbody tr:nth-child(even), tbody tr:hover { background: hsl(var(--muted) / .45); }
+  .compare [hidden] { display: none; }
+  @media (max-width: 36rem) {
+    .choices { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .375rem; }
+    button { grid-column: 1 / -1; }
+    th, td { min-width: 6rem; padding: .625rem .425rem; }
+  }
+</style>
