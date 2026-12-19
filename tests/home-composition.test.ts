@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { parseComposition, resolveShelves, selectArticles, shelfIds, type Feed } from '../src/lib/home-composition';
 import { briefToAnswers } from '../scripts/lib/site-brief';
@@ -53,4 +54,10 @@ test('preserve section anchors without colliding with heading IDs', () => {
   const second = shelfIds('new-heading');
   expect(second.section).toBe('shelf-new-heading');
   expect(new Set([first.section, first.heading, second.section, second.heading]).size).toBe(4);
+});
+
+test('legacy and composed recent links browse all updates, not one category', () => {
+  const source = readFileSync(new URL('../src/components/home/HomePage.astro', import.meta.url), 'utf8');
+  expect(source).toMatch(/href=\{recentPath\(locale\)\}[^>]*data-home-slot="recent_updates_browse_all"/);
+  expect(source).toContain("block.type === 'category' ? listPath(block.category!, locale) : recentPath(locale)");
 });

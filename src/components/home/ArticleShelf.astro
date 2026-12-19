@@ -22,7 +22,7 @@ const ids = shelfIds(feed.id);
         <li><a class:list={['transition-shadow', { 'hover:shadow-lg': ['grid','list','feature'].includes(feed.layout), 'overlay': feed.layout === 'feature' && i === 0 }]} href={entry.href} data-home-slot={feed.type === 'recent' ? 'recent_update' : feed.type} data-home-item={entry.title} data-shelf={feed.id}>
           {feed.layout === 'timeline' ? <time datetime={new Date(entry.updated).toISOString()}>{format.format(entry.updated)}</time> :
            feed.layout === 'compact' ? <b aria-hidden="true">{String(i+1).padStart(2,'0')}</b> :
-           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt="" class="shelf-art aspect-video w-full" /> :
+           entry.cover ? <ArticleCover src={entry.cover} title={entry.title} alt={entry.title} class="shelf-art aspect-video w-full" /> :
            <span class="number-art" aria-hidden="true">{String(i+1).padStart(2,'0')}</span>}
           {feed.layout === 'feature' && i === 0 && <span aria-hidden="true" class="veil"></span>}
           <div class="copy">

@@ -84,9 +84,11 @@ const heroSectionStyle = [
   `--hero-backdrop-image: url('${heroBackdropImage.src}')`,
   ...(hero.scene?.enabled ? [`--hero-scene-image: url('${hero.scene.image}')`] : []),
 ].join('; ');
+const primaryContent = NAVIGATION_CONFIG
+  .filter((item) => item.isContentType && item.showInPrimaryNavigation !== false)[0];
 const primaryCtaHref = hero.ctaPrimaryHref
   ? (/^https?:\/\//i.test(hero.ctaPrimaryHref) ? hero.ctaPrimaryHref : localizePath(hero.ctaPrimaryHref, locale))
-  : listPath(NAVIGATION_CONFIG[0]?.key ?? 'guides', locale);
+  : primaryContent ? listPath(primaryContent.key, locale) : recentPath(locale);
 const primaryCtaIsExternal = /^https?:\/\//i.test(primaryCtaHref);
 const secondaryCtaHref = hero.ctaSecondaryHref ?? site.social.official;
 const secondaryCtaIsExternal = /^https?:\/\//i.test(secondaryCtaHref);
