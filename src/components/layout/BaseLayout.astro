@@ -22,6 +22,10 @@ import fieldStyle from '../../styles/field.css?raw';
 import tacticalStyle from '../../styles/tactical.css?raw';
 const designStyle = design === 'field' ? fieldStyle : design === 'tactical' ? tacticalStyle : '';
 import '../../styles/theme-tokens.css';
+import paletteConfig from '~/config/palette.json';
+import { parsePalette, paletteCss } from '~/lib/palette';
+const palette = parsePalette(paletteConfig.palette);
+const paletteStyle = paletteCss(palette);
 import { site, siteUrl } from '~/config/site';
 import { artTypographyStyle } from '~/config/art-typography';
 import { defaultLocale, locales, OG_LOCALE_MAP, type Locale } from '~/i18n/routing';
@@ -147,7 +151,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
 ---
 
 <!doctype html>
-<html lang={mainLocale} class="scroll-smooth" data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
+<html lang={mainLocale} class="scroll-smooth" data-palette={palette} data-game-art-style={identity?.lettering ?? artTypographyStyle} data-wiki-design={design === 'classic' ? undefined : design}>
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -319,6 +323,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
       })();
     </script>
     {designStyle && <style is:inline set:html={designStyle} />}
+    <style is:inline set:html={paletteStyle} />
   </head>
   <body class="min-h-screen text-foreground antialiased">
     <slot />
