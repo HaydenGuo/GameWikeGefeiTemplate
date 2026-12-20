@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { splitDocument, splitForExport } from '../export.mjs';
+import { buildSearchIndex, extractMetaContent, splitDocument, splitForExport } from '../export.mjs';
 import { importProject } from '../lib/import.mjs';
 import { McpClient } from '../lib/mcp.mjs';
 import { loadProject, renderPage, sha256 } from '../lib/project.mjs';
@@ -231,4 +231,29 @@ test('splitDocument hoists FAQPage mainEntity items into doc.faq while stripping
   const { source, content } = splitForExport(html, { faq: doc.faq });
   assert.ok(!source.presentationHead.includes('"@type":"FAQPage"'));
   assert.deepEqual(content.faq, doc.faq);
+});
+
+test('extractMetaContent is attribute-order independent and buildSearchIndex scopes excerpt to <main> with locale', () => {
+  const html = `<!DOCTYPE html><html lang="ja"><head>
+    <title>Reversed Meta</title>
+    <meta content="Reversed description with 'quotes'." name="description" />
+    <meta content="article" property="og:type" />
+  </head><body><header><nav>Global Navigation Links Skip To Content</nav></header><main><h1>Main Heading</h1><p>Focused main body answer.</p></main></body></html>`;
+  const doc = splitDocument(html);
+  assert.equal(doc.description, "Reversed description with 'quotes'.");
+  assert.equal(doc.article, true);
+  assert.equal(extractMetaContent('<meta content="max-image-preview:large" name="robots">', 'robots'), 'max-image-preview:large');
+
+  const idx = buildSearchIndex([{
+    path: '/ja/guides/test/',
+    title: 'Reversed Meta',
+    description: doc.description,
+    kind: 'post',
+    noindex: false,
+    content: { html: doc.body, html_attributes: doc.htmlAttributes },
+  }]);
+  assert.equal(idx.length, 1);
+  assert.equal(idx[0].locale, 'ja');
+  assert.ok(!idx[0].excerpt.includes('Global Navigation Links'));
+  assert.ok(idx[0].excerpt.includes('Main Heading Focused main body answer.'));
 });

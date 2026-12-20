@@ -356,7 +356,8 @@ async function main() {
         return deployWranglerAssets(written.output);
       };
     const result = await shipProject(project, client, values.site, {
-      apply: values.apply,
+      apply: Boolean(values.apply || values.write),
+      status: values.status,
       create: values.create,
       migrate: values.migrate,
       newSiteConfirmed: values['new-site-confirmed'],

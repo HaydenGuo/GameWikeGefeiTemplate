@@ -44,6 +44,7 @@ function mergeRedirects(baseList, customList) {
 export async function shipProject(project, client, site, options = {}) {
   const {
     apply = false,
+    status,
     create = false,
     migrate = false,
     newSiteConfirmed = false,
@@ -97,7 +98,8 @@ export async function shipProject(project, client, site, options = {}) {
   const siteId = remote?.id || remote?.site_id || site;
   const imported = await importProject(project, client, siteId, {
     write: Boolean(apply),
-    status: apply ? 'ready' : undefined,
+    status: apply ? status : undefined,
+    defaultStatus: apply ? 'ready' : 'draft',
     concurrency,
     fast,
     pureEngine,

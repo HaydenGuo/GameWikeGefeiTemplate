@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 let cachedEsbuildTransform = null;
@@ -91,6 +92,45 @@ export function decodeText(value = '') {
   });
 }
 
+export function extractMetaContent(htmlFragment = '', targetName = '') {
+  const escaped = String(targetName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const keyRe = new RegExp(`(?:^|\\s)(?:name|property)\\s*=\\s*(["'])${escaped}\\1(?=\\s|\\/?>)`, 'i');
+  for (const tagMatch of String(htmlFragment).matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = tagMatch[0];
+    if (!keyRe.test(tag)) continue;
+    const contentMatch = /(?:^|\s)content\s*=\s*(["'])([\s\S]*?)\1(?=\s|\/?>$)/i.exec(tag)
+      || /(?:^|\s)content\s*=\s*(["'])([\s\S]*?)\1(?=\s|\/?)/i.exec(tag);
+    if (contentMatch) return decodeText(contentMatch[2]);
+  }
+  return '';
+}
+
+async function resolveTemplateOrigin(rootDir) {
+  try {
+    const raw = JSON.parse(await readFile(path.join(rootDir, '.template-origin.json'), 'utf8'));
+    const sourceTemplate = String(raw?.source_template || raw?.repository || '').trim();
+    const sourceCommit = String(raw?.source_commit || raw?.commit || '').trim();
+    if (sourceTemplate || sourceCommit) {
+      return {
+        source_template: sourceTemplate || 'HaydenGuo/GameWikeGefeiTemplate',
+        source_commit: sourceCommit || 'unknown',
+      };
+    }
+  } catch { /* fall back to git HEAD */ }
+  let commit = 'unknown';
+  try {
+    commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim() || 'unknown';
+  } catch { /* non-git directory */ }
+  return {
+    source_template: 'HaydenGuo/GameWikeGefeiTemplate',
+    source_commit: commit,
+  };
+}
+
 function extractFaqItems(value, out) {
   if (Array.isArray(value)) {
     for (const node of value) extractFaqItems(node, out);
@@ -172,10 +212,7 @@ export function splitDocument(html, content) {
   const body = /<body([^>]*)>([\s\S]*?)<\/body>/i.exec(html);
   const htmlAttributes = /<html([^>]*)>/i.exec(html)?.[1];
   if (head === undefined || !body || htmlAttributes === undefined) throw new Error('Source document needs html, head and body');
-  const metadata = (name) => {
-    const match = new RegExp(`<meta\\s+(?:name|property)=(["'])${name}\\1\\s+content=(["'])([\\s\\S]*?)\\2`, 'i').exec(head);
-    return decodeText(match?.[3] || '');
-  };
+  const metadata = (name) => extractMetaContent(head, name);
   const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1]);
   // Preserve style nodes, stylesheet order, preload links, executable scripts,
   // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
@@ -212,17 +249,23 @@ export function buildSearchIndex(pages) {
   return pages
     .filter((page) => !page.noindex)
     .map((page) => {
+      const rawHtml = String(page.content?.html || '');
+      const mainMatch = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(rawHtml);
+      const excerptSource = mainMatch ? mainMatch[1] : rawHtml;
       const plain = decodeText(
-        String(page.content?.html || '')
+        excerptSource
           .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
           .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<(?:nav|aside|footer)\b[^>]*>[\s\S]*?<\/(?:nav|aside|footer)>/gi, ' ')
           .replace(/<[^>]+>/g, ' '),
       ).replace(/\s+/g, ' ').trim();
+      const locale = /\blang\s*=\s*["']([^"']+)["']/i.exec(page.content?.html_attributes || '')?.[1]?.trim() || '';
       return {
         url: page.path,
         title: page.title || page.path,
         description: page.description || '',
         kind: page.kind,
+        ...(locale ? { locale } : {}),
         excerpt: plain.slice(0, 200),
       };
     });
@@ -328,14 +371,23 @@ export async function exportSite() {
   }
   const home = pages.find((page) => page.path === '/');
   if (!home || !notFound) throw new Error('The source build needs homepage and 404');
-  const siteName = /<meta property="og:site_name" content="([^"]*)"/i.exec(await readFile(path.join(dist, 'index.html'), 'utf8'))?.[1];
+  const indexHtml = await readFile(path.join(dist, 'index.html'), 'utf8');
+  const siteName = extractMetaContent(indexHtml, 'og:site_name');
+  const homeRobots = extractMetaContent(indexHtml, 'robots');
+  const hasLargeImagePreview = /\bmax-image-preview\s*:\s*large\b/i.test(homeRobots);
+  const originMeta = await resolveTemplateOrigin(root);
   const site = {
-    name: decodeText(siteName) || home.title, locale: /lang="([^"]*)"/.exec(home.content.html_attributes)?.[1] || 'en',
+    name: siteName || home.title, locale: /lang="([^"]*)"/.exec(home.content.html_attributes)?.[1] || 'en',
     type: 'Game wiki and guides', brief: llmsBrief || home.description,
-    settings: { trailing_slash: true, data: {
-      source_template: 'HaydenGuo/GameWikiSoleTemplate', source_commit: '87b18c91c3ae5948f24e787890976cf69c45cd4d',
-      migration_fallback: { html: notFound.content.html, html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
-    } },
+    settings: {
+      trailing_slash: true,
+      ...(hasLargeImagePreview ? { head_html: '<meta name="robots" content="max-image-preview:large">' } : {}),
+      data: {
+        source_template: originMeta.source_template,
+        source_commit: originMeta.source_commit,
+        migration_fallback: { html: notFound.content.html, html_attributes: notFound.content.html_attributes, body_attributes: notFound.content.body_attributes, source_head: notFound.content.source_head, document_tail: notFound.content.document_tail },
+      },
+    },
   };
   const field = (name) => `{{#if content.${name}}}{{{ content.${name} }}}{{else}}{{{ site.data.migration_fallback.${name} }}}{{/if}}`;
   const abHead = '{{#if content.ab_css}}<style data-gf-ab-css>{{{ content.ab_css }}}</style>{{/if}}';

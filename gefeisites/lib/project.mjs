@@ -231,12 +231,21 @@ function isSelectorUsed(selector, usedTokens) {
   return true;
 }
 
-function pruneCssBlock(cssText, usedTokens, seenRules = new Set()) {
+export function pruneCssBlock(cssText, usedTokens = null) {
   const rawBlocks = [];
+  const seenAt = new Set();
+  const rulePositions = new Map();
+  const placeBlock = (sig, text) => {
+    if (rulePositions.has(sig)) {
+      rawBlocks[rulePositions.get(sig)] = null;
+    }
+    rulePositions.set(sig, rawBlocks.length);
+    rawBlocks.push(text);
+  };
   for (const item of splitTopLevelCss(cssText)) {
     if (item.type === 'at') {
-      if (!seenRules.has(item.raw)) {
-        seenRules.add(item.raw);
+      if (!seenAt.has(item.raw)) {
+        seenAt.add(item.raw);
         rawBlocks.push(item.raw);
       }
       continue;
@@ -244,44 +253,92 @@ function pruneCssBlock(cssText, usedTokens, seenRules = new Set()) {
     const { prelude, body } = item;
     if (/^@(?:keyframes|-webkit-keyframes|font-face|property)\b/i.test(prelude)) {
       const normalized = `${prelude} {\n  ${body.trim()}\n}`;
-      if (!seenRules.has(normalized)) {
-        seenRules.add(normalized);
-        rawBlocks.push(normalized);
-      }
+      placeBlock(normalized, normalized);
     } else if (/^@(?:media|supports|layer|container)\b/i.test(prelude)) {
-      const inner = pruneCssBlock(body, usedTokens, new Set());
+      const inner = pruneCssBlock(body, usedTokens);
       if (inner.trim()) {
         const normalized = `${prelude} {\n${inner}\n}`;
-        if (!seenRules.has(normalized)) {
-          seenRules.add(normalized);
-          rawBlocks.push(normalized);
-        }
+        placeBlock(normalized, normalized);
       }
     } else {
-      const keptSelectors = splitSelectors(prelude).filter((sel) => isSelectorUsed(sel, usedTokens));
+      const selectors = splitSelectors(prelude);
+      const keptSelectors = usedTokens ? selectors.filter((sel) => isSelectorUsed(sel, usedTokens)) : selectors;
       if (keptSelectors.length > 0) {
         const selectorKey = keptSelectors.join(', ');
         const normalizedBody = body.trim();
         const sig = `${selectorKey}::${normalizedBody}`;
-        if (!seenRules.has(sig)) {
-          seenRules.add(sig);
-          rawBlocks.push(`${selectorKey} {\n  ${normalizedBody}\n}`);
-        }
+        placeBlock(sig, `${selectorKey} {\n  ${normalizedBody}\n}`);
       }
     }
   }
-  return rawBlocks.join('\n');
+  return rawBlocks.filter(Boolean).join('\n');
+}
+
+function fnv1a32(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+export function buildThemeSketch(theme = {}, k = 4, sketchSize = 256) {
+  const htmlParts = [];
+  const cssParts = [];
+  for (const [name, content] of Object.entries(theme || {})) {
+    if (typeof content !== 'string') continue;
+    if (name.endsWith('.css')) cssParts.push(content);
+    else if (name.endsWith('.html')) htmlParts.push(content);
+  }
+  const tokens = [];
+  for (const m of htmlParts.join('\n').toLowerCase().matchAll(/<\/?[a-z0-9-]+|\bclass\s*=\s*["']([^"']+)["']/g)) {
+    if (m[1]) tokens.push(...m[1].split(/\s+/).filter(Boolean));
+    else tokens.push(m[0]);
+  }
+  for (const m of stripCssComments(cssParts.join('\n')).toLowerCase().matchAll(/[.#]?[a-z_][a-z0-9_-]*|--[a-z0-9_-]+/g)) {
+    tokens.push(m[0]);
+  }
+  const hashes = new Set();
+  if (tokens.length < k) {
+    if (tokens.length) hashes.add(fnv1a32(tokens.join(' ')));
+  } else {
+    for (let i = 0; i <= tokens.length - k; i++) {
+      hashes.add(fnv1a32(`${tokens[i]} ${tokens[i + 1]} ${tokens[i + 2]} ${tokens[i + 3]}`));
+    }
+  }
+  return [...hashes].sort((a, b) => a - b).slice(0, sketchSize);
+}
+
+export function computeThemeSimilarity(themeA, themeB) {
+  const a = buildThemeSketch(themeA);
+  const b = buildThemeSketch(themeB);
+  if (!a.length && !b.length) return 1;
+  if (!a.length || !b.length) return 0;
+  const limit = Math.min(256, Math.max(a.length, b.length));
+  const smallest = [...new Set([...a, ...b])].sort((x, y) => x - y).slice(0, limit);
+  const setA = new Set(a);
+  const setB = new Set(b);
+  let shared = 0;
+  for (const h of smallest) {
+    if (setA.has(h) && setB.has(h)) shared++;
+  }
+  return smallest.length ? shared / smallest.length : 0;
 }
 
 export async function collectPureEngineResources(project, distDir = path.join(projectRoot, 'dist')) {
   const MAX_ASSET_BYTES = 5 * 1024 * 1024;
   const stylesheetHrefs = [];
   const stylesheetSet = new Set();
+  const loadedStylesheets = [];
   const scriptHrefs = [];
   const scriptSet = new Set();
   const inlinedScripts = {};
   const imagePaths = new Set();
   const unsupportedAssets = new Set();
+  const missingAssets = new Set();
+  const siteStyleBuckets = { design: [], palette: [], modules: [] };
+  const siteStyleSeen = { design: new Set(), palette: new Set(), modules: new Set() };
   const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
   const usedTokens = new Set([
     'dark', 'black', 'broken', 'copied', 'active', 'open', 'is-open',
@@ -343,6 +400,15 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
         stylesheetHrefs.push(href);
       }
     }
+    for (const styleMatch of head.matchAll(/<style\b[^>]*\bdata-site-style=["'](design|palette|modules)["'][^>]*>([\s\S]*?)<\/style>/gi)) {
+      const bucket = styleMatch[1].toLowerCase();
+      const cssBody = styleMatch[2].trim();
+      if (cssBody && siteStyleBuckets[bucket] && !siteStyleSeen[bucket].has(cssBody)) {
+        siteStyleSeen[bucket].add(cssBody);
+        siteStyleBuckets[bucket].push(cssBody);
+        scanAssets(cssBody);
+      }
+    }
     scanText(page.content?.html_attributes);
     scanText(page.content?.body_attributes);
     scanText(head);
@@ -368,6 +434,7 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
       }
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      missingAssets.add(href);
     }
   }
 
@@ -376,14 +443,23 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     const cssPath = path.resolve(distDir, `.${href}`);
     try {
       const css = await readFile(cssPath, 'utf8');
+      loadedStylesheets.push(href);
       cssChunks.push(`/* ${href} */\n${css}`);
       scanAssets(css);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      missingAssets.add(href);
     }
   }
 
   const prunedCss = pruneCssBlock(stripCssComments(cssChunks.join('\n')), usedTokens);
+  const hoistedSiteCss = ['design', 'palette', 'modules']
+    .map((bucket) => (siteStyleBuckets[bucket].length
+      ? pruneCssBlock(stripCssComments(siteStyleBuckets[bucket].join('\n')), null)
+      : ''))
+    .filter(Boolean)
+    .join('\n');
+  const combinedCss = [prunedCss, hoistedSiteCss].filter(Boolean).join('\n');
 
   const existingPaths = new Set((project.assets || []).map((asset) => asset.path));
   const imageAssets = [];
@@ -406,15 +482,18 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
       }
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+      missingAssets.add(assetPath);
     }
   }
 
   return {
-    styleCss: prunedCss,
-    strippedStylesheets: stylesheetHrefs,
+    styleCss: combinedCss,
+    strippedStylesheets: loadedStylesheets,
+    hoistSiteStyles: Boolean(hoistedSiteCss),
     inlinedScripts,
     imageAssets,
     unsupportedAssets: [...unsupportedAssets].sort(),
+    missingAssets: [...missingAssets].sort(),
   };
 }
 

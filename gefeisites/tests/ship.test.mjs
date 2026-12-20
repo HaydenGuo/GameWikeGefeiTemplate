@@ -139,3 +139,46 @@ test('shipProject creates missing site, runs deploy once, skips unchanged worker
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('shipProject preserves existing draft status on incremental ship unless explicit status is passed', async () => {
+  const engine = await mockShipEngine();
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-ship-status-'));
+  const stateDir = path.join(temp, 'state');
+  try {
+    const base = await loadProject();
+    const p1 = structuredClone(base.pages[0]);
+    const p2 = structuredClone(base.pages[1]);
+    const mini = { ...base, pages: [p1], searchIndex: [] };
+
+    await shipProject(mini, engine.client, 'ship.example', {
+      apply: true,
+      create: true,
+      stateDirectory: stateDir,
+    });
+    const firstUpsert = engine.calls.find((c) => c.name === 'page_upsert' && c.args.path === p1.path);
+    assert.equal(firstUpsert.args.status, 'ready');
+
+    // Simulate owner turning p1 back to draft remotely, while adding new p2 locally.
+    await engine.client.call('page_upsert', { ...firstUpsert.args, status: 'draft', base_updated_at: 100 });
+    const expanded = {
+      ...base,
+      pages: [
+        { ...p1, description: p1.description + ' Edited locally', source: { ...p1.source, document_sha256: 'changed-1' } },
+        p2,
+      ],
+      searchIndex: [],
+    };
+    await shipProject(expanded, engine.client, 'ship.example', {
+      apply: true,
+      stateDirectory: stateDir,
+    });
+    const upserts = engine.calls.filter((c) => c.name === 'page_upsert');
+    const latestP1 = [...upserts].reverse().find((c) => c.args.path === p1.path);
+    const latestP2 = [...upserts].reverse().find((c) => c.args.path === p2.path);
+    assert.equal(latestP1.args.status, 'draft');
+    assert.equal(latestP2.args.status, 'ready');
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});

@@ -28,10 +28,16 @@ function normalizePagePath(value = '') {
   return raw.replace(/\/+$/, '');
 }
 
+const COMPILER_OPTIONAL_CONTENT_KEYS = ['faq', 'home_type'];
+
 function matchesPage(current, desired) {
   return current && Object.entries(desired).every(([key, value]) => {
     if (key === 'content') {
-      return Object.entries(value).every(([field, expected]) => isDeepStrictEqual(current.content?.[field], expected));
+      const fieldsMatch = Object.entries(value).every(([field, expected]) => isDeepStrictEqual(current.content?.[field], expected));
+      if (!fieldsMatch) return false;
+      return COMPILER_OPTIONAL_CONTENT_KEYS.every((optKey) =>
+        Object.prototype.hasOwnProperty.call(value, optKey) || current.content?.[optKey] === undefined,
+      );
     }
     if (key === 'path') {
       return normalizePagePath(current.path) === normalizePagePath(value);
@@ -93,6 +99,29 @@ function stripStylesheets(htmlHead = '', hrefs = []) {
   return result;
 }
 
+function stripHoistedSiteStyles(htmlHead = '', hoist = false) {
+  if (!hoist) return String(htmlHead);
+  return String(htmlHead).replace(/<style\b[^>]*\bdata-site-style=["'](?:design|palette|modules)["'][^>]*>[\s\S]*?<\/style>/gi, '');
+}
+
+function ensurePureEngineHtmlAttr(attrs = '') {
+  const raw = String(attrs || '');
+  if (/\bdata-pure-engine\b/i.test(raw)) return raw;
+  return `${raw} data-pure-engine="1"`;
+}
+
+function mergeHeadHtml(existingHead = '', templateHead = '') {
+  const current = String(existingHead || '').trim();
+  const desired = String(templateHead || '').trim();
+  if (!desired) return existingHead;
+  if (!current) return desired;
+  if (current.includes(desired)) return existingHead;
+  if (/max-image-preview\s*:\s*large/i.test(desired) && /max-image-preview\s*:\s*large/i.test(current)) {
+    return existingHead;
+  }
+  return `${current}\n${desired}`;
+}
+
 function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
   let result = String(html);
   for (const [href, code] of Object.entries(inlinedScripts)) {
@@ -109,6 +138,7 @@ function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
 }
 
 const CHUNK_LOADER_SCRIPT = `<script>(function(){var el=document.querySelector('[data-gf-chunks]');if(!el)return;var m=location.pathname.match(/^(\\/_preview\\/[^/]+)/);var pfx=m?m[1]:'';var urls=el.getAttribute('data-gf-chunks').split(',').filter(Boolean).map(function(u){return pfx+u;});Promise.all(urls.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});})).then(function(parts){var h=parts.map(function(p){return p.html||'';}).join('');if(pfx)h=h.replace(/([\"'])(\\/_a\\/)/g,'$1'+pfx+'$2');el.outerHTML=h;(window.__gfRunAfterChunks||[]).forEach(function(fn){try{fn();}catch(e){console.error(e);}});}).catch(function(e){console.error(e);el.textContent='Failed to load page sections.';});})();</script>`;
+const MAX_D1_CONTENT_BYTES = 460_000;
 
 function sliceUtf8Chunks(str, maxBytes = 160_000) {
   const chunks = [];
@@ -124,15 +154,15 @@ function sliceUtf8Chunks(str, maxBytes = 160_000) {
   return chunks;
 }
 
-function findChunkBoundaries(html = '') {
+function findChunkBoundaries(html = '', keepBudget = 240_000) {
   const mainMatch = /<main\b[^>]*>/i.exec(html);
   const searchFrom = mainMatch ? mainMatch.index + mainMatch[0].length : 0;
-  const keepBudget = 240_000;
   let extractStart = -1;
+  const targetOffset = Math.min(html.length, searchFrom + Math.min(keepBudget, Math.floor(html.length * 0.25)));
   // Prefer a top-level closing tag boundary after keeping an initial readable slice.
-  for (const tag of ['</section>', '</details>', '</article>', '</div>']) {
-    const idx = html.indexOf(tag, Math.min(html.length, searchFrom + Math.min(keepBudget, Math.floor(html.length * 0.25))));
-    if (idx > searchFrom) {
+  for (const tag of ['</section>', '</details>', '</article>', '</div>', '</p>']) {
+    const idx = html.indexOf(tag, targetOffset);
+    if (idx >= searchFrom) {
       extractStart = idx + tag.length;
       break;
     }
@@ -147,51 +177,94 @@ function findChunkBoundaries(html = '') {
       extractEnd = idx;
     }
   }
-  if (extractEnd - extractStart < 40_000) return null;
+  if (extractEnd - extractStart < 20_000) return null;
   return { extractStart, extractEnd };
 }
 
-async function offloadOversizedHtml(pagePath, pageData, client, site) {
+export async function offloadOversizedHtml(pagePath, pageData, client, site, chunkedCollector = null) {
   const html = pageData.content?.html;
-  if (!html || Buffer.byteLength(JSON.stringify(pageData.content), 'utf8') <= 460_000) {
+  const initialBytes = html ? Buffer.byteLength(JSON.stringify(pageData.content), 'utf8') : 0;
+  if (!html || initialBytes <= MAX_D1_CONTENT_BYTES) {
     return pageData;
   }
-  const bounds = findChunkBoundaries(html);
-  if (!bounds) return pageData;
-  const { extractStart, extractEnd } = bounds;
-  const slugPrefix = (pagePath || 'page').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'home';
-  const extracted = html.slice(extractStart, extractEnd);
-  const slices = sliceUtf8Chunks(extracted, 160_000);
-  const chunkUrls = [];
-  for (let i = 0; i < slices.length; i++) {
-    const key = `${slugPrefix}-${i + 1}`;
+  const pageId = sha256(normalizePagePath(pagePath)).slice(0, 12);
+  let chosen = null;
+  for (const budget of [240_000, 120_000, 48_000, 8_000]) {
+    const bounds = findChunkBoundaries(html, budget);
+    if (!bounds) continue;
+    const { extractStart, extractEnd } = bounds;
+    const extracted = html.slice(extractStart, extractEnd);
+    const slices = sliceUtf8Chunks(extracted, 160_000);
+    const items = slices.map((slice, idx) => {
+      const sliceId = sha256(slice).slice(0, 12);
+      const key = `c-${pageId}-${sliceId}-${idx + 1}`;
+      return { key, slice };
+    });
+    const chunkUrls = items.map((item) => `/_d/page-chunks/${item.key}`);
+    let nextHtml = html.slice(0, extractStart)
+      + `<div data-gf-chunks="${chunkUrls.join(',')}" class="my-6 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">Loading remaining page sections…</div>`
+      + html.slice(extractEnd);
+    nextHtml = nextHtml.replace(
+      /<script data-gf-deferred-script>([\s\S]*?)<\/script>/g,
+      (_, code) => `<script>window.__gfRunAfterChunks=window.__gfRunAfterChunks||[];window.__gfRunAfterChunks.push(function(){${code}});</script>`,
+    );
+    nextHtml += CHUNK_LOADER_SCRIPT;
+    const nextContent = {
+      ...pageData.content,
+      html: nextHtml,
+    };
+    const nextBytes = Buffer.byteLength(JSON.stringify(nextContent), 'utf8');
+    if (nextBytes <= MAX_D1_CONTENT_BYTES) {
+      chosen = { items, nextContent, nextBytes };
+      break;
+    }
+  }
+  if (!chosen) {
+    throw new Error(`Oversized page ${pagePath} (${initialBytes} bytes > ${MAX_D1_CONTENT_BYTES} D1 limit) could not be chunked below the row budget`);
+  }
+  for (const item of chosen.items) {
     await client.call('data_put', {
       site,
       collection: 'page-chunks',
-      items: [{ key, value: { html: slices[i] } }],
+      items: [{ key: item.key, value: { html: item.slice } }],
     });
-    chunkUrls.push(`/_d/page-chunks/${key}`);
   }
-  let nextHtml = html.slice(0, extractStart)
-    + `<div data-gf-chunks="${chunkUrls.join(',')}" class="my-6 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">Loading remaining page sections…</div>`
-    + html.slice(extractEnd);
-  nextHtml = nextHtml.replace(
-    /<script data-gf-deferred-script>([\s\S]*?)<\/script>/g,
-    (_, code) => `<script>window.__gfRunAfterChunks=window.__gfRunAfterChunks||[];window.__gfRunAfterChunks.push(function(){${code}});</script>`,
-  );
-  nextHtml += CHUNK_LOADER_SCRIPT;
+  if (Array.isArray(chunkedCollector)) {
+    chunkedCollector.push({ path: pagePath, chunks: chosen.items.length, bytesBefore: initialBytes, bytesAfter: chosen.nextBytes });
+  }
   return {
     ...pageData,
-    content: {
-      ...pageData.content,
-      html: nextHtml,
-    },
+    content: chosen.nextContent,
   };
+}
+
+function computePageSyncHash(page, { pureEngine = false, pureResources = null, effectiveAssets = [] } = {}) {
+  const docSha = page.source?.document_sha256;
+  if (!docSha) return null;
+  const serialized = JSON.stringify(page.content || {});
+  const parts = [docSha];
+  for (const asset of effectiveAssets) {
+    if (asset?.path && serialized.includes(asset.path)) {
+      parts.push(`asset:${asset.path}:${asset.sha256}`);
+    }
+  }
+  if (pureEngine && pureResources) {
+    parts.push('pure:v2');
+    if (pureResources.hoistSiteStyles) parts.push('hoist:1');
+    for (const href of pureResources.strippedStylesheets || []) {
+      if (serialized.includes(href)) parts.push(`css:${href}`);
+    }
+    for (const [href, code] of Object.entries(pureResources.inlinedScripts || {})) {
+      if (serialized.includes(href)) parts.push(`js:${href}:${sha256(code)}`);
+    }
+  }
+  return parts.length === 1 ? docSha : sha256(parts.join('|'));
 }
 
 export async function importProject(project, client, site, {
   write = false,
   status,
+  defaultStatus = 'draft',
   concurrency = 6,
   paths,
   fast = false,
@@ -202,6 +275,7 @@ export async function importProject(project, client, site, {
 } = {}) {
   const startedAt = Date.now();
   if (status !== undefined && !['draft', 'ready', 'off'].includes(status)) throw new Error('Import status must be draft, ready or off');
+  if (!['draft', 'ready', 'off'].includes(defaultStatus)) throw new Error('Import defaultStatus must be draft, ready or off');
   const pureResources = pureEngine ? await collectPureEngineResources(project, distDir) : null;
   const effectiveAssets = [...project.assets];
   if (pureResources) {
@@ -221,6 +295,12 @@ export async function importProject(project, client, site, {
     ...(mergedStyleCss ? { 'style.css': mergedStyleCss } : {}),
   };
   const selectedRawPages = selectPages(project.pages, paths);
+  const syncHashByPath = new Map(
+    selectedRawPages.map((page) => [
+      page.path,
+      computePageSyncHash(page, { pureEngine, pureResources, effectiveAssets }),
+    ]),
+  );
   const current = await client.call('get_site', { site });
   const remote = current.site || current;
   const siteId = remote.id;
@@ -252,26 +332,28 @@ export async function importProject(project, client, site, {
   if (fast && !paths && Boolean(state.pureEngine) === Boolean(pureEngine)) {
     candidatePages = selectedRawPages.filter((page) => {
       const hasRemote = Boolean(state.pages[page.path]);
-      const sameHash = Boolean(page.source?.document_sha256 && state.pageHashes[page.path] === page.source.document_sha256);
+      const expectedSyncHash = syncHashByPath.get(page.path);
+      const sameHash = Boolean(expectedSyncHash && state.pageHashes[page.path] === expectedSyncHash);
       const sameStatus = !status || state.pageStatuses[page.path] === status;
       return !(hasRemote && sameHash && sameStatus);
     });
     skippedFastPages = selectedRawPages.length - candidatePages.length;
   }
-  const hasPurePageTransforms = Boolean(
-    pureResources && (pureResources.strippedStylesheets?.length || Object.keys(pureResources.inlinedScripts || {}).length),
-  );
-  const targetPages = hasPurePageTransforms
+  const targetPages = pureEngine
     ? candidatePages.map((page) => ({
       ...page,
       content: {
         ...page.content,
+        html_attributes: ensurePureEngineHtmlAttr(page.content?.html_attributes),
         source_head: inlinePureEngineScripts(
-          stripStylesheets(page.content?.source_head, pureResources.strippedStylesheets),
-          pureResources.inlinedScripts,
+          stripHoistedSiteStyles(
+            stripStylesheets(page.content?.source_head, pureResources?.strippedStylesheets),
+            pureResources?.hoistSiteStyles,
+          ),
+          pureResources?.inlinedScripts,
         ),
-        html: inlinePureEngineScripts(page.content?.html, pureResources.inlinedScripts),
-        document_tail: inlinePureEngineScripts(page.content?.document_tail, pureResources.inlinedScripts),
+        html: inlinePureEngineScripts(page.content?.html, pureResources?.inlinedScripts),
+        document_tail: inlinePureEngineScripts(page.content?.document_tail, pureResources?.inlinedScripts),
       },
     }))
     : candidatePages;
@@ -384,23 +466,27 @@ export async function importProject(project, client, site, {
   }
 
   const settings = substitute(project.site.settings, mapping);
-  if (hasPurePageTransforms && settings?.data?.migration_fallback) {
+  if (pureEngine && settings?.data?.migration_fallback) {
     const fb = settings.data.migration_fallback;
     settings.data = {
       ...settings.data,
       migration_fallback: {
         ...fb,
+        ...(fb.html_attributes !== undefined ? { html_attributes: ensurePureEngineHtmlAttr(fb.html_attributes) } : {}),
         ...(fb.source_head !== undefined
           ? {
             source_head: inlinePureEngineScripts(
-              stripStylesheets(fb.source_head, pureResources.strippedStylesheets),
-              pureResources.inlinedScripts,
+              stripHoistedSiteStyles(
+                stripStylesheets(fb.source_head, pureResources?.strippedStylesheets),
+                pureResources?.hoistSiteStyles,
+              ),
+              pureResources?.inlinedScripts,
             ),
           }
           : {}),
-        ...(fb.html !== undefined ? { html: inlinePureEngineScripts(fb.html, pureResources.inlinedScripts) } : {}),
+        ...(fb.html !== undefined ? { html: inlinePureEngineScripts(fb.html, pureResources?.inlinedScripts) } : {}),
         ...(fb.document_tail !== undefined
-          ? { document_tail: inlinePureEngineScripts(fb.document_tail, pureResources.inlinedScripts) }
+          ? { document_tail: inlinePureEngineScripts(fb.document_tail, pureResources?.inlinedScripts) }
           : {}),
       },
     };
@@ -409,6 +495,9 @@ export async function importProject(project, client, site, {
   const latestSite = await client.call('get_site', { site });
   const latestSettings = (latestSite.site || latestSite).settings || {};
   settings.data = { ...latestSettings.data, ...settings.data };
+  if (settings.head_html) {
+    settings.head_html = mergeHeadHtml(latestSettings.head_html, settings.head_html);
+  }
   const siteUpdate = {
     site, name: project.site.name, locale: project.site.locale, type: project.site.type, brief: project.site.brief, settings,
   };
@@ -436,19 +525,28 @@ export async function importProject(project, client, site, {
   onProgress('Writing draft pages');
   let writtenPages = 0;
   let skippedPages = 0;
+  const chunkedPages = [];
   await mapPool(targetPages, concurrency, async (page) => {
     const substituted = substitute(page, mapping);
     const { source, ...rawPageData } = substituted;
-    const pageData = pureEngine ? await offloadOversizedHtml(page.path, rawPageData, client, site) : rawPageData;
+    const pageData = pureEngine ? await offloadOversizedHtml(page.path, rawPageData, client, site, chunkedPages) : rawPageData;
     const currentPage = remotePages[page.path];
-    // Content imports preserve the owner's readiness and scheduling decisions.
-    const content = { ...currentPage?.content, ...pageData.content };
-    const effectiveStatus = status || currentPage?.status || 'draft';
+    // Preserve remote-owned fields (e.g. A/B variants or owner-scheduled published date),
+    // while clearing compiler-owned optional fields (e.g. removed FAQ) when omitted locally.
+    const baseRemoteContent = { ...currentPage?.content };
+    for (const optKey of COMPILER_OPTIONAL_CONTENT_KEYS) {
+      if (!Object.prototype.hasOwnProperty.call(pageData.content || {}, optKey)) {
+        delete baseRemoteContent[optKey];
+      }
+    }
+    const content = { ...baseRemoteContent, ...pageData.content };
+    const effectiveStatus = status || currentPage?.status || defaultStatus;
     const args = { ...pageData, content, site, status: effectiveStatus, base_updated_at: pageVersions[page.path] };
     const samePage = matchesPage(currentPage, pageData);
+    const syncHash = syncHashByPath.get(page.path);
     if (samePage && (!status || status === currentPage.status)) {
       state.pages[page.path] = pageVersions[page.path];
-      if (source?.document_sha256) state.pageHashes[page.path] = source.document_sha256;
+      if (syncHash) state.pageHashes[page.path] = syncHash;
       state.pageStatuses[page.path] = effectiveStatus;
       skippedPages++;
       await saveState();
@@ -458,7 +556,7 @@ export async function importProject(project, client, site, {
     const latest = await client.call('page_read', { site, path: page.path });
     state.pages[page.path] = (latest.page || latest).updated_at;
     if (!Number.isFinite(state.pages[page.path])) throw new Error(`Page revision missing after writing ${page.path}`);
-    if (source?.document_sha256) state.pageHashes[page.path] = source.document_sha256;
+    if (syncHash) state.pageHashes[page.path] = syncHash;
     state.pageStatuses[page.path] = effectiveStatus;
     writtenPages++;
     await saveState();
@@ -489,8 +587,11 @@ export async function importProject(project, client, site, {
         enabled: true,
         uploadedImages: pureResources.imageAssets.length,
         styleCssBytes: Buffer.byteLength(pureResources.styleCss, 'utf8'),
+        hoistedSiteStyles: Boolean(pureResources.hoistSiteStyles),
         searchIndexCount: project.searchIndex?.length || 0,
         searchIndexUploaded,
+        chunkedPages,
+        missingAssets: pureResources.missingAssets || [],
         unsupportedAssets: pureResources.unsupportedAssets,
       },
     } : {}),
