@@ -8,18 +8,21 @@ import { McpClient } from '../lib/mcp.mjs';
 import { importProject, offloadOversizedHtml } from '../lib/import.mjs';
 import { loadProject, sha256 } from '../lib/project.mjs';
 
-async function mockEngine() {
+async function mockEngine({ hashedUploads = false } = {}) {
   const calls = [];
   const theme = {};
   const pages = {};
   const site = { id: 's_fixture', domain: 'fixture.example', settings: { data: { existing: true }, head_html: '<meta name="existing">' } };
   let clock = 100;
+  let uploadSeq = 0;
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     response.setHeader('Content-Type', 'application/json');
     if (request.url.startsWith('/upload')) {
-      response.end(JSON.stringify({ url: `/_a/${new URL(request.url, 'http://local').searchParams.get('name')}` })); return;
+      const name = new URL(request.url, 'http://local').searchParams.get('name');
+      const url = hashedUploads ? `/_a/u${++uploadSeq}-${name}` : `/_a/${name}`;
+      response.end(JSON.stringify({ url })); return;
     }
     const message = JSON.parse(body);
     if (message.method === 'notifications/initialized') { response.writeHead(202); response.end(); return; }
@@ -328,7 +331,7 @@ test('pureEngine mode bundles style.css, inlines self-contained astro scripts, f
 });
 
 test('pureEngine sets data-pure-engine, hoists data-site-style, clears deleted faq, invalidates fast cache on asset change, and uses immutable chunk keys', async () => {
-  const engine = await mockEngine();
+  const engine = await mockEngine({ hashedUploads: true });
   const temp = await mkdtemp(path.join(tmpdir(), 'gefei-contracts-'));
   const distDir = path.join(temp, 'dist');
   const stateDir = path.join(temp, 'state');
@@ -384,7 +387,9 @@ test('pureEngine sets data-pure-engine, hoists data-site-style, clears deleted f
       stateDirectory: stateDir,
     });
     assert.equal(fastAssetUpdate.stats.skippedFastPages, 0);
+    assert.equal(fastAssetUpdate.stats.uploadedAssets, 1);
     assert.equal(fastAssetUpdate.stats.writtenPages, 1);
+    assert.match(engine.pages['/'].content.html, /\/_a\/u\d+-hero\.webp/);
 
     // Oversized HTML uses immutable content-addressed chunk keys <= 64 chars matching KEY_RE.
     const chunkKeys = [];

@@ -158,9 +158,20 @@ test('shipProject preserves existing draft status on incremental ship unless exp
     const firstUpsert = engine.calls.find((c) => c.name === 'page_upsert' && c.args.path === p1.path);
     assert.equal(firstUpsert.args.status, 'ready');
 
-    // Simulate owner turning p1 back to draft remotely, while adding new p2 locally.
+    // Simulate owner turning p1 back to draft remotely, then adding new p2 locally.
     await engine.client.call('page_upsert', { ...firstUpsert.args, status: 'draft', base_updated_at: 100 });
-    const expanded = {
+    const withNewPage = {
+      ...base,
+      pages: [p1, p2],
+      searchIndex: [],
+    };
+    await shipProject(withNewPage, engine.client, 'ship.example', {
+      apply: true,
+      stateDirectory: stateDir,
+    });
+
+    // Now edit p1 locally -> incremental ship must update p1 content while preserving its draft status.
+    const edited = {
       ...base,
       pages: [
         { ...p1, description: p1.description + ' Edited locally', source: { ...p1.source, document_sha256: 'changed-1' } },
@@ -168,7 +179,7 @@ test('shipProject preserves existing draft status on incremental ship unless exp
       ],
       searchIndex: [],
     };
-    await shipProject(expanded, engine.client, 'ship.example', {
+    await shipProject(edited, engine.client, 'ship.example', {
       apply: true,
       stateDirectory: stateDir,
     });
@@ -176,6 +187,7 @@ test('shipProject preserves existing draft status on incremental ship unless exp
     const latestP1 = [...upserts].reverse().find((c) => c.args.path === p1.path);
     const latestP2 = [...upserts].reverse().find((c) => c.args.path === p2.path);
     assert.equal(latestP1.args.status, 'draft');
+    assert.ok(latestP1.args.description.endsWith('Edited locally'));
     assert.equal(latestP2.args.status, 'ready');
   } finally {
     await engine.close();
