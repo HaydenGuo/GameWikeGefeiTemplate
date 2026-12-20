@@ -33,6 +33,7 @@
  * emoji-prefixed console output.
  */
 
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createLinePrompt, type LinePrompt } from './lib/prompt';
@@ -855,6 +856,58 @@ async function main() {
     const extras = applyBriefExtras(ROOT, siteBrief, { dryRun: DRY_RUN });
     if (extras.updatedLocale) console.log(`   ✅ ${extras.updatedLocale} (hero & showcase brief)`);
     if (extras.updatedPackageJson) console.log('   ✅ package.json (brief identity)');
+  }
+
+  if (!DRY_RUN) {
+    const initHashesPath = path.resolve(ROOT, '.template-init-hashes.json');
+    let prevFiles: Record<string, string> = {};
+    let prevDeleted: string[] = [];
+    if (fs.existsSync(initHashesPath)) {
+      try {
+        const prev = JSON.parse(fs.readFileSync(initHashesPath, 'utf8'));
+        if (prev && typeof prev.files === 'object' && prev.files) prevFiles = prev.files;
+        if (prev && Array.isArray(prev.deleted_prefixes)) prevDeleted = prev.deleted_prefixes;
+      } catch { /* recreate cleanly */ }
+    }
+    const lfSha256 = (relPath: string): string | null => {
+      const abs = path.resolve(ROOT, relPath);
+      if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) return null;
+      const normalized = fs.readFileSync(abs, 'utf8').replace(/\r\n/g, '\n');
+      return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
+    };
+    const mutatedCandidates = [
+      'src/styles/globals.css',
+      'src/i18n/routing.ts',
+      'src/i18n/ui.ts',
+      'package.json',
+      '.env.example',
+      'public/manifest.json',
+      'src/config/project.ts',
+      'src/config/authors.ts',
+    ];
+    const nextFiles: Record<string, string> = { ...prevFiles };
+    for (const rel of mutatedCandidates) {
+      const digest = lfSha256(rel);
+      if (digest) nextFiles[rel] = digest;
+    }
+    const deletedSet = new Set(prevDeleted);
+    if (skinInput.clearLanding) {
+      for (const p of LANDING_PATHS) deletedSet.add(p);
+    }
+    fs.writeFileSync(
+      initHashesPath,
+      JSON.stringify(
+        {
+          schema_version: 1,
+          updated_at: new Date().toISOString(),
+          files: nextFiles,
+          deleted_prefixes: [...deletedSet].sort(),
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
   }
 
   // --- Next steps --------------------------------------------------------

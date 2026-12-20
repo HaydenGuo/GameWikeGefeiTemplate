@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,7 +96,8 @@ export function decodeText(value = '') {
 export function extractMetaContent(htmlFragment = '', targetName = '') {
   const escaped = String(targetName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const keyRe = new RegExp(`(?:^|\\s)(?:name|property)\\s*=\\s*(["'])${escaped}\\1(?=\\s|\\/?>)`, 'i');
-  for (const tagMatch of String(htmlFragment).matchAll(/<meta\b[^>]*>/gi)) {
+  const uncommented = String(htmlFragment).replace(/<!--[\s\S]*?-->/g, '');
+  for (const tagMatch of uncommented.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = tagMatch[0];
     if (!keyRe.test(tag)) continue;
     const contentMatch = /(?:^|\s)content\s*=\s*(["'])([\s\S]*?)\1(?=\s|\/?>$)/i.exec(tag)
@@ -105,26 +107,28 @@ export function extractMetaContent(htmlFragment = '', targetName = '') {
   return '';
 }
 
-async function resolveTemplateOrigin(rootDir) {
+export async function resolveTemplateOrigin(rootDir) {
   try {
     const raw = JSON.parse(await readFile(path.join(rootDir, '.template-origin.json'), 'utf8'));
-    const sourceTemplate = String(raw?.source_template || raw?.repository || '').trim();
-    const sourceCommit = String(raw?.source_commit || raw?.commit || '').trim();
+    const sourceTemplate = String(raw?.repo || raw?.source_template || raw?.repository || '').trim();
+    const sourceCommit = String(raw?.commit_sha || raw?.source_commit || raw?.commit || '').trim();
     if (sourceTemplate || sourceCommit) {
       return {
         source_template: sourceTemplate || 'HaydenGuo/GameWikeGefeiTemplate',
         source_commit: sourceCommit || 'unknown',
       };
     }
-  } catch { /* fall back to git HEAD */ }
+  } catch { /* fall back to local .git HEAD when present */ }
   let commit = 'unknown';
-  try {
-    commit = execFileSync('git', ['rev-parse', 'HEAD'], {
-      cwd: rootDir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim() || 'unknown';
-  } catch { /* non-git directory */ }
+  if (existsSync(path.join(rootDir, '.git'))) {
+    try {
+      commit = execFileSync('git', ['rev-parse', 'HEAD'], {
+        cwd: rootDir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim() || 'unknown';
+    } catch { /* non-git directory */ }
+  }
   return {
     source_template: 'HaydenGuo/GameWikeGefeiTemplate',
     source_commit: commit,
@@ -212,8 +216,9 @@ export function splitDocument(html, content) {
   const body = /<body([^>]*)>([\s\S]*?)<\/body>/i.exec(html);
   const htmlAttributes = /<html([^>]*)>/i.exec(html)?.[1];
   if (head === undefined || !body || htmlAttributes === undefined) throw new Error('Source document needs html, head and body');
-  const metadata = (name) => extractMetaContent(head, name);
-  const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1]);
+  const uncommentedHead = head.replace(/<!--[\s\S]*?-->/g, '');
+  const metadata = (name) => extractMetaContent(uncommentedHead, name);
+  const title = decodeText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(uncommentedHead)?.[1]);
   // Preserve style nodes, stylesheet order, preload links, executable scripts,
   // and page-level structured data (CollectionPage, ItemList, BreadcrumbList,
   // Article, VideoGame, Organization, VideoObject). Strip only WebSite and
@@ -242,7 +247,7 @@ export function splitDocument(html, content) {
   const normalizeDate = (value = '') => (/^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0] || '');
   const published = normalizeDate(metadata('article:published_time'));
   const modified = normalizeDate(metadata('article:modified_time'));
-  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: metadata('robots').includes('noindex'), published, modified, faq: extractedFaq };
+  return { retainedFaq, head, fontLinks, presentationHead, htmlAttributes, bodyAttributes: body[1], body: body[2], documentTail, title, description: metadata('description'), image: metadata('og:image'), article: metadata('og:type') === 'article', noindex: /\bnoindex\b/i.test(metadata('robots')), published, modified, faq: extractedFaq };
 }
 
 export function buildSearchIndex(pages) {

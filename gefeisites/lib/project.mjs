@@ -235,8 +235,9 @@ export function pruneCssBlock(cssText, usedTokens = null) {
   const rawBlocks = [];
   const seenAt = new Set();
   const rulePositions = new Map();
-  const placeBlock = (sig, text) => {
+  const placeBlock = (sig, text, keepFirst = false) => {
     if (rulePositions.has(sig)) {
+      if (keepFirst) return;
       rawBlocks[rulePositions.get(sig)] = null;
     }
     rulePositions.set(sig, rawBlocks.length);
@@ -258,7 +259,7 @@ export function pruneCssBlock(cssText, usedTokens = null) {
       const inner = pruneCssBlock(body, usedTokens);
       if (inner.trim()) {
         const normalized = `${prelude} {\n${inner}\n}`;
-        placeBlock(normalized, normalized);
+        placeBlock(normalized, normalized, /^@layer\b/i.test(prelude));
       }
     } else {
       const selectors = splitSelectors(prelude);

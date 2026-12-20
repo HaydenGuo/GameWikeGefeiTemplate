@@ -110,6 +110,10 @@ test('pruneCssBlock preserves last-rule cascade order and collectPureEngineResou
   const pruned = pruneCssBlock(css, new Set(['a', 'b']));
   assert.ok(pruned.indexOf('.b') < pruned.indexOf('.a'), `Expected .a after .b to preserve cascade, got:\n${pruned}`);
 
+  const layered = '@layer base { .a { color: red; } }\n@layer utilities { .b { color: blue; } }\n@layer base { .a { color: red; } }';
+  const prunedLayers = pruneCssBlock(layered, new Set(['a', 'b']));
+  assert.ok(prunedLayers.indexOf('@layer base') < prunedLayers.indexOf('@layer utilities'), `Expected @layer base to retain first-occurrence layer order, got:\n${prunedLayers}`);
+
   const fakeProject = {
     theme: { 'layout.html': '<html><body class="demo"></body></html>' },
     assets: [],

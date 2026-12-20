@@ -27,7 +27,7 @@ function element(textContent = '') {
   };
 }
 
-function start(fetch: typeof globalThis.fetch) {
+function start(fetch: typeof globalThis.fetch, { pureEngine = false } = {}) {
   const page = { dataset: { dealsCopy: JSON.stringify(copy), steamAppId: '123' } };
   const metrics = element(copy.loading);
   metrics.innerHTML = copy.loading;
@@ -36,18 +36,23 @@ function start(fetch: typeof globalThis.fetch) {
   const updated = element(copy.checkingPrices);
   const refresh = element(copy.refreshNow);
   const direct = element(copy.viewSteam);
+  const setInterval = vi.fn();
   const selectors = new Map<string, unknown>([
     ['[data-deals-copy]', page], ['#poster-metrics', metrics], ['#popular-offers', popular],
     ['#deals-updated', updated], ['#deals-refresh', refresh], ['#deals-direct-link', direct],
     ['#popular-snapshot-note', element(copy.loadingPopular)], ['.deals-hero', element()],
   ]);
   runInNewContext(client, {
-    document: { querySelector: (selector: string) => selectors.get(selector) ?? null, addEventListener: vi.fn() },
-    window: { setInterval: vi.fn() },
+    document: {
+      ...(pureEngine ? { documentElement: { hasAttribute: (name: string) => name === 'data-pure-engine' } } : {}),
+      querySelector: (selector: string) => selectors.get(selector) ?? null,
+      addEventListener: vi.fn(),
+    },
+    window: { setInterval },
     localStorage: { getItem: () => null, setItem: vi.fn() },
     fetch, URL, Intl, Date,
   });
-  return { metrics, popular, updated, refresh, direct };
+  return { metrics, popular, updated, refresh, direct, setInterval };
 }
 
 const response = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
@@ -123,5 +128,15 @@ describe('Deals client request states', () => {
     await vi.waitFor(() => expect(view.metrics.attributes.get('aria-busy')).toBe('false'));
     expect(view.popular.attributes.get('aria-busy')).toBe('false');
     expect(view.refresh.disabled).toBe(false);
+  });
+
+  it('skips API fetch, keeps refresh disabled, and registers zero timers in pure-engine mode', () => {
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const view = start(fetch, { pureEngine: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(view.setInterval).not.toHaveBeenCalled();
+    expect(view.refresh.disabled).toBe(true);
+    expect(view.metrics.attributes.get('aria-busy')).toBe('false');
+    expect(view.popular.attributes.get('aria-busy')).toBe('false');
   });
 });
