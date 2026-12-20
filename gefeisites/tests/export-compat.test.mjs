@@ -5,7 +5,16 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { buildSearchIndex, extractMetaContent, resolveTemplateOrigin, splitDocument, splitForExport } from '../export.mjs';
+import {
+  buildDefaultPageEnvelope,
+  buildSearchIndex,
+  buildSiteLanguages,
+  extractMetaContent,
+  minifyInlineScripts,
+  resolveTemplateOrigin,
+  splitDocument,
+  splitForExport,
+} from '../export.mjs';
 import { importProject } from '../lib/import.mjs';
 import { McpClient } from '../lib/mcp.mjs';
 import { loadProject, renderPage, sha256 } from '../lib/project.mjs';
@@ -61,7 +70,7 @@ test('QuickLookupTable micro-tool survives splitDocument -> pure-engine import -
   </main></body></html>`;
 
   const doc = splitDocument(samplePageHtml);
-  assert.ok(doc.presentationHead.includes('"@type":"Article"'));
+  assert.ok(doc.presentationHead.includes('"@type":["Article","BlogPosting"]'));
   assert.ok(doc.body.includes('data-quick-lookup'));
   assert.ok(doc.body.includes(inlineScript));
 
@@ -140,7 +149,7 @@ test('QuickLookupTable micro-tool survives splitDocument -> pure-engine import -
     });
     const uploaded = pages['/fixes/controls-lookup/'];
     assert.ok(uploaded, 'Controls lookup page must be uploaded');
-    assert.ok(uploaded.content.source_head.includes('"@type":"Article"'));
+    assert.ok(uploaded.content.source_head.includes('"@type":["Article","BlogPosting"]'));
     assert.ok(uploaded.content.html.includes('data-quick-lookup'));
     const rendered = renderPage(miniProject, uploaded);
     assert.ok(rendered.includes('data-ql-search'));
@@ -285,5 +294,89 @@ test('splitDocument ignores commented meta/title tags, matches uppercase NOINDEX
     assert.equal(withScaffoldKeys.source_commit, 'd3b8c8a0adc8');
   } finally {
     await rm(nestedNoGit, { recursive: true, force: true });
+  }
+});
+
+test('v1.6.0 export contracts: unified Article/BlogPosting + author, full ISO timestamps, default_page_envelope, multilingual languages, and cloak-safe search literal', async () => {
+  const sameDateHtml = `<!DOCTYPE html><html lang="en"><head>
+    <title>Boss Guide</title>
+    <meta name="description" content="Verified boss breakdown." />
+    <meta property="og:type" content="article" />
+    <meta property="article:published_time" content="2026-08-09T12:34:56.000Z" />
+    <meta property="article:modified_time" content="2026-08-09T12:34:56.000Z" />
+    <script type="application/ld+json">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: 'Boss Guide',
+      author: { '@type': 'Person', name: 'Anvil Researcher' },
+      about: { '@id': 'https://wiki.example/#videogame' },
+    })}</script>
+  </head><body><main><h1>Boss Guide</h1></main></body></html>`;
+  const sameDateDoc = splitDocument(sameDateHtml);
+  assert.equal(sameDateDoc.author, 'Anvil Researcher');
+  assert.equal(sameDateDoc.published, '2026-08-09T12:34:56.000Z');
+  assert.equal(sameDateDoc.modified, '');
+  assert.match(sameDateDoc.presentationHead, /["']@type["']\s*:\s*\[?[^\]}]*["']BlogPosting["']/);
+  assert.ok(sameDateDoc.presentationHead.includes('"#videogame"') || sameDateDoc.presentationHead.includes('/#videogame'));
+
+  const updatedHtml = sameDateHtml.replace(
+    'property="article:modified_time" content="2026-08-09T12:34:56.000Z"',
+    'property="article:modified_time" content="2026-09-01T08:00:00.000Z"',
+  );
+  const updatedDoc = splitDocument(updatedHtml);
+  assert.equal(updatedDoc.published, '2026-08-09T12:34:56.000Z');
+  assert.equal(updatedDoc.modified, '2026-09-01T08:00:00.000Z');
+
+  const envelope = buildDefaultPageEnvelope([
+    {
+      path: '/bosses/emberfang/',
+      kind: 'post',
+      noindex: false,
+      content: {
+        html_attributes: ' lang="en" class="dark"',
+        body_attributes: ' class="antialiased"',
+        source_head: `${sameDateDoc.presentationHead}<link rel="preload" as="image" href="/_astro/cover.webp" fetchpriority="high"><script>window.__themeInit=1;</script>`,
+        document_tail: '</html>',
+      },
+    },
+  ]);
+  assert.ok(envelope);
+  assert.ok(!envelope.source_head.includes('application/ld+json'));
+  assert.ok(!envelope.source_head.includes('rel="preload"'));
+  assert.ok(envelope.source_head.includes('window.__themeInit=1'));
+
+  assert.equal(
+    buildSiteLanguages([
+      { path: '/', content: { html_attributes: ' lang="en"' } },
+      { path: '/faq/', content: { html_attributes: ' lang="en"' } },
+      { path: '/bosses/emberfang/', content: { html_attributes: ' lang="en"' } },
+    ], 'en'),
+    undefined,
+  );
+  assert.deepEqual(
+    buildSiteLanguages([
+      { path: '/', content: { html_attributes: ' lang="en"' } },
+      { path: '/ja/', content: { html_attributes: ' lang="ja"' } },
+      { path: '/zh/guides/start/', content: { html_attributes: ' lang="zh-CN"' } },
+    ], 'en'),
+    [
+      { code: 'en', label: 'EN' },
+      { code: 'ja', label: 'JA', path: '/ja' },
+      { code: 'zh', label: 'ZH', path: '/zh' },
+    ],
+  );
+  assert.deepEqual(
+    buildSiteLanguages([
+      { path: '/en/', content: { html_attributes: ' lang="en"' } },
+    ], 'en'),
+    [{ code: 'en', label: 'EN', path: '/en' }],
+  );
+
+  const searchAstro = await readFile(path.resolve(process.cwd(), 'src/components/header/SearchButton.astro'), 'utf8');
+  const minifiedSearch = minifyInlineScripts(searchAstro);
+  const matches = [...minifiedSearch.matchAll(/(.?)\/_d\/search\/index/g)];
+  assert.ok(matches.length >= 1, 'SearchButton.astro must reference /_d/search/index');
+  for (const m of matches) {
+    assert.match(m[1], /^['"]$/, `Expected quote before /_d/search/index after minification, got "${m[1]}"`);
   }
 });

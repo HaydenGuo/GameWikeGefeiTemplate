@@ -70,8 +70,9 @@ test('export includes homepage home_type, post dates, share SVG, PVUV bridge, A/
   assert.ok(variantRendered.includes('id="gf-ab-patch"'));
   const posts = project.pages.filter((page) => page.kind === 'post');
   assert.ok(posts.length > 0);
-  assert.ok(posts.some((post) => /^\d{4}-\d{2}-\d{2}$/.test(post.content?.published || '')));
-  assert.ok(posts.some((post) => /^\d{4}-\d{2}-\d{2}$/.test(post.content?.modified || '')));
+  const isoDateRe = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+  assert.ok(posts.some((post) => isoDateRe.test(post.content?.published || '')));
+  assert.ok(posts.some((post) => isoDateRe.test(post.content?.modified || '')));
   assert.ok(project.shareSvg.includes('<svg') && project.shareSvg.includes('width="1200"') && project.shareSvg.includes('height="630"'));
   assert.ok(project.shareAlt.length > 0);
   for (const rel of ['src/components/home/PlayerDecisionGuide.astro', 'src/components/home/ExploreModules.astro']) {

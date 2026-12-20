@@ -86,6 +86,20 @@ describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-te
     expect(baseLayout).toContain('data-site-style="design"');
     expect(baseLayout).toContain('data-site-style="palette"');
     expect(baseLayout).toContain('data-site-style="modules"');
+    expect(baseLayout).toContain('data-site-script="pvuv-bridge"');
+
+    const searchBtn = read('src/components/header/SearchButton.astro');
+    expect(searchBtn).toContain('data-site-script="search-ui"');
+    expect(searchBtn).not.toContain('}/_d/search/index');
+
+    const articlePage = read('src/components/article/ArticlePage.astro');
+    expect(articlePage).toContain('data-site-script="article-ui"');
+    expect(articlePage).toContain('data-gf-like');
+    expect(articlePage).toContain('data-gf-like-count');
+    expect(articlePage).toContain('data-gf-share');
+    expect(articlePage).toContain('data-gf-share-msg');
+    expect(articlePage).not.toMatch(/\.dataset\.gf[A-Z]/);
+    expect(articlePage).not.toContain('data-gf-comment-form');
   });
 
   it('detects 3-way local modifications in scripts/sync-template.mjs instead of blindly overwriting', () => {

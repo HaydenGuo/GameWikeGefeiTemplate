@@ -194,3 +194,36 @@ test('shipProject preserves existing draft status on incremental ship unless exp
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('shipProject with pureEngine and publish defers search index upload until after publish succeeds', async () => {
+  const engine = await mockShipEngine();
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-ship-postpub-search-'));
+  const stateDir = path.join(temp, 'state');
+  const distDir = path.join(temp, 'dist');
+  try {
+    await mkdir(distDir, { recursive: true });
+    const base = await loadProject();
+    const mini = {
+      ...base,
+      pages: [base.pages[0]],
+      searchIndex: [{ url: '/', title: 'Home', description: 'Desc', kind: 'page', excerpt: 'Body' }],
+    };
+
+    const res = await shipProject(mini, engine.client, 'ship.example', {
+      apply: true,
+      create: true,
+      pureEngine: true,
+      publish: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(res.imported.pureEngineSummary.searchIndexUploaded, true);
+    const publishIdx = engine.calls.findIndex((c) => c.name === 'publish');
+    const searchPutIdx = engine.calls.findIndex((c) => c.name === 'data_put' && c.args.collection === 'search');
+    assert.ok(publishIdx >= 0, 'publish must be called');
+    assert.ok(searchPutIdx > publishIdx, `Expected search data_put (${searchPutIdx}) after publish (${publishIdx})`);
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});

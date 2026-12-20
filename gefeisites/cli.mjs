@@ -72,6 +72,7 @@ const { values, positionals } = parseArgs({
     result: { type: 'string' },
     fast: { type: 'boolean', default: false },
     'pure-engine': { type: 'boolean', default: false },
+    'allow-chunking': { type: 'boolean', default: false },
     'skip-guide': { type: 'boolean', default: false },
     'worker-name': { type: 'string' },
     'engine-service': { type: 'string', default: 'gefeisites' },
@@ -332,6 +333,7 @@ async function main() {
       paths,
       fast: values.fast,
       pureEngine: values['pure-engine'],
+      allowChunking: values['allow-chunking'],
     }), null, 2));
     return;
   }
@@ -364,6 +366,7 @@ async function main() {
       concurrency,
       fast: values.fast,
       pureEngine: values['pure-engine'],
+      allowChunking: values['allow-chunking'],
       legacyUrls,
       redirects,
       includeLegacySitemapRedirects: values['sitemap-redirects'] || values.migrate,

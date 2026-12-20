@@ -438,7 +438,7 @@ const placeholder = search.placeholder ?? 'Search...';
   }
 </style>
 
-<script is:inline>
+<script is:inline data-site-script="search-ui">
   (() => {
     const trigger = document.getElementById('search-trigger');
     const modal = document.getElementById('search-modal');
@@ -450,7 +450,8 @@ const placeholder = search.placeholder ?? 'Search...';
     const mountFallbackSearch = async (target, placeholder, noResults) => {
       const previewMatch = window.location.pathname.match(/^(\/_preview\/[^/]+)/);
       const previewPrefix = previewMatch ? previewMatch[1] : '';
-      const res = await fetch(`${previewPrefix}/_d/search/index`, { headers: { Accept: 'application/json' } });
+      const searchIndexPath = '/_d/search/index';
+      const res = await fetch(previewPrefix + searchIndexPath, { headers: { Accept: 'application/json' } });
       if (!res.ok) return false;
       const payload = await res.json();
       const rawItems = Array.isArray(payload) ? payload : Array.isArray(payload?.value) ? payload.value : [];
@@ -615,7 +616,7 @@ const placeholder = search.placeholder ?? 'Search...';
         } catch {
           /* allow retry on next modal open */
         }
-        console.warn('[search] Search index unavailable — run `pnpm build` or upload /_d/search/index.');
+        console.warn('[search] Search index unavailable — run `pnpm build` or upload', '/_d/search/index');
         return false;
       })().finally(() => {
         loadingPromise = null;

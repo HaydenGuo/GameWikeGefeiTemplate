@@ -104,6 +104,21 @@ function stripHoistedSiteStyles(htmlHead = '', hoist = false) {
   return String(htmlHead).replace(/<style\b[^>]*\bdata-site-style=["'](?:design|palette|modules)["'][^>]*>[\s\S]*?<\/style>/gi, '');
 }
 
+function stripHoistedSiteScripts(html = '', pureResources = null) {
+  let result = String(html);
+  if (pureResources?.hoistSiteScripts) {
+    result = result.replace(
+      /<script\b(?![^>]*\bsrc\s*=)[^>]*\bdata-site-script\s*=\s*["'][a-z0-9_-]+["'][^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    );
+  }
+  for (const href of pureResources?.strippedScripts || []) {
+    const escaped = href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(new RegExp(`<script\\b[^>]*src=["']${escaped}["'][^>]*><\\/script>`, 'gi'), '');
+  }
+  return result;
+}
+
 function ensurePureEngineHtmlAttr(attrs = '') {
   const raw = String(attrs || '');
   if (/\bdata-pure-engine\b/i.test(raw)) return raw;
@@ -122,6 +137,21 @@ function mergeHeadHtml(existingHead = '', templateHead = '') {
   return `${current}\n${desired}`;
 }
 
+function mergeLanguages(remoteLanguages, desiredLanguages) {
+  if (!Array.isArray(desiredLanguages)) return desiredLanguages;
+  if (!Array.isArray(remoteLanguages) || !remoteLanguages.length) return desiredLanguages;
+  const remoteByCode = new Map(
+    remoteLanguages
+      .filter((item) => item && typeof item.code === 'string')
+      .map((item) => [item.code.toLowerCase(), item]),
+  );
+  return desiredLanguages.map((lang) => {
+    const prev = remoteByCode.get(String(lang?.code || '').toLowerCase());
+    if (!prev || !prev.host) return lang;
+    return { ...lang, host: prev.host };
+  });
+}
+
 function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
   let result = String(html);
   for (const [href, code] of Object.entries(inlinedScripts)) {
@@ -135,6 +165,34 @@ function inlinePureEngineScripts(html = '', inlinedScripts = {}) {
     );
   }
   return result;
+}
+
+function transformPureEngineEnvelope(envelope, pureResources) {
+  if (!envelope || typeof envelope !== 'object') return envelope;
+  return {
+    ...envelope,
+    ...(envelope.html_attributes !== undefined ? { html_attributes: ensurePureEngineHtmlAttr(envelope.html_attributes) } : {}),
+    ...(envelope.source_head !== undefined
+      ? {
+        source_head: inlinePureEngineScripts(
+          stripHoistedSiteScripts(
+            stripHoistedSiteStyles(
+              stripStylesheets(envelope.source_head, pureResources?.strippedStylesheets),
+              pureResources?.hoistSiteStyles,
+            ),
+            pureResources,
+          ),
+          pureResources?.inlinedScripts,
+        ),
+      }
+      : {}),
+    ...(envelope.html !== undefined
+      ? { html: inlinePureEngineScripts(stripHoistedSiteScripts(envelope.html, pureResources), pureResources?.inlinedScripts) }
+      : {}),
+    ...(envelope.document_tail !== undefined
+      ? { document_tail: inlinePureEngineScripts(stripHoistedSiteScripts(envelope.document_tail, pureResources), pureResources?.inlinedScripts) }
+      : {}),
+  };
 }
 
 const CHUNK_LOADER_SCRIPT = `<script>(function(){var el=document.querySelector('[data-gf-chunks]');if(!el)return;var m=location.pathname.match(/^(\\/_preview\\/[^/]+)/);var pfx=m?m[1]:'';var urls=el.getAttribute('data-gf-chunks').split(',').filter(Boolean).map(function(u){return pfx+u;});Promise.all(urls.map(function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});})).then(function(parts){var h=parts.map(function(p){return p.html||'';}).join('');if(pfx)h=h.replace(/([\"'])(\\/_a\\/)/g,'$1'+pfx+'$2');el.outerHTML=h;(window.__gfRunAfterChunks||[]).forEach(function(fn){try{fn();}catch(e){console.error(e);}});}).catch(function(e){console.error(e);el.textContent='Failed to load page sections.';});})();</script>`;
@@ -183,16 +241,47 @@ export function findChunkBoundaries(html = '', keepBudget = 240_000) {
   return { extractStart, extractEnd };
 }
 
-export async function offloadOversizedHtml(pagePath, pageData, client, site, chunkedCollector = null) {
+function findExplicitOffloadBoundaries(html = '') {
+  const openMatch = /<(div|section|aside)\b[^>]*\bdata-gf-offload\b[^>]*>/i.exec(html);
+  if (!openMatch) return null;
+  const tag = openMatch[1].toLowerCase();
+  const tagRe = new RegExp(`<(\\/?)${tag}\\b[^>]*>`, 'gi');
+  tagRe.lastIndex = openMatch.index + openMatch[0].length;
+  let depth = 1;
+  let match;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (match[1] === '/') {
+      depth--;
+      if (depth === 0) {
+        return { extractStart: openMatch.index, extractEnd: match.index + match[0].length };
+      }
+    } else if (!match[0].endsWith('/>')) {
+      depth++;
+    }
+  }
+  return null;
+}
+
+export async function offloadOversizedHtml(pagePath, pageData, client, site, chunkedCollector = null, { allowChunking = false } = {}) {
   const html = pageData.content?.html;
   const initialBytes = html ? Buffer.byteLength(JSON.stringify(pageData.content), 'utf8') : 0;
   if (!html || initialBytes <= MAX_D1_CONTENT_BYTES) {
     return pageData;
   }
+  const explicitBounds = findExplicitOffloadBoundaries(html);
+  const hasExplicitOffload = Boolean(explicitBounds) || /\bdata-gf-offload\b/i.test(html);
+  if (pageData.noindex === false && !allowChunking && !hasExplicitOffload) {
+    throw new Error(
+      `Refusing to silently offload indexable page ${pagePath} (${initialBytes} bytes > ${MAX_D1_CONTENT_BYTES} D1 limit) to /_d/page-chunks/*: deduplicate scripts/layout, mark non-core appendix with data-gf-offload, or pass --allow-chunking`,
+    );
+  }
   const pageId = sha256(normalizePagePath(pagePath)).slice(0, 12);
   let chosen = null;
-  for (const budget of [240_000, 120_000, 48_000, 8_000]) {
-    const bounds = findChunkBoundaries(html, budget);
+  const candidateBounds = [
+    ...(explicitBounds ? [explicitBounds] : []),
+    ...[240_000, 120_000, 48_000, 8_000].map((budget) => findChunkBoundaries(html, budget)),
+  ];
+  for (const bounds of candidateBounds) {
     if (!bounds) continue;
     const { extractStart, extractEnd } = bounds;
     const extracted = html.slice(extractStart, extractEnd);
@@ -260,14 +349,124 @@ export function computePageSyncHash(page, { pureEngine = false, pureResources = 
   if (pureEngine && pureResources) {
     parts.push('pure:v2');
     if (pureResources.hoistSiteStyles) parts.push('hoist:1');
+    if (pureResources.hoistSiteScripts) parts.push('hoistJs:1');
+    if (pureResources.scriptJs) parts.push(`scriptJs:${sha256(pureResources.scriptJs)}`);
     for (const href of pureResources.strippedStylesheets || []) {
       if (serialized.includes(href)) parts.push(`css:${href}`);
+    }
+    for (const href of pureResources.strippedScripts || []) {
+      if (serialized.includes(href)) parts.push(`extJs:${href}`);
     }
     for (const [href, code] of Object.entries(pureResources.inlinedScripts || {})) {
       if (serialized.includes(href)) parts.push(`js:${href}:${sha256(code)}`);
     }
   }
   return sha256(parts.join('|'));
+}
+
+const SEARCH_DATA_MAX_BYTES = 256_000;
+const SEARCH_DATA_SOFT_BYTES = 250_000;
+const SEARCH_DATA_TARGET_BYTES = 245_000;
+
+function measureJsonBytes(value) {
+  const serialized = JSON.stringify(value);
+  return Math.max(serialized.length, Buffer.byteLength(serialized, 'utf8'));
+}
+
+export function fitSearchIndexPayload(entries = []) {
+  const list = Array.isArray(entries) ? entries : [];
+  if (measureJsonBytes(list) <= SEARCH_DATA_SOFT_BYTES) return list;
+  for (const maxExcerpt of [140, 100, 64, 32, 16, 8, 0]) {
+    const trimmed = list.map((item) => {
+      if (!item || typeof item !== 'object') return item;
+      if (maxExcerpt === 0) return { ...item, excerpt: '' };
+      return typeof item.excerpt === 'string' && item.excerpt.length > maxExcerpt
+        ? { ...item, excerpt: item.excerpt.slice(0, maxExcerpt).trimEnd() }
+        : item;
+    });
+    if (measureJsonBytes(trimmed) <= SEARCH_DATA_TARGET_BYTES) return trimmed;
+  }
+  const stripped = list.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const { excerpt, ...rest } = item;
+    return rest;
+  });
+  const strippedBytes = measureJsonBytes(stripped);
+  if (strippedBytes <= SEARCH_DATA_TARGET_BYTES || strippedBytes <= SEARCH_DATA_MAX_BYTES) return stripped;
+  throw new Error(
+    `Search index payload (${strippedBytes} bytes) exceeds GeFeiSites DATA_MAX_BYTES (${SEARCH_DATA_MAX_BYTES}) even with 0-char excerpts`,
+  );
+}
+
+function filterSearchEntries(entries = [], { pageStatuses = {}, excludePaths = [], allowDraftOnly = false } = {}) {
+  const excluded = new Set((excludePaths || []).map((p) => normalizePagePath(p)));
+  const statusValues = Object.values(pageStatuses || {}).filter(Boolean);
+  const hasLivePages = !allowDraftOnly || statusValues.some((st) => st !== 'draft' && st !== 'off');
+  return (Array.isArray(entries) ? entries : []).filter((entry) => {
+    const rawUrl = String(entry?.url || '');
+    const normUrl = normalizePagePath(rawUrl);
+    if (excluded.has(normUrl)) return false;
+    const st = pageStatuses[rawUrl] ?? pageStatuses[normUrl] ?? pageStatuses[`${normUrl}/`];
+    if (st === 'off') return false;
+    if (st === 'draft' && hasLivePages) return false;
+    return true;
+  });
+}
+
+export async function syncSearchIndex(project, client, siteId, {
+  stateDirectory = path.join(projectRoot, '.gefei/state'),
+  excludePaths = [],
+  pageStatuses,
+  allowDraftOnly = false,
+  stateRef = null,
+  saveStateFn = null,
+} = {}) {
+  if (!Array.isArray(project?.searchIndex)) {
+    return { uploaded: false, count: 0, bytes: 2 };
+  }
+  let resolvedSiteId = siteId;
+  if (!String(resolvedSiteId || '').startsWith('s_')) {
+    const current = await client.call('get_site', { site: resolvedSiteId });
+    resolvedSiteId = (current?.site || current)?.id || resolvedSiteId;
+  }
+  const identity = sha256(`${client.endpoint.origin}${client.endpoint.pathname}/${resolvedSiteId}`);
+  const stateFile = path.join(stateDirectory, `${identity}.json`);
+  let state = stateRef;
+  if (!state) {
+    state = { assets: {}, theme: {}, pages: {}, pageHashes: {}, pageStatuses: {} };
+    try { state = JSON.parse(await readFile(stateFile, 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+  state.pageStatuses ||= {};
+  const mergedStatuses = { ...state.pageStatuses, ...pageStatuses };
+  const filtered = filterSearchEntries(project.searchIndex, {
+    pageStatuses: mergedStatuses,
+    excludePaths,
+    allowDraftOnly,
+  });
+  const payload = fitSearchIndexPayload(filtered);
+  const bytes = measureJsonBytes(payload);
+  if (payload.length === 0 && !state.searchIndexSha256) {
+    return { uploaded: false, count: 0, bytes };
+  }
+  const searchSha = sha256(JSON.stringify(payload));
+  if (state.searchIndexSha256 === searchSha) {
+    return { uploaded: false, count: payload.length, bytes, sha256: searchSha };
+  }
+  await client.call('data_put', {
+    site: resolvedSiteId,
+    collection: 'search',
+    items: [{ key: 'index', value: payload }],
+  });
+  state.searchIndexSha256 = searchSha;
+  if (typeof saveStateFn === 'function') {
+    await saveStateFn();
+  } else {
+    await mkdir(stateDirectory, { recursive: true });
+    const temporary = `${stateFile}.tmp`;
+    await writeFile(temporary, JSON.stringify(state, null, 2) + '\n');
+    await rename(temporary, stateFile);
+  }
+  return { uploaded: true, count: payload.length, bytes, sha256: searchSha };
 }
 
 export async function importProject(project, client, site, {
@@ -278,6 +477,8 @@ export async function importProject(project, client, site, {
   paths,
   fast = false,
   pureEngine = false,
+  allowChunking = false,
+  deferSearchIndex = false,
   distDir = path.join(projectRoot, 'dist'),
   stateDirectory = path.join(projectRoot, '.gefei/state'),
   onProgress = () => {},
@@ -299,9 +500,13 @@ export async function importProject(project, client, site, {
   const mergedStyleCss = pureResources?.styleCss
     ? (project.theme['style.css'] ? `${project.theme['style.css']}\n${pureResources.styleCss}` : pureResources.styleCss)
     : project.theme['style.css'];
+  const mergedScriptJs = pureResources?.scriptJs
+    ? (project.theme['script.js'] ? `${project.theme['script.js']}\n${pureResources.scriptJs}` : pureResources.scriptJs)
+    : project.theme['script.js'];
   const effectiveTheme = {
     ...project.theme,
     ...(mergedStyleCss ? { 'style.css': mergedStyleCss } : {}),
+    ...(mergedScriptJs ? { 'script.js': mergedScriptJs } : {}),
   };
   const selectedRawPages = selectPages(project.pages, paths);
   const syncHashByPath = new Map(
@@ -351,19 +556,7 @@ export async function importProject(project, client, site, {
   const targetPages = pureEngine
     ? candidatePages.map((page) => ({
       ...page,
-      content: {
-        ...page.content,
-        html_attributes: ensurePureEngineHtmlAttr(page.content?.html_attributes),
-        source_head: inlinePureEngineScripts(
-          stripHoistedSiteStyles(
-            stripStylesheets(page.content?.source_head, pureResources?.strippedStylesheets),
-            pureResources?.hoistSiteStyles,
-          ),
-          pureResources?.inlinedScripts,
-        ),
-        html: inlinePureEngineScripts(page.content?.html, pureResources?.inlinedScripts),
-        document_tail: inlinePureEngineScripts(page.content?.document_tail, pureResources?.inlinedScripts),
-      },
+      content: transformPureEngineEnvelope(page.content, pureResources),
     }))
     : candidatePages;
   const themeVersions = {};
@@ -475,29 +668,15 @@ export async function importProject(project, client, site, {
   }
 
   const settings = substitute(project.site.settings, mapping);
-  if (pureEngine && settings?.data?.migration_fallback) {
-    const fb = settings.data.migration_fallback;
+  if (pureEngine && settings?.data) {
     settings.data = {
       ...settings.data,
-      migration_fallback: {
-        ...fb,
-        ...(fb.html_attributes !== undefined ? { html_attributes: ensurePureEngineHtmlAttr(fb.html_attributes) } : {}),
-        ...(fb.source_head !== undefined
-          ? {
-            source_head: inlinePureEngineScripts(
-              stripHoistedSiteStyles(
-                stripStylesheets(fb.source_head, pureResources?.strippedStylesheets),
-                pureResources?.hoistSiteStyles,
-              ),
-              pureResources?.inlinedScripts,
-            ),
-          }
-          : {}),
-        ...(fb.html !== undefined ? { html: inlinePureEngineScripts(fb.html, pureResources?.inlinedScripts) } : {}),
-        ...(fb.document_tail !== undefined
-          ? { document_tail: inlinePureEngineScripts(fb.document_tail, pureResources?.inlinedScripts) }
-          : {}),
-      },
+      ...(settings.data.migration_fallback
+        ? { migration_fallback: transformPureEngineEnvelope(settings.data.migration_fallback, pureResources) }
+        : {}),
+      ...(settings.data.default_page_envelope
+        ? { default_page_envelope: transformPureEngineEnvelope(settings.data.default_page_envelope, pureResources) }
+        : {}),
     };
   }
   // data is an entire top-level value in the engine settings merge contract.
@@ -506,6 +685,9 @@ export async function importProject(project, client, site, {
   settings.data = { ...latestSettings.data, ...settings.data };
   if (settings.head_html) {
     settings.head_html = mergeHeadHtml(latestSettings.head_html, settings.head_html);
+  }
+  if (Array.isArray(settings.languages)) {
+    settings.languages = mergeLanguages(latestSettings.languages, settings.languages);
   }
   const siteUpdate = {
     site, name: project.site.name, locale: project.site.locale, type: project.site.type, brief: project.site.brief, settings,
@@ -538,7 +720,9 @@ export async function importProject(project, client, site, {
   await mapPool(targetPages, concurrency, async (page) => {
     const substituted = substitute(page, mapping);
     const { source, ...rawPageData } = substituted;
-    const pageData = pureEngine ? await offloadOversizedHtml(page.path, rawPageData, client, site, chunkedPages) : rawPageData;
+    const pageData = pureEngine
+      ? await offloadOversizedHtml(page.path, rawPageData, client, site, chunkedPages, { allowChunking })
+      : rawPageData;
     const currentPage = remotePages[page.path];
     // Preserve remote-owned fields (e.g. A/B variants or owner-scheduled published date),
     // while clearing compiler-owned optional fields (e.g. removed FAQ) when omitted locally.
@@ -572,18 +756,16 @@ export async function importProject(project, client, site, {
   });
 
   let searchIndexUploaded = false;
-  if (pureEngine && Array.isArray(project.searchIndex) && (project.searchIndex.length > 0 || Boolean(state.searchIndexSha256))) {
-    const searchSha = sha256(JSON.stringify(project.searchIndex));
-    if (state.searchIndexSha256 !== searchSha) {
-      await client.call('data_put', {
-        site,
-        collection: 'search',
-        items: [{ key: 'index', value: project.searchIndex }],
-      });
-      state.searchIndexSha256 = searchSha;
-      searchIndexUploaded = true;
-      await saveState();
-    }
+  let searchIndexCount = project.searchIndex?.length || 0;
+  if (pureEngine && !deferSearchIndex && Array.isArray(project.searchIndex)) {
+    const synced = await syncSearchIndex(project, client, site, {
+      stateDirectory,
+      allowDraftOnly: defaultStatus === 'draft' && !status,
+      stateRef: state,
+      saveStateFn: saveState,
+    });
+    searchIndexUploaded = synced.uploaded;
+    searchIndexCount = synced.count;
   }
   state.pureEngine = Boolean(pureEngine);
   await saveState();
@@ -596,9 +778,12 @@ export async function importProject(project, client, site, {
         enabled: true,
         uploadedImages: pureResources.imageAssets.length,
         styleCssBytes: Buffer.byteLength(pureResources.styleCss, 'utf8'),
+        scriptJsBytes: Buffer.byteLength(pureResources.scriptJs || '', 'utf8'),
         hoistedSiteStyles: Boolean(pureResources.hoistSiteStyles),
-        searchIndexCount: project.searchIndex?.length || 0,
+        hoistedSiteScripts: Boolean(pureResources.hoistSiteScripts || pureResources.strippedScripts?.length),
+        searchIndexCount,
         searchIndexUploaded,
+        ...(deferSearchIndex ? { searchIndexDeferred: true } : {}),
         chunkedPages,
         missingAssets: pureResources.missingAssets || [],
         unsupportedAssets: pureResources.unsupportedAssets,
