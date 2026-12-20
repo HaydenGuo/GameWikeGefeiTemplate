@@ -32,6 +32,8 @@ const wiki = defineCollection({
   schema: () =>
     z.object({
       title: z.string().max(80),
+      /** Optional SEO <title> override (e.g. full game name for exact-match SERP relevance) while keeping card/H1 `title` short and topic-first. */
+      seoTitle: z.string().max(80).optional(),
       template: z.literal(ARTICLE_TEMPLATE.id).default(ARTICLE_TEMPLATE.id),
       description: z.string().min(40).max(165),
       /**
@@ -120,6 +122,21 @@ const wiki = defineCollection({
             answer: z.string().min(1),
           }),
         )
+        .optional(),
+      /** Optional HowTo structured data for step-by-step guides (emitted as HowTo JSON-LD alongside visible steps). */
+      howTo: z
+        .object({
+          name: z.string().min(1),
+          description: z.string().min(1),
+          steps: z
+            .array(
+              z.object({
+                name: z.string().min(1),
+                text: z.string().min(1),
+              }),
+            )
+            .min(2),
+        })
         .optional(),
       /** Optional article-level decision helper rendered before the MDX body. */
       decisionFilter: z

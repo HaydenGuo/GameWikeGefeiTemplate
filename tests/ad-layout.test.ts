@@ -31,10 +31,16 @@ describe('template ad layout contract', () => {
     const sidebar = read('src/components/sidebar/WikiSidebar.astro');
 
     expect(article).toContain('xl:grid-cols-[12rem_minmax(0,1fr)_160px]');
+    expect(article).toContain('hasSidebarAd');
     expect(article).toContain('<InContentAd />');
     expect(article).toContain('<SidebarAd />');
     expect(locale).toContain('<StickyBanner />');
     expect(sidebar).toContain('<SidebarAd />');
+
+    const robots = read('src/pages/robots.txt.ts');
+    for (const bot of ['CCBot', 'GPTBot', 'ClaudeBot', 'PerplexityBot']) {
+      expect(robots).toContain(`User-agent: ${bot}`);
+    }
   });
 
   it('keeps ad instructions in the template documentation', () => {

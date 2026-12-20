@@ -6,6 +6,7 @@ import {
   breadcrumbJsonLd,
   itemListJsonLd,
   faqPageJsonLd,
+  howToJsonLd,
   pageTitle,
 } from '~/lib/seo';
 import { site } from '~/config/site';
@@ -136,6 +137,30 @@ describe('SEO helpers', () => {
       const long = 'Best Weapons and Armor for Early Game Players Ranked';
       const t = pageTitle(long);
       expect(t).toBe(`${long} — ${site.shortName}`);
+    });
+  });
+
+  describe('howToJsonLd', () => {
+    it('builds numbered HowToStep items and absolutizes relative images', () => {
+      const json = howToJsonLd({
+        name: 'How to Respec Attributes',
+        description: 'Step-by-step respec flow.',
+        image: '/images/hero.webp',
+        steps: [
+          { name: 'Unlock statue', text: 'Complete the prologue quest.' },
+          { name: 'Spend resource', text: 'Interact with the altar to reallocate points.' },
+        ],
+      });
+      expect(json['@type']).toBe('HowTo');
+      expect(json.image).toMatch(/^https?:\/\/.+\/images\/hero\.webp$/);
+      expect(json.step).toHaveLength(2);
+      expect(json.step[0]).toEqual({
+        '@type': 'HowToStep',
+        position: 1,
+        name: 'Unlock statue',
+        text: 'Complete the prologue quest.',
+      });
+      expect(json.step[1].position).toBe(2);
     });
   });
 });

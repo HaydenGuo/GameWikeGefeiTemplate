@@ -603,7 +603,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
             class="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition hover:border-nav/60 hover:text-nav"
           >
             <span>{navItem.key}</span>
-            <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+            <span class="rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground">
               {articleCountsByCategory.get(navItem.key) ?? 0}
             </span>
           </a>

@@ -154,7 +154,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       {categories.map((cat) => (
         <a href={listPath(cat.key, locale)} class="wm-dir-row">
           <span class="wm-dir-icon">
-            {cat.cover ? <img src={cat.cover} alt="" width="40" height="40" loading="lazy" /> : <Icon name={cat.icon} class="h-5 w-5" />}
+            {cat.cover ? <img src={cat.cover} alt={`${cat.label} — ${gameName}`} width="40" height="40" loading="lazy" /> : <Icon name={cat.icon} class="h-5 w-5" />}
           </span>
           <div class="min-w-0">
             <h3>{cat.label}</h3>
@@ -180,7 +180,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
         {leftRank.map((entry, idx) => (
           <a href={entry.href} class="wm-rank-row">
             <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
-            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
+            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt={`${entry.title} cover`} width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
             <span class="truncate font-semibold">{entry.title}</span>
             <span class="wm-rank-chip">{entry.category}</span>
           </a>
@@ -191,7 +191,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
         {rightRank.map((entry, idx) => (
           <a href={entry.href} class="wm-rank-row">
             <span class="wm-rank-num" data-rank={idx + 1}>#{idx + 1}</span>
-            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt="" width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
+            {entry.cover ? <img class="wm-rank-thumb" src={entry.cover} alt={`${entry.title} cover`} width="40" height="40" loading="lazy" /> : <span class="wm-rank-thumb"></span>}
             <span class="truncate font-semibold">{entry.title}</span>
             <span class="wm-rank-date">{fmt.format(entry.updated)}</span>
           </a>
@@ -218,7 +218,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
               {items.map((item) => (
                 <a href={item.href} class="wm-tier-chip">
                   <span>{item.title}</span>
-                  <span class="text-[11px] uppercase text-muted-foreground">{item.category}</span>
+                  <span class="text-xs uppercase text-muted-foreground">{item.category}</span>
                 </a>
               ))}
             </div>
@@ -292,10 +292,10 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       {flagship.map((item, idx) => (
         <a href={item.href} class:list={['wm-fan-card', { 'is-featured': idx === 0 }]}>
           {item.cover && <img src={item.cover} alt={item.title} width="400" height="250" loading="lazy" />}
-          <small class="text-[11px] font-bold uppercase tracking-wider text-nav">{item.category}</small>
+          <small class="text-xs font-bold uppercase tracking-wider text-nav">{item.category}</small>
           <h3 class="font-bold text-sm line-clamp-2">{item.title}</h3>
           <p class="text-xs leading-relaxed text-muted-foreground line-clamp-2">{item.description}</p>
-          <div class="mt-auto flex items-center justify-between pt-2 text-[11px] font-semibold text-muted-foreground">
+          <div class="mt-auto flex items-center justify-between pt-2 text-xs font-semibold text-muted-foreground">
             <span>{fmt.format(item.updated)}</span>
             <span class="text-nav">Read →</span>
           </div>
@@ -367,7 +367,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
         <a class="wm-hub-card" href={listPath(cat.key, locale)}>
           <div class="wm-hub-media">
             {cat.cover ? (
-              <img src={cat.cover} alt="" width="640" height="360" loading="lazy" />
+              <img src={cat.cover} alt={`${cat.label} — ${gameName}`} width="640" height="360" loading="lazy" />
             ) : (
               <span class="wm-hub-fallback">
                 <Icon name={cat.icon} class="h-8 w-8" />
@@ -402,7 +402,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
             <a class="wm-desk-card" href={entry.href}>
               <span class="wm-desk-thumb">
                 {entry.cover ? (
-                  <img src={entry.cover} alt="" width="320" height="180" loading="lazy" />
+                  <img src={entry.cover} alt={`${entry.title} cover`} width="320" height="180" loading="lazy" />
                 ) : (
                   <Icon name="lucide:file-text" class="h-5 w-5" />
                 )}
@@ -466,7 +466,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
               >
                 {tab.image && (
                   <div class="wm-stage-banner">
-                    <img src={tab.image} alt="" width="640" height="240" loading="lazy" />
+                    <img src={tab.image} alt={`${tab.label} — ${gameName}`} width="640" height="240" loading="lazy" />
                     <div class="wm-stage-scrim" aria-hidden="true"></div>
                     <span>{tab.label}</span>
                   </div>

@@ -42,7 +42,7 @@
 .wm-rank-num[data-rank="1"] { background: hsl(var(--brand)); color: var(--action-fg, #0f1216); }
 .wm-rank-num[data-rank="2"], .wm-rank-num[data-rank="3"] { background: hsl(var(--brand) / 0.2); color: hsl(var(--brand-text)); }
 .wm-rank-thumb { width: 2.3rem; height: 2.3rem; border-radius: 0.45rem; object-fit: cover; background: hsl(var(--muted)); }
-.wm-rank-chip { font: 700 0.7rem/1 ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.26rem 0.5rem; border-radius: 0.35rem; background: hsl(var(--brand) / 0.14); color: hsl(var(--brand-text)); }
+.wm-rank-chip { font: 700 0.75rem/1 ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.26rem 0.5rem; border-radius: 0.35rem; background: hsl(var(--brand) / 0.14); color: hsl(var(--brand-text)); }
 .wm-rank-date { font: 600 0.74rem/1 ui-monospace, monospace; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Tier lanes */

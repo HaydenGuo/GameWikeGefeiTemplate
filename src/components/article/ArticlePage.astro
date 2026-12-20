@@ -52,6 +52,7 @@ import {
   pageTitle,
   videoObjectJsonLd,
   faqPageJsonLd,
+  howToJsonLd,
 } from '~/lib/seo';
 import { listPath, detailPath, homeUrl } from '~/lib/url';
 import { site } from '~/config/site';
@@ -85,6 +86,9 @@ const category = entry.data.category;
 const categoryLabel = overview?.overviewTitle ?? nav[category] ?? category;
 const articleViewSlug = detailPath(category, slug, servedLocale);
 const popularRuntimeEnabled = import.meta.env.PUBLIC_POPULAR_ENABLED === 'true';
+const hasSidebarAd = Boolean(
+  import.meta.env.PUBLIC_ADSENSE_CLIENT && import.meta.env.PUBLIC_ADSENSE_SLOT_SIDEBAR,
+);
 
 const bodyFirstImage = extractFirstBodyImage(entry.body ?? '');
 const coverSource = bodyFirstImage ? resolveArticleImage(bodyFirstImage) : undefined;
@@ -181,6 +185,10 @@ const jsonLd = [
   // Structured FAQ → FAQPage schema (codes FAQ + per-article frontmatter FAQ
   // merged — a single FAQPage per page, every question visibly rendered).
   ...(faqJsonLdItems.length > 0 ? [faqPageJsonLd(faqJsonLdItems)] : []),
+  // Optional HowTo schema for step-by-step guides.
+  ...(entry.data.howTo
+    ? [howToJsonLd({ ...entry.data.howTo, image: coverUrl })]
+    : []),
 ];
 const articleLayout = pageLayout(widgets, 'article');
 const wikiNavCounts = articleLayout === 'wiki-rail' ? new Map<string, number>() : null;
@@ -198,9 +206,9 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
 
 <LocaleLayout
   locale={locale}
-  wide
+  wide={hasSidebarAd}
   pageKind="article"
-  title={pageTitle(entry.data.title)}
+  title={pageTitle(entry.data.seoTitle ?? entry.data.title)}
   description={entry.data.description}
   keywords={entry.data.keywords}
   image={coverUrl}
@@ -321,13 +329,20 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
   <div
     data-widget-layout={articleLayout}
     data-article-layout={layoutPreset}
+    data-has-sidebar-ad={hasSidebarAd ? 'true' : 'false'}
     class:list={[
       'grid w-full gap-8 lg:gap-12',
       articleLayout !== 'wiki-rail' && layoutPreset === 'editorial'
-        ? 'lg:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_14rem_160px]'
+        ? hasSidebarAd
+          ? 'lg:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_14rem_160px]'
+          : 'lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[minmax(0,1fr)_16rem]'
         : articleLayout !== 'wiki-rail' && layoutPreset === 'databank'
-          ? 'lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_160px]'
-          : 'lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[12rem_minmax(0,1fr)_160px]',
+          ? hasSidebarAd
+            ? 'lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_160px]'
+            : 'lg:grid-cols-[11rem_minmax(0,1fr)]'
+          : hasSidebarAd
+            ? 'lg:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[12rem_minmax(0,1fr)_160px]'
+            : 'lg:grid-cols-[12rem_minmax(0,1fr)]',
     ]}
   >
     {/* Desktop TOC — left rail in classic/databank, right rail in editorial. */}
@@ -863,9 +878,11 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
       {/* Affiliate suggestions — config empty = component renders nothing (v2.0) */}
       <AffiliateSuggestion locale={locale} category={entry.data.category} />
     </article>
-    <div class="hidden min-w-0 xl:block">
-      <SidebarAd />
-    </div>
+    {hasSidebarAd && (
+      <div class="hidden min-w-0 xl:block">
+        <SidebarAd />
+      </div>
+    )}
   </div>
 
   {/* Floating back-to-top (appears after 600px of scroll) */}
@@ -978,6 +995,8 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
   }
   @media (min-width: 80rem) {
     .grid[data-widget-layout="right-rail"],
-    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 16rem 160px; }
+    .grid[data-widget-layout="wiki-rail"] { grid-template-columns: minmax(0, 1fr) 16rem; }
+    .grid[data-widget-layout="right-rail"][data-has-sidebar-ad="true"],
+    .grid[data-widget-layout="wiki-rail"][data-has-sidebar-ad="true"] { grid-template-columns: minmax(0, 1fr) 16rem 160px; }
   }
 </style>

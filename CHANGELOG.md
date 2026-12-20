@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.2] - 2026-12-20
+
+- **Ad-Free Article Reading Width & 3-Column Category Overview (`ArticlePage.astro`, `LocaleLayout.astro`, `ListPage.astro`)**: Collapse the unused `160px` right sidebar ad column when `PUBLIC_ADSENSE_CLIENT` / `PUBLIC_ADSENSE_SLOT_SIDEBAR` are unconfigured (`wide={hasSidebarAd}`), refine non-wide reading container padding (`max-w-6xl px-6 sm:px-8 lg:px-10`), and switch 3-card category `overviewSections` to `lg:grid-cols-3` to eliminate orphan second-row cards.
+- **Optional `seoTitle` / `HowTo` Schema & Default AI Crawler Allowlist (`src/content.config.ts`, `src/lib/seo.ts`, `ArticlePage.astro`, `src/pages/robots.txt.ts`)**: Support optional `seoTitle` frontmatter (keeping card/H1 `title` concise while optimizing `<title>` for SERP queries) and optional `howTo` structured data (`howToJsonLd()`), and explicitly allow `CCBot`, `GPTBot`, `ClaudeBot`, and `PerplexityBot` in `robots.txt.ts`.
+- **12px Mobile Readability Floor & Accessible Module Thumbnails (`HeroBlocks.astro`, `HomePage.astro`, `HomeModulesPack.astro`, `hero-codex.css`, `home-modules-core.css`, `inner-layouts.css`)**: Raise sub-12px micro-labels (`text-[11px]` / `0.7rem`) to `12px` (`text-xs` / `0.75rem`) across home/hero/dossier modules to pass mobile legibility audits out of the box, and populate game-agnostic descriptive `alt` text on `HomeModulesPack` thumbnails.
+
 ## [1.5.1] - 2026-12-20
 
 - **Draft Status & Incremental Sync Integrity (`package.json`, `gefeisites/lib/import.mjs`, `gefeisites/export.mjs`)**: Drop `--status ready` from `pnpm gefei:ship-fast` so incremental ships keep remote `draft`/`off` page statuses while defaulting new pages to `ready`, include full `page.content` and metadata hashes in `computePageSyncHash()` so `--fast` catches locale FAQ/metadata edits even when `document_sha256` is unchanged, clear previously uploaded pure-engine `searchIndex` when emptied, pick the nearest closing block tag in `findChunkBoundaries()`, align `.template-origin.json` (`repo` / `commit_sha`) with local-only `.git` boundary detection, and strip HTML comments before `<meta>`/`<title>` extraction with case-insensitive `noindex` matching.

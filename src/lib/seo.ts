@@ -302,6 +302,30 @@ export function pageTitle(title: string): string {
   return `${title} — ${suffix}`;
 }
 
+/** HowTo JSON-LD — emitted on step-by-step guides when visible steps mirror `entry.data.howTo`. */
+export function howToJsonLd(opts: {
+  name: string;
+  description: string;
+  steps: Array<{ name: string; text: string }>;
+  image?: string;
+}) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: opts.name,
+    description: opts.description,
+    ...(opts.image
+      ? { image: opts.image.startsWith('http') ? opts.image : `${siteUrl}${opts.image}` }
+      : {}),
+    step: opts.steps.map((s, idx) => ({
+      '@type': 'HowToStep',
+      position: idx + 1,
+      name: s.name,
+      text: s.text,
+    })),
+  };
+}
+
 /** VideoGame JSON-LD — injected on the homepage for game entity recognition. */
 export function videoGameJsonLd() {
   return {

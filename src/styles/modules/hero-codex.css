@@ -84,7 +84,7 @@ html:not(.dark) .wm-codex-masthead {
   -webkit-backdrop-filter: blur(8px);
   padding: 0.3rem 0.72rem;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;

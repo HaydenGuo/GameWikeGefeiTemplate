@@ -86,9 +86,9 @@ const isSidebarShell = widgets.components?.SiteHeader === 'sidebar-rail';
         <main
           id="main"
           class:list={[
-            'mx-auto min-h-[calc(100vh-3.5rem)] w-full px-5',
+            'mx-auto min-h-[calc(100vh-3.5rem)] w-full',
             flushTop ? 'pb-10 pt-0' : 'py-10',
-            wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
+            wide ? 'home-wide max-w-[90rem] px-5' : 'max-w-6xl px-6 sm:px-8 lg:px-10',
           ]}
         >
           <slot />
@@ -103,9 +103,9 @@ const isSidebarShell = widgets.components?.SiteHeader === 'sidebar-rail';
       <main
         id="main"
         class:list={[
-          'mx-auto min-h-[calc(100vh-3.5rem)] px-5',
+          'mx-auto min-h-[calc(100vh-3.5rem)]',
           flushTop ? 'pb-10 pt-0' : 'py-10',
-          wide ? 'home-wide max-w-[90rem]' : 'max-w-7xl',
+          wide ? 'home-wide max-w-[90rem] px-5' : 'max-w-6xl px-6 sm:px-8 lg:px-10',
         ]}
       >
         <slot />
