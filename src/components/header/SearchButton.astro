@@ -444,7 +444,184 @@ const placeholder = search.placeholder ?? 'Search...';
     const modal = document.getElementById('search-modal');
     if (!trigger || !modal) return;
 
-    let pagefindLoaded = false;
+    let searchReady = false;
+    let loadingPromise = null;
+
+    const mountFallbackSearch = async (target, placeholder, noResults) => {
+      const previewMatch = window.location.pathname.match(/^(\/_preview\/[^/]+)/);
+      const previewPrefix = previewMatch ? previewMatch[1] : '';
+      const res = await fetch(`${previewPrefix}/_d/search/index`, { headers: { Accept: 'application/json' } });
+      if (!res.ok) return false;
+      const payload = await res.json();
+      const rawItems = Array.isArray(payload) ? payload : Array.isArray(payload?.value) ? payload.value : [];
+      if (!Array.isArray(rawItems) || rawItems.length === 0) return false;
+
+      const docLang = (document.documentElement.lang || '').trim().toLowerCase();
+      const localeFiltered = docLang
+        ? rawItems.filter((entry) => !entry.locale || String(entry.locale).toLowerCase() === docLang)
+        : rawItems;
+      const items = localeFiltered.length > 0 ? localeFiltered : rawItems;
+
+      target.replaceChildren();
+      const rootEl = document.createElement('div');
+      rootEl.className = 'pagefind-ui pagefind-ui--reset';
+      const formEl = document.createElement('form');
+      formEl.className = 'pagefind-ui__form';
+      formEl.addEventListener('submit', (e) => e.preventDefault());
+      const inputEl = document.createElement('input');
+      inputEl.type = 'search';
+      inputEl.className = 'pagefind-ui__search-input';
+      inputEl.placeholder = placeholder;
+      inputEl.setAttribute('aria-label', placeholder);
+      inputEl.autocomplete = 'off';
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'pagefind-ui__search-clear';
+      clearBtn.textContent = 'Clear';
+      clearBtn.hidden = true;
+      const drawerEl = document.createElement('div');
+      drawerEl.className = 'pagefind-ui__drawer';
+      const areaEl = document.createElement('div');
+      areaEl.className = 'pagefind-ui__results-area';
+      const msgEl = document.createElement('p');
+      msgEl.className = 'pagefind-ui__message';
+      const listEl = document.createElement('ol');
+      listEl.className = 'pagefind-ui__results';
+      areaEl.append(msgEl, listEl);
+      drawerEl.appendChild(areaEl);
+      formEl.append(inputEl, clearBtn, drawerEl);
+      rootEl.appendChild(formEl);
+      target.appendChild(rootEl);
+
+      const scoreEntry = (entry, q, tokens) => {
+        const title = String(entry.title || '').toLowerCase();
+        const desc = String(entry.description || '').toLowerCase();
+        const excerpt = String(entry.excerpt || '').toLowerCase();
+        const haystack = `${title} ${desc} ${excerpt}`;
+        for (const tok of tokens) {
+          if (!haystack.includes(tok)) return 0;
+        }
+        let score = 0;
+        if (title === q) score += 100;
+        else if (title.startsWith(q)) score += 80;
+        else if (title.includes(q)) score += 65;
+        else if (tokens.every((tok) => title.includes(tok))) score += 55;
+        if (desc.includes(q)) score += 30;
+        else if (tokens.some((tok) => desc.includes(tok))) score += 15;
+        if (excerpt.includes(q)) score += 12;
+        else score += 5;
+        return score;
+      };
+
+      const renderMatches = (query) => {
+        const q = query.trim().toLowerCase();
+        clearBtn.hidden = !q;
+        listEl.replaceChildren();
+        if (!q) {
+          msgEl.textContent = '';
+          return;
+        }
+        const tokens = q.split(/\s+/).filter(Boolean);
+        const matches = items
+          .map((entry) => ({ entry, score: scoreEntry(entry, q, tokens) }))
+          .filter((item) => item.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 20)
+          .map((item) => item.entry);
+        msgEl.textContent = matches.length ? `${matches.length} results` : noResults;
+        for (const entry of matches) {
+          const li = document.createElement('li');
+          li.className = 'pagefind-ui__result';
+          const inner = document.createElement('div');
+          inner.className = 'pagefind-ui__result-inner';
+          const titleP = document.createElement('p');
+          titleP.className = 'pagefind-ui__result-title';
+          const link = document.createElement('a');
+          link.className = 'pagefind-ui__result-link';
+          const rawUrl = entry.url || '/';
+          link.href = previewPrefix && rawUrl.startsWith('/') ? `${previewPrefix}${rawUrl}` : rawUrl;
+          link.textContent = entry.title || rawUrl;
+          titleP.appendChild(link);
+          const excerptP = document.createElement('p');
+          excerptP.className = 'pagefind-ui__result-excerpt';
+          excerptP.textContent = entry.excerpt || entry.description || '';
+          inner.append(titleP, excerptP);
+          li.appendChild(inner);
+          listEl.appendChild(li);
+        }
+      };
+
+      inputEl.addEventListener('input', () => renderMatches(inputEl.value));
+      clearBtn.addEventListener('click', () => {
+        inputEl.value = '';
+        renderMatches('');
+        inputEl.focus();
+      });
+      setTimeout(() => inputEl.focus(), 60);
+      return true;
+    };
+
+    const ensureSearchMounted = async () => {
+      if (searchReady) return true;
+      if (loadingPromise) return loadingPromise;
+      loadingPromise = (async () => {
+        const target = document.getElementById('search-modal-inner');
+        if (!target) return false;
+        const noResults = target.getAttribute('data-no-results') ?? 'No matches found';
+        const placeholder = target.getAttribute('data-placeholder') ?? 'Search';
+        const isPureEngine = document.documentElement.hasAttribute('data-pure-engine');
+
+        if (!isPureEngine) {
+          try {
+            await import('/pagefind/pagefind-ui.js');
+            const PFUI = window.PagefindUI;
+            if (typeof PFUI === 'function') {
+              target.replaceChildren();
+              new PFUI({
+                element: '#' + target.id,
+                showSubResults: true,
+                showImages: false,
+                showEmptyFilters: false,
+                processResult: (result) => {
+                  if (result?.url && result.url !== '/' && !result.url.endsWith('/')) {
+                    result.url = result.url + '/';
+                  }
+                  if (result?.meta?.url && result.meta.url !== '/' && !result.meta.url.endsWith('/')) {
+                    result.meta.url = result.meta.url + '/';
+                  }
+                  return result;
+                },
+                translations: {
+                  placeholder,
+                  zero_results: noResults,
+                },
+              });
+              searchReady = true;
+              setTimeout(() => {
+                target.querySelector('input')?.focus();
+              }, 60);
+              return true;
+            }
+          } catch {
+            /* fall through to engine JSON search index */
+          }
+        }
+
+        try {
+          if (await mountFallbackSearch(target, placeholder, noResults)) {
+            searchReady = true;
+            return true;
+          }
+        } catch {
+          /* allow retry on next modal open */
+        }
+        console.warn('[search] Search index unavailable — run `pnpm build` or upload /_d/search/index.');
+        return false;
+      })().finally(() => {
+        loadingPromise = null;
+      });
+      return loadingPromise;
+    };
 
     const openModal = async () => {
       if (typeof modal.showModal === 'function') {
@@ -452,138 +629,8 @@ const placeholder = search.placeholder ?? 'Search...';
       } else {
         modal.setAttribute('open', '');
       }
-      if (!pagefindLoaded) {
-        pagefindLoaded = true;
-        try {
-          await import('/pagefind/pagefind-ui.js');
-          const PFUI = window.PagefindUI;
-          const target = document.getElementById('search-modal-inner');
-          const noResults = target?.getAttribute('data-no-results') ?? 'No matches found';
-          const placeholder = target?.getAttribute('data-placeholder') ?? 'Search';
-          if (target && typeof PFUI === 'function') {
-            target.replaceChildren();
-            new PFUI({
-              element: '#' + target.id,
-              showSubResults: true,
-              showImages: false,
-              showEmptyFilters: false,
-              // Pagefind maps dist/<dir>/index.html → "/<dir>/" — which is
-              // exactly the site's URL shape (trailingSlash:'always'). Keep a
-              // defensive normalizer: root stays "/", pages keep their slash.
-              processResult: (result) => {
-                if (result?.url && result.url !== '/' && !result.url.endsWith('/')) {
-                  result.url = result.url + '/';
-                }
-                if (result?.meta?.url && result.meta.url !== '/' && !result.meta.url.endsWith('/')) {
-                  result.meta.url = result.meta.url + '/';
-                }
-                return result;
-              },
-              translations: {
-                placeholder,
-                zero_results: noResults,
-              },
-            });
-            setTimeout(() => {
-              target.querySelector('input')?.focus();
-            }, 60);
-          } else {
-            console.warn('[search] PagefindUI not found on window after loading pagefind-ui.js');
-          }
-        } catch (err) {
-          const target = document.getElementById('search-modal-inner');
-          const noResults = target?.getAttribute('data-no-results') ?? 'No matches found';
-          const placeholder = target?.getAttribute('data-placeholder') ?? 'Search';
-          let fallbackLoaded = false;
-          if (target) {
-            try {
-              const res = await fetch('/_d/search/index', { headers: { Accept: 'application/json' } });
-              if (res.ok) {
-                const payload = await res.json();
-                const items = Array.isArray(payload) ? payload : Array.isArray(payload?.value) ? payload.value : [];
-                if (Array.isArray(items) && items.length > 0) {
-                  fallbackLoaded = true;
-                  target.replaceChildren();
-                  const rootEl = document.createElement('div');
-                  rootEl.className = 'pagefind-ui pagefind-ui--reset';
-                  const formEl = document.createElement('form');
-                  formEl.className = 'pagefind-ui__form';
-                  formEl.addEventListener('submit', (e) => e.preventDefault());
-                  const inputEl = document.createElement('input');
-                  inputEl.type = 'search';
-                  inputEl.className = 'pagefind-ui__search-input';
-                  inputEl.placeholder = placeholder;
-                  inputEl.setAttribute('aria-label', placeholder);
-                  inputEl.autocomplete = 'off';
-                  const clearBtn = document.createElement('button');
-                  clearBtn.type = 'button';
-                  clearBtn.className = 'pagefind-ui__search-clear';
-                  clearBtn.textContent = 'Clear';
-                  clearBtn.hidden = true;
-                  const drawerEl = document.createElement('div');
-                  drawerEl.className = 'pagefind-ui__drawer';
-                  const areaEl = document.createElement('div');
-                  areaEl.className = 'pagefind-ui__results-area';
-                  const msgEl = document.createElement('p');
-                  msgEl.className = 'pagefind-ui__message';
-                  const listEl = document.createElement('ol');
-                  listEl.className = 'pagefind-ui__results';
-                  areaEl.append(msgEl, listEl);
-                  drawerEl.appendChild(areaEl);
-                  formEl.append(inputEl, clearBtn, drawerEl);
-                  rootEl.appendChild(formEl);
-                  target.appendChild(rootEl);
-
-                  const renderMatches = (query) => {
-                    const q = query.trim().toLowerCase();
-                    clearBtn.hidden = !q;
-                    listEl.replaceChildren();
-                    if (!q) {
-                      msgEl.textContent = '';
-                      return;
-                    }
-                    const matches = items.filter((entry) =>
-                      `${entry.title || ''} ${entry.description || ''} ${entry.excerpt || ''}`.toLowerCase().includes(q),
-                    ).slice(0, 20);
-                    msgEl.textContent = matches.length ? `${matches.length} results` : noResults;
-                    for (const entry of matches) {
-                      const li = document.createElement('li');
-                      li.className = 'pagefind-ui__result';
-                      const inner = document.createElement('div');
-                      inner.className = 'pagefind-ui__result-inner';
-                      const titleP = document.createElement('p');
-                      titleP.className = 'pagefind-ui__result-title';
-                      const link = document.createElement('a');
-                      link.className = 'pagefind-ui__result-link';
-                      link.href = entry.url || '/';
-                      link.textContent = entry.title || entry.url || '/';
-                      titleP.appendChild(link);
-                      const excerptP = document.createElement('p');
-                      excerptP.className = 'pagefind-ui__result-excerpt';
-                      excerptP.textContent = entry.excerpt || entry.description || '';
-                      inner.append(titleP, excerptP);
-                      li.appendChild(inner);
-                      listEl.appendChild(li);
-                    }
-                  };
-
-                  inputEl.addEventListener('input', () => renderMatches(inputEl.value));
-                  clearBtn.addEventListener('click', () => {
-                    inputEl.value = '';
-                    renderMatches('');
-                    inputEl.focus();
-                  });
-                  setTimeout(() => inputEl.focus(), 60);
-                }
-              }
-            } catch {
-              /* ignore fallback fetch errors */
-            }
-          }
-          if (!fallbackLoaded) {
-            console.warn('[search] Pagefind failed to load — run `pnpm build` first.', err);
-          }
-        }
+      if (!searchReady) {
+        await ensureSearchMounted();
       } else {
         setTimeout(() => {
           modal.querySelector('input')?.focus();

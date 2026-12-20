@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { loadProject, auditProject, auditPageQuality, renderPage, projectRoot } from '../lib/project.mjs';
+import { loadProject, auditProject, auditPageQuality, renderPage, projectRoot, pruneCssBlock, collectPureEngineResources, computeThemeSimilarity } from '../lib/project.mjs';
 import { routeRequest } from '../worker.mjs';
 
 const project = await loadProject();
@@ -103,4 +103,32 @@ test('auditPageQuality flags empty h2 sections, empty tbody, unbalanced parens, 
     }),
     [],
   );
+});
+
+test('pruneCssBlock preserves last-rule cascade order and collectPureEngineResources never strips missing stylesheets', async () => {
+  const css = '.a { color: red; }\n.b { color: blue; }\n.a { color: red; }';
+  const pruned = pruneCssBlock(css, new Set(['a', 'b']));
+  assert.ok(pruned.indexOf('.b') < pruned.indexOf('.a'), `Expected .a after .b to preserve cascade, got:\n${pruned}`);
+
+  const fakeProject = {
+    theme: { 'layout.html': '<html><body class="demo"></body></html>' },
+    assets: [],
+    pages: [{
+      path: '/',
+      content: {
+        source_head: '<link rel="stylesheet" href="/_astro/missing.css"><style data-site-style="palette">:root{--brand:210 90% 50%;}</style>',
+        html: '<main class="demo">Hi</main>',
+      },
+    }],
+  };
+  const resources = await collectPureEngineResources(fakeProject, path.join(projectRoot, '.nonexistent-dist-fixture'));
+  assert.deepEqual(resources.strippedStylesheets, []);
+  assert.ok(resources.missingAssets.includes('/_astro/missing.css'));
+  assert.equal(resources.hoistSiteStyles, true);
+  assert.ok(resources.styleCss.includes('--brand:210 90% 50%'));
+
+  const simSame = computeThemeSimilarity({ 'layout.html': '<header class="a b c d"></header>', 'style.css': '.a{color:red}.b{color:blue}.c{margin:0}' }, { 'layout.html': '<header class="a b c d"></header>', 'style.css': '.a{color:red}.b{color:blue}.c{margin:0}' });
+  const simDiff = computeThemeSimilarity({ 'layout.html': '<header class="nav-pill glass-shell"></header>', 'style.css': '.nav-pill{display:flex;--surface:1}' }, { 'layout.html': '<aside class="codex-rail ledger-frame"></aside>', 'style.css': '.codex-rail{display:grid;--ink:2}' });
+  assert.equal(simSame, 1);
+  assert.ok(simDiff < 0.5, `Expected distinct themes < 0.5 similarity, got ${simDiff}`);
 });

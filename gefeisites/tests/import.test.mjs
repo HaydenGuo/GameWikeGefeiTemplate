@@ -5,21 +5,24 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { McpClient } from '../lib/mcp.mjs';
-import { importProject } from '../lib/import.mjs';
+import { importProject, offloadOversizedHtml } from '../lib/import.mjs';
 import { loadProject, sha256 } from '../lib/project.mjs';
 
-async function mockEngine() {
+async function mockEngine({ hashedUploads = false } = {}) {
   const calls = [];
   const theme = {};
   const pages = {};
   const site = { id: 's_fixture', domain: 'fixture.example', settings: { data: { existing: true }, head_html: '<meta name="existing">' } };
   let clock = 100;
+  let uploadSeq = 0;
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     response.setHeader('Content-Type', 'application/json');
     if (request.url.startsWith('/upload')) {
-      response.end(JSON.stringify({ url: `/_a/${new URL(request.url, 'http://local').searchParams.get('name')}` })); return;
+      const name = new URL(request.url, 'http://local').searchParams.get('name');
+      const url = hashedUploads ? `/_a/u${++uploadSeq}-${name}` : `/_a/${name}`;
+      response.end(JSON.stringify({ url })); return;
     }
     const message = JSON.parse(body);
     if (message.method === 'notifications/initialized') { response.writeHead(202); response.end(); return; }
@@ -321,6 +324,95 @@ test('pureEngine mode bundles style.css, inlines self-contained astro scripts, f
     });
     assert.equal(rerun.stats.writtenPages, 0);
     assert.equal(rerun.stats.skippedPages, 2);
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('pureEngine sets data-pure-engine, hoists data-site-style, clears deleted faq, invalidates fast cache on asset change, and uses immutable chunk keys', async () => {
+  const engine = await mockEngine({ hashedUploads: true });
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-contracts-'));
+  const distDir = path.join(temp, 'dist');
+  const stateDir = path.join(temp, 'state');
+  try {
+    await mkdir(path.join(distDir, 'images'), { recursive: true });
+    const heroFile = path.join(distDir, 'images/hero.webp');
+    await writeFile(heroFile, 'webp-v1');
+    const base = await loadProject();
+    const home = structuredClone(base.pages.find((p) => p.path === '/'));
+    home.content.source_head = '<style data-site-style="modules">.wm-card{padding:1rem;}</style>';
+    home.content.html = '<main><img src="/images/hero.webp"><p>Hello</p></main>';
+    home.content.faq = [{ q: 'Q1?', a: 'A1.' }];
+    home.source = { ...home.source, document_sha256: sha256('doc-v1') };
+
+    const mini = {
+      ...base,
+      pages: [home],
+      searchIndex: [],
+    };
+
+    await importProject(mini, engine.client, 'fixture.example', {
+      write: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.match(engine.pages['/'].content.html_attributes, /\bdata-pure-engine="1"/);
+    assert.ok(!engine.pages['/'].content.source_head.includes('data-site-style="modules"'));
+    assert.ok(engine.theme['style.css'].content.includes('.wm-card'));
+    assert.deepEqual(engine.pages['/'].content.faq, [{ q: 'Q1?', a: 'A1.' }]);
+    assert.ok(engine.site.settings.head_html.includes('<meta name="existing">'));
+
+    // Remove compiler-owned FAQ -> must be deleted remotely instead of lingering.
+    const noFaq = structuredClone(mini);
+    delete noFaq.pages[0].content.faq;
+    noFaq.pages[0].source.document_sha256 = sha256('doc-v2');
+    await importProject(noFaq, engine.client, 'fixture.example', {
+      write: true,
+      fast: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(engine.pages['/'].content.faq, undefined);
+
+    // Replace referenced image bytes without changing document_sha256 -> fast mode must re-upsert page!
+    await writeFile(heroFile, 'webp-v2-updated');
+    const fastAssetUpdate = await importProject(noFaq, engine.client, 'fixture.example', {
+      write: true,
+      fast: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(fastAssetUpdate.stats.skippedFastPages, 0);
+    assert.equal(fastAssetUpdate.stats.uploadedAssets, 1);
+    assert.equal(fastAssetUpdate.stats.writtenPages, 1);
+    assert.match(engine.pages['/'].content.html, /\/_a\/u\d+-hero\.webp/);
+
+    // Oversized HTML uses immutable content-addressed chunk keys <= 64 chars matching KEY_RE.
+    const chunkKeys = [];
+    const chunkClient = {
+      async call(tool, args) {
+        if (tool === 'data_put') {
+          for (const item of args.items) chunkKeys.push(item.key);
+        }
+        return { ok: true };
+      },
+    };
+    const bigSection = '<section>' + 'A'.repeat(260_000) + '</section><section>' + 'B'.repeat(260_000) + '</section>';
+    const chunked = await offloadOversizedHtml(
+      '/guides/very-long-slug-that-used-to-collide-or-cache-stale-chunks/',
+      { content: { html: `<main><section>Intro</section>${bigSection}</main>` } },
+      chunkClient,
+      's_fixture',
+    );
+    assert.ok(chunkKeys.length >= 2);
+    for (const key of chunkKeys) {
+      assert.match(key, /^[a-z0-9][a-z0-9_-]{0,63}$/);
+    }
+    assert.ok(Buffer.byteLength(JSON.stringify(chunked.content), 'utf8') <= 460_000);
   } finally {
     await engine.close();
     await rm(temp, { recursive: true, force: true });

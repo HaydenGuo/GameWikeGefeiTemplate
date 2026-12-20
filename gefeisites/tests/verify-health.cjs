@@ -33,6 +33,7 @@ const { values } = parseArgs({
     routes: { type: 'string' },
     widths: { type: 'string', default: '1440,390' },
     'check-canonical': { type: 'boolean', default: false },
+    'strict-tables': { type: 'boolean', default: false },
     'test-search': { type: 'string' },
     output: { type: 'string', default: '.gefei/verify-health.json' },
   },
@@ -85,15 +86,30 @@ async function main() {
             await document.fonts.ready;
           });
           await page.waitForLoadState('networkidle').catch(() => {});
-          const check = await page.evaluate(() => ({
-            overflow: document.documentElement.scrollWidth > window.innerWidth,
-            brokenImages: [...document.images]
-              .filter((image) => !image.closest('dialog:not([open])') && image.getAttribute('src') && !image.naturalWidth)
-              .map((image) => image.getAttribute('src')),
-            title: document.title.trim(),
-            h1: document.querySelector('h1')?.textContent?.trim() || '',
-            canonical: document.querySelector('link[rel="canonical"]')?.href || '',
-          }));
+          const check = await page.evaluate(() => {
+            const crushedTableCells = [];
+            if (window.innerWidth <= 430) {
+              for (const cell of document.querySelectorAll('table th, table td')) {
+                const rect = cell.getBoundingClientRect();
+                const text = (cell.textContent || '').trim();
+                const style = window.getComputedStyle(cell);
+                const lineHeight = Number.parseFloat(style.lineHeight) || 20;
+                if (rect.width > 0 && rect.width < 42 && text.length >= 6 && rect.height > lineHeight * 3.5) {
+                  crushedTableCells.push(text.slice(0, 32));
+                }
+              }
+            }
+            return {
+              overflow: document.documentElement.scrollWidth > window.innerWidth,
+              brokenImages: [...document.images]
+                .filter((image) => !image.closest('dialog:not([open])') && image.getAttribute('src') && !image.naturalWidth)
+                .map((image) => image.getAttribute('src')),
+              crushedTableCells: crushedTableCells.slice(0, 10),
+              title: document.title.trim(),
+              h1: document.querySelector('h1')?.textContent?.trim() || '',
+              canonical: document.querySelector('link[rel="canonical"]')?.href || '',
+            };
+          });
           if (values['test-search'] && route === '/' && !searchTest) {
             const trigger = page.locator('#search-trigger').first();
             await trigger.click();
@@ -109,6 +125,9 @@ async function main() {
           assert.deepEqual(pageErrors, [], `Uncaught pageerror on ${route} at ${width}px: ${pageErrors.join('; ')}`);
           assert.equal(check.overflow, false, `Horizontal overflow on ${route} at ${width}px`);
           assert.deepEqual(check.brokenImages, [], `Broken images on ${route} at ${width}px: ${check.brokenImages.join(', ')}`);
+          if (values['strict-tables']) {
+            assert.deepEqual(check.crushedTableCells, [], `Crushed mobile table cells on ${route} at ${width}px: ${check.crushedTableCells.join(', ')}`);
+          }
           assert.ok(check.title.length > 0, `Empty title on ${route}`);
           assert.ok(check.h1.length > 0, `Missing h1 on ${route}`);
           if (values['check-canonical']) {
