@@ -357,7 +357,7 @@ function main() {
     if (destStat) {
       const destDigest = fileHashes(destAbs);
       if (initBaseline) {
-        nextBaseHashes[relPath] = destDigest.lf;
+        nextBaseHashes[relPath] = srcDigest.lf;
         skippedUnchanged.push(relPath);
         continue;
       }
