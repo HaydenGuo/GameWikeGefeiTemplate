@@ -837,20 +837,23 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
         )
       }
 
-      {/* Helpful feedback — no backend; thanks message + nudge to comments */}
+      {/* Helpful feedback & native GeFeiSites like/share hooks */}
       <div
         class="mt-10 flex flex-col items-center gap-2 border-t border-border pt-6 text-center"
         data-helpful-root
       >
         <p class="text-sm text-muted-foreground">{shared.wasThisHelpful}</p>
-        <div class="flex gap-2" data-helpful-buttons>
+        <div class="flex flex-wrap items-center justify-center gap-2" data-helpful-buttons>
           <button
             type="button"
             data-helpful-yes
+            data-gf-like
             class="btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             aria-label={shared.feedbackYes ?? 'Yes'}
           >
             <Icon name="lucide:thumbs-up" class="h-3.5 w-3.5" />
+            <span>{shared.feedbackYes ?? 'Yes'}</span>
+            <span data-gf-like-count class="tabular-nums text-muted-foreground empty:hidden"></span>
           </button>
           <button
             type="button"
@@ -860,7 +863,25 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
           >
             <Icon name="lucide:thumbs-down" class="h-3.5 w-3.5" />
           </button>
+          <button
+            type="button"
+            data-helpful-share
+            data-gf-share
+            data-share-title={entry.data.title}
+            data-copied-text={(shared.copied as string) ?? 'Copied!'}
+            class="btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            aria-label={(shared.share as string) ?? 'Share'}
+          >
+            <Icon name="lucide:share-2" class="h-3.5 w-3.5" />
+            <span>{(shared.share as string) ?? 'Share'}</span>
+          </button>
         </div>
+        <span
+          data-helpful-share-msg
+          data-gf-share-msg
+          aria-live="polite"
+          class="text-xs font-medium text-nav empty:hidden"
+        ></span>
         <p class="hidden text-sm font-medium text-nav" data-helpful-thanks>
           {shared.feedbackThanks}
         </p>
@@ -888,90 +909,120 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
   {/* Floating back-to-top (appears after 600px of scroll) */}
   <BackToTop />
   <ArticleMedia labels={shared.articleMedia} />
-</LocaleLayout>
-
-{popularRuntimeEnabled && (
-  <script is:inline define:vars={{ articleViewSlug }}>
-    // Cloudflare Pages Functions + Neon are opt-in; pure-engine and static
-    // deployments emit no request to a non-existent API endpoint.
-    if (!document.documentElement?.hasAttribute?.('data-pure-engine')) {
-      void fetch('/api/article-view', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ slug: articleViewSlug }),
-        keepalive: true,
-      }).catch(() => {
-        /* Statistics must never block reading. */
-      });
-    }
-  </script>
-)}
-
-<script>
-  // Reading progress bar — article scroll depth as a top-edge bar.
-  (() => {
-    const bar = document.getElementById('reading-progress');
-    if (!bar) return;
-    const onScroll = () => {
-      const doc = document.documentElement;
-      const scrollable = doc.scrollHeight - doc.clientHeight;
-      const pct = scrollable > 0 ? Math.min(100, (window.scrollY / scrollable) * 100) : 0;
-      bar.style.width = pct + '%';
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-  })();
-
-  // Quick Answer copy button.
-  (() => {
-    const btn = document.querySelector('[data-copy-summary]');
-    const text = document.querySelector('[data-summary-text]');
-    if (!btn || !text) return;
-    btn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(text.textContent ?? '');
-        btn.setAttribute('title', btn.getAttribute('data-copied-title') ?? 'Copied!');
-        setTimeout(() => btn.removeAttribute('title'), 1500);
-      } catch {
-        /* clipboard unavailable */
+  {popularRuntimeEnabled && (
+    <script is:inline define:vars={{ articleViewSlug }}>
+      // Cloudflare Pages Functions + Neon are opt-in; pure-engine and static
+      // deployments emit no request to a non-existent API endpoint.
+      if (!document.documentElement?.hasAttribute?.('data-pure-engine')) {
+        void fetch('/api/article-view', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ slug: articleViewSlug }),
+          keepalive: true,
+        }).catch(() => {
+          /* Statistics must never block reading. */
+        });
       }
-    });
-  })();
+    </script>
+  )}
+  <script is:inline data-site-script="article-ui">
+    (() => {
+      const bar = document.getElementById('reading-progress');
+      if (bar) {
+        const onScroll = () => {
+          const doc = document.documentElement;
+          const scrollable = doc.scrollHeight - doc.clientHeight;
+          const pct = scrollable > 0 ? Math.min(100, (window.scrollY / scrollable) * 100) : 0;
+          bar.style.width = pct + '%';
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      }
 
-  // Helpful feedback — no backend; swap buttons for a thank-you message.
-  // Choice persists in localStorage so repeat visitors aren't re-asked.
-  (() => {
-    const root = document.querySelector('[data-helpful-root]');
-    if (!root) return;
-    const buttons = root.querySelector('[data-helpful-buttons]');
-    const thanks = root.querySelector('[data-helpful-thanks]');
-    if (!buttons || !thanks) return;
-    const KEY = 'gf-feedback:' + (location.host || 'wiki') + location.pathname;
-    const LEGACY_KEY = 'aw-feedback-' + location.pathname;
-    let stored: string | null = null;
-    try {
-      stored = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
-    } catch {
-      /* ignore */
-    }
-    if (stored) {
-      buttons.classList.add('hidden');
-      thanks.classList.remove('hidden');
-      return;
-    }
-    const answer = () => {
+      const copyBtn = document.querySelector('[data-copy-summary]');
+      const summaryText = document.querySelector('[data-summary-text]');
+      if (copyBtn && summaryText) {
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(summaryText.textContent ?? '');
+            copyBtn.setAttribute('title', copyBtn.getAttribute('data-copied-title') ?? 'Copied!');
+            setTimeout(() => copyBtn.removeAttribute('title'), 1500);
+          } catch {
+            /* clipboard unavailable */
+          }
+        });
+      }
+
+      const root = document.querySelector('[data-helpful-root]');
+      if (!root) return;
+      const isPureEngine = document.documentElement.hasAttribute('data-pure-engine');
+      const buttons = root.querySelector('[data-helpful-buttons]');
+      const thanks = root.querySelector('[data-helpful-thanks]');
+      if (isPureEngine) {
+        if (thanks) {
+          root.querySelector('[data-helpful-no]')?.addEventListener('click', () => {
+            thanks.classList.remove('hidden');
+          });
+        }
+        return;
+      }
+
+      const shareBtn = root.querySelector('[data-helpful-share]');
+      const shareMsg = root.querySelector('[data-helpful-share-msg]');
+      if (shareBtn) {
+        shareBtn.addEventListener('click', async () => {
+          const url = window.location.href;
+          const title = shareBtn.getAttribute('data-share-title') || document.title;
+          if (navigator.share) {
+            try {
+              await navigator.share({ title, url });
+              return;
+            } catch {
+              return;
+            }
+          }
+          try {
+            await navigator.clipboard.writeText(url);
+            if (shareMsg) {
+              shareMsg.textContent = shareBtn.getAttribute('data-copied-text') || 'Copied!';
+              setTimeout(() => {
+                shareMsg.textContent = '';
+              }, 2000);
+            }
+          } catch {
+            /* clipboard unavailable */
+          }
+        });
+      }
+
+      if (!buttons || !thanks) return;
+      const KEY = 'gf-feedback:' + (location.host || 'wiki') + location.pathname;
+      const LEGACY_KEY = 'aw-feedback-' + location.pathname;
+      let stored = null;
       try {
-        localStorage.setItem(KEY, '1');
+        stored = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
       } catch {
         /* ignore */
       }
-      buttons.classList.add('hidden');
-      thanks.classList.remove('hidden');
-    };
-    root.querySelector('[data-helpful-yes]')?.addEventListener('click', answer);
-    root.querySelector('[data-helpful-no]')?.addEventListener('click', answer);
-  })();
-</script>
+      if (stored) {
+        buttons.classList.add('hidden');
+        thanks.classList.remove('hidden');
+        return;
+      }
+      const answer = () => {
+        try {
+          localStorage.setItem(KEY, '1');
+        } catch {
+          /* ignore */
+        }
+        buttons.classList.add('hidden');
+        thanks.classList.remove('hidden');
+      };
+      root.querySelector('[data-helpful-yes]')?.addEventListener('click', answer);
+      root.querySelector('[data-helpful-no]')?.addEventListener('click', answer);
+    })();
+  </script>
+</LocaleLayout>
 
 <style>
   .prose :global(p),

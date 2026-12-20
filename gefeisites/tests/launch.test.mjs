@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { McpClient } from '../lib/mcp.mjs';
 import { DEFAULT_WIKI_FUNNEL, runEngineCheck, syncRedirects, runLaunchPipeline } from '../lib/launch.mjs';
 
-async function mockLaunchEngine({ checkErrors = 0, migrating = false, aiCrawlersNoZone = false } = {}) {
+async function mockLaunchEngine({ checkErrors = 0, extraWarnings = [], migrating = false, aiCrawlersNoZone = false } = {}) {
   const calls = [];
   let checkCount = 0;
   const server = createServer(async (request, response) => {
@@ -44,6 +44,7 @@ async function mockLaunchEngine({ checkErrors = 0, migrating = false, aiCrawlers
           const findings = [
             { level: 'warn', code: 'design_unstyled', path: 'style.css' },
             { level: 'warn', code: 'title_long', path: '/guides/long/' },
+            ...extraWarnings,
             ...(checkErrors > 0 ? [{ level: 'error', code: 'broken_link', path: '/' }] : []),
           ];
           success({ done: true, checked: 20, total: 20, errors: checkErrors, warnings: 2, findings });
@@ -181,5 +182,25 @@ test('runLaunchPipeline performs zero writes unless apply=true and blocks publis
     assert.equal(migratingEngine.calls.filter((c) => c.name === 'indexnow_submit').length, 0);
   } finally {
     await migratingEngine.close();
+  }
+
+  const criticalWarnEngine = await mockLaunchEngine({
+    extraWarnings: [{ level: 'warn', code: 'dataset_gf_camel', path: 'script.js' }],
+  });
+  try {
+    await assert.rejects(
+      runLaunchPipeline(criticalWarnEngine.client, 'wiki.example', { apply: true, publish: true }),
+      /critical warning\(s\): dataset_gf_camel/,
+    );
+    assert.equal(criticalWarnEngine.calls.filter((c) => c.name === 'publish').length, 0);
+
+    const acceptedRes = await runLaunchPipeline(criticalWarnEngine.client, 'wiki.example', {
+      apply: true,
+      publish: true,
+      acceptedWarnings: ['design_unstyled', 'dataset_gf_camel'],
+    });
+    assert.ok(acceptedRes.published);
+  } finally {
+    await criticalWarnEngine.close();
   }
 });

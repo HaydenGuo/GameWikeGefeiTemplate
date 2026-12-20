@@ -1,6 +1,6 @@
 {
   "name": "gamewike-gefei-template",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "type": "module",
   "description": "Open-source game wiki site template. Astro + GeFeiSites / Cloudflare Pages. Static-first, fast, beginner-friendly.",
   "license": "MIT",

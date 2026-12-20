@@ -91,6 +91,11 @@ export async function loadProject(source = defaultSource) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+  try {
+    theme['script.js'] = await readFile(path.join(source, 'theme', 'script.js'), 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   const icon = path.join(projectRoot, 'public/brand-mark-512.png');
   const bytes = await readFile(icon);
   const assets = [{ path: '/brand-mark-512.png', file: 'public/brand-mark-512.png', absoluteFile: icon, brand: true, bytes: bytes.length, sha256: sha256(bytes), note: 'Original template brand mark' }];
@@ -334,13 +339,21 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   const loadedStylesheets = [];
   const scriptHrefs = [];
   const scriptSet = new Set();
+  const nonModuleScriptHrefs = new Set();
   const inlinedScripts = {};
+  const loadedHoistedScripts = [];
+  const hoistedScriptChunks = [];
+  const siteScriptsSeen = new Set();
   const imagePaths = new Set();
   const unsupportedAssets = new Set();
   const missingAssets = new Set();
   const siteStyleBuckets = { design: [], palette: [], modules: [] };
   const siteStyleSeen = { design: new Set(), palette: new Set(), modules: new Set() };
-  const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : [])];
+  const extraEnvelopes = [
+    project.site?.settings?.data?.migration_fallback,
+    project.site?.settings?.data?.default_page_envelope,
+  ].filter(Boolean).map((env) => ({ content: env }));
+  const allDocs = [...project.pages, ...(project.notFound ? [project.notFound] : []), ...extraEnvelopes];
   const usedTokens = new Set([
     'dark', 'black', 'broken', 'copied', 'active', 'open', 'is-open',
     'pagefind-ui__result-link', 'pagefind-ui__result-title',
@@ -383,11 +396,28 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
   };
 
   const scanScripts = (text = '') => {
-    for (const match of String(text).matchAll(/<script\b[^>]*src=["'](\/(?:_astro|scripts)\/[^"']+\.js(?:\?[^"']*)?)["'][^>]*><\/script>/gi)) {
-      const href = match[1];
-      if (href && !scriptSet.has(href)) {
+    const str = String(text);
+    for (const match of str.matchAll(/<script\b([^>]*)src=["'](\/(?:_astro|scripts)\/[^"']+\.js(?:\?[^"']*)?)["']([^>]*)><\/script>/gi)) {
+      const attrs = `${match[1] || ''} ${match[3] || ''}`;
+      const href = match[2];
+      if (!href) continue;
+      if (!scriptSet.has(href)) {
         scriptSet.add(href);
         scriptHrefs.push(href);
+      }
+      if (href.startsWith('/scripts/') && !/\btype\s*=\s*["']module["']/i.test(attrs)) {
+        nonModuleScriptHrefs.add(href);
+      }
+    }
+    for (const match of str.matchAll(/<script\b([^>]*)\bdata-site-script\s*=\s*["']([a-z0-9_-]+)["']([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/\bsrc\s*=/i.test(`${match[1] || ''} ${match[3] || ''}`)) continue;
+      const id = match[2].toLowerCase();
+      const body = match[4].trim();
+      if (body && !siteScriptsSeen.has(id)) {
+        siteScriptsSeen.add(id);
+        collectTokens(body);
+        scanAssets(body);
+        hoistedScriptChunks.push(`/* site-script:${id} */\n;(() => {\n${body}\n})();`);
       }
     }
   };
@@ -429,6 +459,11 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
       const js = await readFile(jsPath, 'utf8');
       if (/\bimport\s+[\s\S]*?\bfrom\b|\bimport\s*['"]/.test(js)) {
         unsupportedAssets.add(href);
+      } else if (nonModuleScriptHrefs.has(href) && !/\bexport\b/.test(js)) {
+        loadedHoistedScripts.push(href);
+        collectTokens(js);
+        scanAssets(js);
+        hoistedScriptChunks.push(`/* ${href} */\n;(() => {\n${js.trim()}\n})();`);
       } else {
         inlinedScripts[href] = js.replace(/<\/script/gi, '<\\/script');
         collectTokens(js);
@@ -487,10 +522,15 @@ export async function collectPureEngineResources(project, distDir = path.join(pr
     }
   }
 
+  const scriptJs = hoistedScriptChunks.join('\n');
+
   return {
     styleCss: combinedCss,
+    scriptJs,
     strippedStylesheets: loadedStylesheets,
+    strippedScripts: loadedHoistedScripts,
     hoistSiteStyles: Boolean(hoistedSiteCss),
+    hoistSiteScripts: siteScriptsSeen.size > 0,
     inlinedScripts,
     imageAssets,
     unsupportedAssets: [...unsupportedAssets].sort(),

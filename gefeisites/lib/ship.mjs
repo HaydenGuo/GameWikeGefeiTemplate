@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { importProject } from './import.mjs';
+import { importProject, syncSearchIndex } from './import.mjs';
 import { runLaunchPipeline, syncRedirects } from './launch.mjs';
 import { projectRoot, sha256 } from './project.mjs';
 
@@ -51,6 +51,7 @@ export async function shipProject(project, client, site, options = {}) {
     concurrency = 6,
     fast = false,
     pureEngine = false,
+    allowChunking = false,
     distDir,
     legacyUrls = [],
     redirects = [],
@@ -96,6 +97,7 @@ export async function shipProject(project, client, site, options = {}) {
   }
 
   const siteId = remote?.id || remote?.site_id || site;
+  const deferSearchIndex = Boolean(apply && pureEngine && publish);
   const imported = await importProject(project, client, siteId, {
     write: Boolean(apply),
     status: apply ? status : undefined,
@@ -103,6 +105,8 @@ export async function shipProject(project, client, site, options = {}) {
     concurrency,
     fast,
     pureEngine,
+    allowChunking,
+    deferSearchIndex,
     ...(distDir ? { distDir } : {}),
     stateDirectory,
   });
@@ -161,6 +165,16 @@ export async function shipProject(project, client, site, options = {}) {
     acceptedWarnings: effectiveAcceptedWarnings,
   });
 
+  let searchIndex = null;
+  if (deferSearchIndex && launch?.published) {
+    searchIndex = await syncSearchIndex(project, client, siteId, { stateDirectory });
+    if (imported?.pureEngineSummary) {
+      imported.pureEngineSummary.searchIndexUploaded = searchIndex.uploaded;
+      imported.pureEngineSummary.searchIndexCount = searchIndex.count;
+      delete imported.pureEngineSummary.searchIndexDeferred;
+    }
+  }
+
   return {
     apply: Boolean(apply),
     pureEngine: Boolean(pureEngine),
@@ -169,5 +183,6 @@ export async function shipProject(project, client, site, options = {}) {
     assetsDeployed,
     redirects: redirectsResult,
     launch,
+    ...(searchIndex ? { searchIndex } : {}),
   };
 }

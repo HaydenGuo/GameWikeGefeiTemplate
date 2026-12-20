@@ -369,7 +369,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         privacyLabel={privacyLabel}
       />
     )}
-    <script is:inline>
+    <script is:inline data-site-script="pvuv-bridge">
       (() => {
         const emit = (name, props) => {
           if (typeof window.pvuv === 'function') {

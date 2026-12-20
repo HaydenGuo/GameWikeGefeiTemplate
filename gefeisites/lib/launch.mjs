@@ -21,6 +21,14 @@ function chunk(items, size) {
   return batches;
 }
 
+export const CRITICAL_PUBLISH_WARNINGS = new Set([
+  'dead_link',
+  'broken_link',
+  'dataset_gf_camel',
+  'similar_theme',
+  'similar_copy',
+]);
+
 export async function runEngineCheck(client, site, {
   maxAttempts = 12,
   acceptedWarnings = ['design_unstyled'],
@@ -37,14 +45,16 @@ export async function runEngineCheck(client, site, {
   const errors = findings.filter((item) => item?.level === 'error');
   const accepted = findings.filter((item) => item?.level !== 'error' && acceptedSet.has(item?.code));
   const actionableWarnings = findings.filter((item) => item?.level !== 'error' && !acceptedSet.has(item?.code));
+  const blockingWarnings = actionableWarnings.filter((item) => CRITICAL_PUBLISH_WARNINGS.has(item?.code));
   const errorCount = errors.length || Number(result?.errors || 0);
   return {
     done: Boolean(result?.done),
     attempts,
     checked: result?.checked ?? 0,
     total: result?.total ?? 0,
-    ok: Boolean(result?.done) && errorCount === 0,
+    ok: Boolean(result?.done) && errorCount === 0 && blockingWarnings.length === 0,
     errors,
+    blockingWarnings,
     actionableWarnings,
     acceptedWarnings: accepted,
     raw: result,
@@ -149,6 +159,10 @@ export async function runLaunchPipeline(client, site, options = {}) {
     if (!check.done) throw new Error('Refusing to publish: engine check did not finish');
     if (check.errors.length > 0 || Number(check.raw?.errors || 0) > 0) {
       throw new Error(`Refusing to publish: engine check reported ${check.errors.length || check.raw?.errors} error(s)`);
+    }
+    if (check.blockingWarnings?.length > 0) {
+      const codes = [...new Set(check.blockingWarnings.map((item) => item.code))].join(', ');
+      throw new Error(`Refusing to publish: engine check reported critical warning(s): ${codes}`);
     }
     published = await client.call('publish', {
       site: siteId,

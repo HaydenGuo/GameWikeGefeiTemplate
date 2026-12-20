@@ -5,7 +5,14 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { McpClient } from '../lib/mcp.mjs';
-import { computePageSyncHash, findChunkBoundaries, importProject, offloadOversizedHtml } from '../lib/import.mjs';
+import {
+  computePageSyncHash,
+  findChunkBoundaries,
+  fitSearchIndexPayload,
+  importProject,
+  offloadOversizedHtml,
+  syncSearchIndex,
+} from '../lib/import.mjs';
 import { loadProject, sha256 } from '../lib/project.mjs';
 
 async function mockEngine({ hashedUploads = false } = {}) {
@@ -456,6 +463,151 @@ test('pureEngine sets data-pure-engine, hoists data-site-style, clears deleted f
       assert.match(key, /^[a-z0-9][a-z0-9_-]{0,63}$/);
     }
     assert.ok(Buffer.byteLength(JSON.stringify(chunked.content), 'utf8') <= 460_000);
+
+    // Indexable pages (noindex: false) refuse silent core-content chunking unless data-gf-offload or allowChunking: true.
+    await assert.rejects(
+      offloadOversizedHtml(
+        '/guides/core-seo-article/',
+        { noindex: false, content: { html: `<main><section>Intro</section>${bigSection}</main>` } },
+        chunkClient,
+        's_fixture',
+      ),
+      /Refusing to silently offload indexable page/,
+    );
+    const allowedChunked = await offloadOversizedHtml(
+      '/guides/core-seo-article/',
+      { noindex: false, content: { html: `<main><section>Intro</section>${bigSection}</main>` } },
+      chunkClient,
+      's_fixture',
+      null,
+      { allowChunking: true },
+    );
+    assert.ok(allowedChunked.content.html.includes('data-gf-chunks='));
+
+    const explicitAppendix = await offloadOversizedHtml(
+      '/guides/appendix-article/',
+      {
+        noindex: false,
+        content: { html: `<main><article><h2>Core Answer</h2><p>Keep in SSR HTML.</p></article><div data-gf-offload>${bigSection}</div></main>` },
+      },
+      chunkClient,
+      's_fixture',
+    );
+    assert.ok(explicitAppendix.content.html.includes('<h2>Core Answer</h2>'));
+    assert.ok(explicitAppendix.content.html.includes('data-gf-chunks='));
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test('v1.6.0 pureEngine hoists data-site-script and /scripts/*.js into theme/script.js, transforms default_page_envelope, preserves language hosts, trims oversized searchIndex, and excludes draft/off pages', async () => {
+  const engine = await mockEngine();
+  engine.site.settings.languages = [
+    { code: 'en', label: 'EN' },
+    { code: 'ja', label: 'JA', path: '/ja', host: 'ja.fixture.example' },
+  ];
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-v160-'));
+  const distDir = path.join(temp, 'dist');
+  const stateDir = path.join(temp, 'state');
+  try {
+    await mkdir(path.join(distDir, 'scripts'), { recursive: true });
+    await writeFile(path.join(distDir, 'scripts/shared-widget.js'), 'window.__sharedWidgetLoaded = true;');
+    const base = await loadProject();
+    const home = structuredClone(base.pages.find((p) => p.path === '/'));
+    const draftPage = structuredClone(base.pages.find((p) => p.path === '/about/'));
+    const offPage = { ...structuredClone(draftPage), path: '/retired/' };
+    const hoistedTag = '<script is:inline data-site-script="search-ui">window.__hoistedSearch = 1;</script>';
+    const extScriptTag = '<script src="/scripts/shared-widget.js"></script>';
+
+    home.content.html = `<main><p>Home</p>${hoistedTag}${extScriptTag}<script is:inline>window.__pageLocal = 1;</script></main>`;
+    draftPage.content.html = `<main><p>Draft</p>${hoistedTag}</main>`;
+    offPage.content.html = `<main><p>Off</p>${hoistedTag}</main>`;
+
+    // Pre-populate draft and off remote pages so status is preserved when importing without forced status.
+    engine.pages['/about/'] = { path: '/about/', status: 'draft', updated_at: 1, content: {} };
+    engine.pages['/retired/'] = { path: '/retired/', status: 'off', updated_at: 1, content: {} };
+
+    const mini = {
+      ...base,
+      site: {
+        ...base.site,
+        settings: {
+          ...base.site.settings,
+          languages: [
+            { code: 'en', label: 'EN' },
+            { code: 'ja', label: 'JA', path: '/ja' },
+          ],
+          data: {
+            ...base.site.settings.data,
+            default_page_envelope: {
+              html_attributes: ' lang="en"',
+              body_attributes: ' class="antialiased"',
+              source_head: `${hoistedTag}<script>window.__keepTheme = 1;</script>`,
+              document_tail: '</html>',
+            },
+          },
+        },
+      },
+      pages: [home, draftPage, offPage],
+      searchIndex: [
+        { url: '/', title: 'Home', description: 'Live home', kind: 'page', excerpt: 'Live' },
+        { url: '/about/', title: 'About Draft', description: 'Draft', kind: 'page', excerpt: 'Draft' },
+        { url: '/retired/', title: 'Retired Off', description: 'Off', kind: 'page', excerpt: 'Off' },
+      ],
+    };
+
+    const res = await importProject(mini, engine.client, 'fixture.example', {
+      write: true,
+      defaultStatus: 'ready',
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(res.pureEngineSummary.hoistedSiteScripts, true);
+    assert.ok(engine.theme['script.js']?.content.includes('window.__hoistedSearch = 1;'));
+    assert.ok(engine.theme['script.js']?.content.includes('window.__sharedWidgetLoaded = true;'));
+    assert.equal((engine.theme['script.js'].content.match(/window\.__hoistedSearch/g) || []).length, 1);
+    assert.ok(!engine.pages['/'].content.html.includes('data-site-script="search-ui"'));
+    assert.ok(!engine.pages['/'].content.html.includes('/scripts/shared-widget.js'));
+    assert.ok(engine.pages['/'].content.html.includes('window.__pageLocal = 1;'));
+
+    const envOut = engine.site.settings.data.default_page_envelope;
+    assert.match(envOut.html_attributes, /\bdata-pure-engine="1"/);
+    assert.ok(!envOut.source_head.includes('data-site-script="search-ui"'));
+    assert.ok(envOut.source_head.includes('window.__keepTheme = 1;'));
+
+    // Remote custom language host preserved during settings merge.
+    assert.equal(engine.site.settings.languages.find((l) => l.code === 'ja')?.host, 'ja.fixture.example');
+
+    // Uploaded search index excludes draft (/about/) and off (/retired/) pages!
+    const searchPuts = engine.calls.filter((c) => c.name === 'data_put' && c.args.collection === 'search');
+    assert.deepEqual(searchPuts.at(-1)?.args.items[0].value.map((x) => x.url), ['/']);
+
+    // Standalone syncSearchIndex also honors excludePaths.
+    const syncRes = await syncSearchIndex(mini, engine.client, 's_fixture', {
+      stateDirectory: stateDir,
+      excludePaths: ['/'],
+    });
+    assert.equal(syncRes.uploaded, true);
+    assert.equal(syncRes.count, 0);
+
+    // computePageSyncHash invalidates when hoisted scriptJs changes.
+    const hashA = computePageSyncHash(home, { pureEngine: true, pureResources: { hoistSiteScripts: true, scriptJs: 'a()' } });
+    const hashB = computePageSyncHash(home, { pureEngine: true, pureResources: { hoistSiteScripts: true, scriptJs: 'b()' } });
+    assert.notEqual(hashA, hashB);
+
+    // fitSearchIndexPayload trims >250KB payloads down to <=245KB.
+    const hugeEntries = Array.from({ length: 950 }, (_, idx) => ({
+      url: `/guides/entry-${idx}/`,
+      title: `Guide Entry Number ${idx}`,
+      description: 'Detailed guide description.',
+      kind: 'post',
+      excerpt: 'E'.repeat(200),
+    }));
+    assert.ok(JSON.stringify(hugeEntries).length > 250_000);
+    const fitted = fitSearchIndexPayload(hugeEntries);
+    assert.ok(JSON.stringify(fitted).length <= 245_000);
   } finally {
     await engine.close();
     await rm(temp, { recursive: true, force: true });
