@@ -180,7 +180,7 @@
   border-radius: 9999px;
   border: 1px solid hsl(var(--brand) / 0.35);
   background: hsl(var(--brand) / 0.1);
-  font: 700 0.7rem/1 ui-monospace, SFMono-Regular, monospace;
+  font: 700 0.75rem/1 ui-monospace, SFMono-Regular, monospace;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: hsl(var(--foreground));

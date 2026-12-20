@@ -173,7 +173,10 @@ const ArticleCover = resolveWidget(widgets, 'ArticleCover', DefaultArticleCover,
 
     {
       overviewSections.length > 0 && (
-        <section class="grid gap-3.5 sm:grid-cols-2" aria-label={`${title} overview`}>
+        <section
+          class:list={['grid gap-3.5 sm:grid-cols-2', overviewSections.length === 3 ? 'lg:grid-cols-3' : '']}
+          aria-label={`${title} overview`}
+        >
           {overviewSections.map((sec) => (
             <div class="rounded-lg border bg-card p-4">
               <h2 class="text-base font-bold tracking-tight text-foreground" style="font-family: var(--font-heading, var(--font-sans))">{sec.heading}</h2>
