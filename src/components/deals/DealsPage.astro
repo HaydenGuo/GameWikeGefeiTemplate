@@ -234,7 +234,9 @@ const steamUrl = steamAppId ? `https://store.steampowered.com/app/${steamAppId}/
     }
   }
 
-  {
+  if (document.documentElement?.hasAttribute?.('data-pure-engine')) {
+    void loadDeals();
+  } else {
     document.querySelector('#deals-refresh')?.addEventListener('click', () => {
       try { manualRefreshAt = Math.max(manualRefreshAt, Number(localStorage.getItem(refreshKey) || 0)); } catch { /* use the in-memory timestamp */ }
       if (Date.now() - manualRefreshAt < refreshCooldown) {
@@ -252,6 +254,6 @@ const steamUrl = steamAppId ? `https://store.steampowered.com/app/${steamAppId}/
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && Date.now() - lastLoadedAt >= hour) void loadDeals();
     });
+    updateRefreshButton();
   }
-  updateRefreshButton();
 </script>

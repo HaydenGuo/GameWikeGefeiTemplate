@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
-import { buildSearchIndex, extractMetaContent, splitDocument, splitForExport } from '../export.mjs';
+import { buildSearchIndex, extractMetaContent, resolveTemplateOrigin, splitDocument, splitForExport } from '../export.mjs';
 import { importProject } from '../lib/import.mjs';
 import { McpClient } from '../lib/mcp.mjs';
 import { loadProject, renderPage, sha256 } from '../lib/project.mjs';
@@ -256,4 +256,34 @@ test('extractMetaContent is attribute-order independent and buildSearchIndex sco
   assert.equal(idx[0].locale, 'ja');
   assert.ok(!idx[0].excerpt.includes('Global Navigation Links'));
   assert.ok(idx[0].excerpt.includes('Main Heading Focused main body answer.'));
+});
+
+test('splitDocument ignores commented meta/title tags, matches uppercase NOINDEX, and resolveTemplateOrigin honors scaffold keys without leaking parent git HEAD', async () => {
+  const html = `<!DOCTYPE html><html lang="en"><head>
+    <!-- <title>Commented Out Draft Title</title><meta name="robots" content="index,follow" /><meta name="description" content="Wrong commented desc" /> -->
+    <title>Active Live Title</title>
+    <meta name="description" content="Active live description." />
+    <meta name="robots" content="NOINDEX, FOLLOW" />
+  </head><body><main><p>Body</p></main></body></html>`;
+  const doc = splitDocument(html);
+  assert.equal(doc.title, 'Active Live Title');
+  assert.equal(doc.description, 'Active live description.');
+  assert.equal(doc.noindex, true);
+
+  const nestedNoGit = await mkdtemp(path.join(process.cwd(), '.tmp-origin-test-'));
+  try {
+    const withoutFile = await resolveTemplateOrigin(nestedNoGit);
+    assert.equal(withoutFile.source_commit, 'unknown');
+
+    await writeFile(
+      path.join(nestedNoGit, '.template-origin.json'),
+      JSON.stringify({ repo: 'HaydenGuo/GameWikeGefeiTemplate', commit_sha: 'd3b8c8a0adc8' }),
+      'utf8',
+    );
+    const withScaffoldKeys = await resolveTemplateOrigin(nestedNoGit);
+    assert.equal(withScaffoldKeys.source_template, 'HaydenGuo/GameWikeGefeiTemplate');
+    assert.equal(withScaffoldKeys.source_commit, 'd3b8c8a0adc8');
+  } finally {
+    await rm(nestedNoGit, { recursive: true, force: true });
+  }
 });

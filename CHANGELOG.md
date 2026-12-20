@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.1] - 2026-12-20
+
+- **Draft Status & Incremental Sync Integrity (`package.json`, `gefeisites/lib/import.mjs`, `gefeisites/export.mjs`)**: Drop `--status ready` from `pnpm gefei:ship-fast` so incremental ships keep remote `draft`/`off` page statuses while defaulting new pages to `ready`, include full `page.content` and metadata hashes in `computePageSyncHash()` so `--fast` catches locale FAQ/metadata edits even when `document_sha256` is unchanged, clear previously uploaded pure-engine `searchIndex` when emptied, pick the nearest closing block tag in `findChunkBoundaries()`, align `.template-origin.json` (`repo` / `commit_sha`) with local-only `.git` boundary detection, and strip HTML comments before `<meta>`/`<title>` extraction with case-insensitive `noindex` matching.
+- **Cascade Layer Order, Pure-Engine Deals Timer & Zero-Friction Backport/Sync Baselines (`gefeisites/lib/project.mjs`, `DealsPage.astro`, `scripts/sync-template.mjs`, `scripts/apply-template.ts`)**: Keep first-occurrence `@layer` block order in `pruneCssBlock()`, skip `1s` refresh interval and synchronous button re-enable in pure-engine `DealsPage.astro`, fail-closed (`baseline_missing`) on first `sync-template.mjs` run when local files diverge without a baseline (with `.template-origin.json` `origin_hashes` fallback, LF-normalized comparison, and `--init-baseline`), and automatically write `.template-init-hashes.json` at the end of non-dry-run `apply-template.ts`.
+
 ## [1.5.0] - 2026-12-20
 
 - **Pure-Engine CSS Hoisting & Cascade Integrity (`gefeisites/lib/project.mjs`, `gefeisites/lib/import.mjs`, `BaseLayout.astro`)**: Preserve last-rule CSS cascade order during `pruneCssBlock` deduplication, never strip unread `<link rel="stylesheet">` tags when `dist` files are missing (surfacing `missingAssets`), hoist global `<style data-site-style="design|palette|modules">` blocks into `theme/style.css` once per site in `--pure-engine` mode instead of repeating inline styles per page, and expose offline 4-gram `computeThemeSimilarity()`.

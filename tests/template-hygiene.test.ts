@@ -60,6 +60,7 @@ describe('template hygiene, FAQ contract, and validation gates (v1.3.0)', () => 
     const pkg = JSON.parse(read('package.json'));
     const landing = read('src/config/landing.ts');
     expect(pkg.scripts['gefei:ship-fast']).toContain('pnpm check:fast');
+    expect(pkg.scripts['gefei:ship-fast']).not.toContain('--status');
     expect(landing).toContain(`export const PROJECT_VERSION = '${pkg.version}';`);
   });
 });
@@ -132,6 +133,21 @@ describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-te
       expect(readFileSync(join(toDir, 'src/themes/design.ts'), 'utf8')).toContain('custom-local');
       const report = JSON.parse(conflict.stdout);
       expect(report.requires_merge.some((r: { file: string; reason?: string }) => r.file === 'src/themes/design.ts' && r.reason === 'local_modified_since_last_sync')).toBe(true);
+
+      // First-sync fail-closed when baseline is missing and local diverges from upstream
+      rmSync(join(toDir, '.template-sync-state.json'), { force: true });
+      const missingBaseline = spawnSync(process.execPath, [syncScript, '--from', fromDir, '--to', toDir, '--apply'], { encoding: 'utf8' });
+      expect(missingBaseline.status).toBe(2);
+      expect(readFileSync(join(toDir, 'src/themes/design.ts'), 'utf8')).toContain('custom-local');
+      expect(JSON.parse(missingBaseline.stdout).requires_merge.some((r: { file: string; reason?: string }) => r.file === 'src/themes/design.ts' && r.reason === 'baseline_missing')).toBe(true);
+
+      // --init-baseline records current local state without overwriting local edits
+      const initBase = spawnSync(process.execPath, [syncScript, '--from', fromDir, '--to', toDir, '--init-baseline', '--apply'], { encoding: 'utf8' });
+      expect(initBase.status).toBe(0);
+      expect(readFileSync(join(toDir, 'src/themes/design.ts'), 'utf8')).toContain('custom-local');
+      const afterInit = spawnSync(process.execPath, [syncScript, '--from', fromDir, '--to', toDir, '--apply'], { encoding: 'utf8' });
+      expect(afterInit.status).toBe(2);
+      expect(JSON.parse(afterInit.stdout).requires_merge.some((r: { file: string; reason?: string }) => r.file === 'src/themes/design.ts' && r.reason === 'local_modified_since_last_sync')).toBe(true);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }

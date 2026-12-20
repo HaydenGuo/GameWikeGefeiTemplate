@@ -154,17 +154,19 @@ function sliceUtf8Chunks(str, maxBytes = 160_000) {
   return chunks;
 }
 
-function findChunkBoundaries(html = '', keepBudget = 240_000) {
+export function findChunkBoundaries(html = '', keepBudget = 240_000) {
   const mainMatch = /<main\b[^>]*>/i.exec(html);
   const searchFrom = mainMatch ? mainMatch.index + mainMatch[0].length : 0;
   let extractStart = -1;
   const targetOffset = Math.min(html.length, searchFrom + Math.min(keepBudget, Math.floor(html.length * 0.25)));
-  // Prefer a top-level closing tag boundary after keeping an initial readable slice.
+  // Pick the nearest closing block tag at or after targetOffset after keeping an initial readable slice.
   for (const tag of ['</section>', '</details>', '</article>', '</div>', '</p>']) {
     const idx = html.indexOf(tag, targetOffset);
     if (idx >= searchFrom) {
-      extractStart = idx + tag.length;
-      break;
+      const candidateEnd = idx + tag.length;
+      if (extractStart < 0 || candidateEnd < extractStart) {
+        extractStart = candidateEnd;
+      }
     }
   }
   if (extractStart < 0) return null;
@@ -238,11 +240,18 @@ export async function offloadOversizedHtml(pagePath, pageData, client, site, chu
   };
 }
 
-function computePageSyncHash(page, { pureEngine = false, pureResources = null, effectiveAssets = [] } = {}) {
+export function computePageSyncHash(page, { pureEngine = false, pureResources = null, effectiveAssets = [] } = {}) {
   const docSha = page.source?.document_sha256;
   if (!docSha) return null;
   const serialized = JSON.stringify(page.content || {});
-  const parts = [docSha];
+  const metaSerialized = JSON.stringify({
+    kind: page.kind || '',
+    template: page.template || '',
+    title: page.title || '',
+    description: page.description || '',
+    noindex: Boolean(page.noindex),
+  });
+  const parts = [docSha, `content:${sha256(serialized)}`, `meta:${sha256(metaSerialized)}`];
   for (const asset of effectiveAssets) {
     if (asset?.path && serialized.includes(asset.path)) {
       parts.push(`asset:${asset.path}:${asset.sha256}`);
@@ -258,7 +267,7 @@ function computePageSyncHash(page, { pureEngine = false, pureResources = null, e
       if (serialized.includes(href)) parts.push(`js:${href}:${sha256(code)}`);
     }
   }
-  return parts.length === 1 ? docSha : sha256(parts.join('|'));
+  return sha256(parts.join('|'));
 }
 
 export async function importProject(project, client, site, {
@@ -563,7 +572,7 @@ export async function importProject(project, client, site, {
   });
 
   let searchIndexUploaded = false;
-  if (pureEngine && Array.isArray(project.searchIndex) && project.searchIndex.length > 0) {
+  if (pureEngine && Array.isArray(project.searchIndex) && (project.searchIndex.length > 0 || Boolean(state.searchIndexSha256))) {
     const searchSha = sha256(JSON.stringify(project.searchIndex));
     if (state.searchIndexSha256 !== searchSha) {
       await client.call('data_put', {

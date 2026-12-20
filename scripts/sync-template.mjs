@@ -117,6 +117,7 @@ function assertNoSymlinkChain(rootReal, relPosix, label) {
 }
 
 const SYNC_STATE_FILENAME = '.template-sync-state.json';
+const ORIGIN_STATE_FILENAME = '.template-origin.json';
 
 function parseArgs(argv) {
   let from = '';
@@ -124,6 +125,7 @@ function parseArgs(argv) {
   let apply = false;
   let allowPartial = false;
   let force = false;
+  let initBaseline = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -139,8 +141,10 @@ function parseArgs(argv) {
       allowPartial = true;
     } else if (arg === '--force') {
       force = true;
+    } else if (arg === '--init-baseline') {
+      initBaseline = true;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node scripts/sync-template.mjs --from <templateRoot> --to <siteRoot> [--apply] [--allow-partial] [--force]');
+      console.log('Usage: node scripts/sync-template.mjs --from <templateRoot> --to <siteRoot> [--apply] [--init-baseline] [--allow-partial] [--force]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
@@ -157,6 +161,7 @@ function parseArgs(argv) {
     apply,
     allowPartial,
     force,
+    initBaseline,
   };
 }
 
@@ -168,6 +173,19 @@ function readSyncBaseHashes(toReal) {
   try {
     const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
     return parsed && typeof parsed.base_hashes === 'object' && parsed.base_hashes ? parsed.base_hashes : {};
+  } catch {
+    return {};
+  }
+}
+
+function readOriginBaseHashes(toReal) {
+  assertNoSymlinkChain(toReal, ORIGIN_STATE_FILENAME, 'origin metadata');
+  const originPath = join(toReal, ORIGIN_STATE_FILENAME);
+  const lst = lstatIfExists(originPath);
+  if (!lst || !lst.isFile()) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(originPath, 'utf8'));
+    return parsed && typeof parsed.origin_hashes === 'object' && parsed.origin_hashes ? parsed.origin_hashes : {};
   } catch {
     return {};
   }
@@ -253,12 +271,19 @@ function checkConsumerContracts(toReal) {
   return requiresMerge;
 }
 
-function sha256(filePath) {
-  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+function fileHashes(filePath) {
+  const buf = readFileSync(filePath);
+  const raw = createHash('sha256').update(buf).digest('hex');
+  if (buf.includes(0)) {
+    return { raw, lf: raw };
+  }
+  const normalized = buf.toString('utf8').replace(/\r\n/g, '\n');
+  const lf = createHash('sha256').update(normalized, 'utf8').digest('hex');
+  return { raw, lf };
 }
 
 function main() {
-  const { from, to, apply, allowPartial, force } = parseArgs(process.argv.slice(2));
+  const { from, to, apply, allowPartial, force, initBaseline } = parseArgs(process.argv.slice(2));
 
   const fromReal = assertRealDirectory(from, 'Source template');
   const toReal = assertRealDirectory(to, 'Target site');
@@ -308,8 +333,9 @@ function main() {
   }
 
   const uniqueFiles = Array.from(new Set(candidateFiles)).sort((a, b) => a.localeCompare(b));
-  const baseHashes = readSyncBaseHashes(toReal);
-  const nextBaseHashes = { ...baseHashes };
+  const syncBaseHashes = readSyncBaseHashes(toReal);
+  const originBaseHashes = readOriginBaseHashes(toReal);
+  const nextBaseHashes = { ...syncBaseHashes };
   const pendingCopies = [];
   const plannedOrCopied = [];
   const skippedUnchanged = [];
@@ -327,33 +353,50 @@ function main() {
       throw new Error(`Refused to overwrite non-file destination: ${destAbs}`);
     }
 
-    const srcHash = sha256(srcAbs);
+    const srcDigest = fileHashes(srcAbs);
     if (destStat) {
-      const destHash = sha256(destAbs);
-      if (srcHash === destHash) {
-        nextBaseHashes[relPath] = srcHash;
+      const destDigest = fileHashes(destAbs);
+      if (initBaseline) {
+        nextBaseHashes[relPath] = destDigest.lf;
         skippedUnchanged.push(relPath);
         continue;
       }
-      const recordedBase = baseHashes[relPath];
-      if (recordedBase && destHash !== recordedBase && !force) {
+      if (srcDigest.lf === destDigest.lf) {
+        nextBaseHashes[relPath] = srcDigest.lf;
+        skippedUnchanged.push(relPath);
+        continue;
+      }
+      const recordedBase = syncBaseHashes[relPath] || originBaseHashes[relPath];
+      if (!recordedBase && !force) {
+        requiresMerge.push({
+          file: relPath,
+          reason: 'baseline_missing',
+          local_sha256: destDigest.lf,
+          upstream_sha256: srcDigest.lf,
+          action: `No sync baseline recorded for ${relPath} and local differs from upstream; inspect diff, pass --init-baseline --apply to record local state, or pass --force to overwrite.`,
+        });
+        continue;
+      }
+      if (recordedBase && destDigest.lf !== recordedBase && destDigest.raw !== recordedBase && !force) {
         requiresMerge.push({
           file: relPath,
           reason: 'local_modified_since_last_sync',
           base_sha256: recordedBase,
-          local_sha256: destHash,
-          upstream_sha256: srcHash,
+          local_sha256: destDigest.lf,
+          upstream_sha256: srcDigest.lf,
           action: `Local edits detected in ${relPath}; merge manually or pass --force to overwrite with upstream.`,
         });
         continue;
       }
+    } else if (initBaseline) {
+      continue;
     }
 
-    pendingCopies.push({ relPath, srcAbs, destAbs, srcHash });
+    pendingCopies.push({ relPath, srcAbs, destAbs, srcHash: srcDigest.lf });
     plannedOrCopied.push(relPath);
   }
 
-  const blockedByContracts = requiresMerge.length > 0 && !allowPartial;
+  const blockedByContracts = !initBaseline && requiresMerge.length > 0 && !allowPartial;
   if (apply && !blockedByContracts) {
     for (const item of pendingCopies) {
       mkdirSync(dirname(item.destAbs), { recursive: true });
@@ -369,19 +412,19 @@ function main() {
   }
 
   const summary = {
-    mode: apply ? 'apply' : 'dry-run',
+    mode: initBaseline ? (apply ? 'init-baseline' : 'init-baseline-dry-run') : (apply ? 'apply' : 'dry-run'),
     allow_partial: allowPartial,
     from: toPosix(fromReal),
     to: toPosix(toReal),
     planned_or_copied: plannedOrCopied,
     skipped_unchanged: skippedUnchanged,
     missing_in_source: missingInSource,
-    requires_merge: requiresMerge,
+    requires_merge: initBaseline ? [] : requiresMerge,
   };
 
   console.log(JSON.stringify(summary, null, 2));
 
-  if (requiresMerge.length > 0) {
+  if (!initBaseline && requiresMerge.length > 0) {
     const files = requiresMerge.map((entry) => entry.file).join(', ');
     console.error(
       `WARNING: Consumer contract check failed for: ${files}. Do NOT treat this upgrade as complete until all requires_merge entries are merged.`,

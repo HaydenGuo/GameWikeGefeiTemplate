@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { McpClient } from '../lib/mcp.mjs';
-import { importProject, offloadOversizedHtml } from '../lib/import.mjs';
+import { computePageSyncHash, findChunkBoundaries, importProject, offloadOversizedHtml } from '../lib/import.mjs';
 import { loadProject, sha256 } from '../lib/project.mjs';
 
 async function mockEngine({ hashedUploads = false } = {}) {
@@ -390,6 +390,49 @@ test('pureEngine sets data-pure-engine, hoists data-site-style, clears deleted f
     assert.equal(fastAssetUpdate.stats.uploadedAssets, 1);
     assert.equal(fastAssetUpdate.stats.writtenPages, 1);
     assert.match(engine.pages['/'].content.html, /\/_a\/u\d+-hero\.webp/);
+
+    // Edit page.content.faq without changing document_sha256 -> computePageSyncHash & --fast must re-upsert!
+    const faqOnlyEdit = structuredClone(noFaq);
+    faqOnlyEdit.pages[0].content.faq = [{ q: 'Locale FAQ Q?', a: 'Locale FAQ A.' }];
+    assert.notEqual(computePageSyncHash(faqOnlyEdit.pages[0]), computePageSyncHash(noFaq.pages[0]));
+    const fastFaqRes = await importProject(faqOnlyEdit, engine.client, 'fixture.example', {
+      write: true,
+      fast: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(fastFaqRes.stats.skippedFastPages, 0);
+    assert.deepEqual(engine.pages['/'].content.faq, [{ q: 'Locale FAQ Q?', a: 'Locale FAQ A.' }]);
+
+    // Upload non-empty searchIndex, then clear it when searchIndex becomes empty [].
+    const withSearch = structuredClone(faqOnlyEdit);
+    withSearch.searchIndex = [{ url: '/', title: 'Home', description: 'Desc', kind: 'page', excerpt: 'Hello' }];
+    const s1 = await importProject(withSearch, engine.client, 'fixture.example', {
+      write: true,
+      fast: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(s1.pureEngineSummary.searchIndexUploaded, true);
+    const clearedSearch = structuredClone(withSearch);
+    clearedSearch.searchIndex = [];
+    const s2 = await importProject(clearedSearch, engine.client, 'fixture.example', {
+      write: true,
+      fast: true,
+      pureEngine: true,
+      distDir,
+      stateDirectory: stateDir,
+    });
+    assert.equal(s2.pureEngineSummary.searchIndexUploaded, true);
+    const searchPuts = engine.calls.filter((c) => c.name === 'data_put' && c.args.collection === 'search');
+    assert.deepEqual(searchPuts.at(-1)?.args.items[0].value, []);
+
+    // findChunkBoundaries picks nearest closing tag after targetOffset rather than distant </section>.
+    const nearParaHtml = `<main><p>${'x'.repeat(9_000)}</p><p>${'y'.repeat(40_000)}</p><section>${'z'.repeat(120_000)}</section></main>`;
+    const bounds = findChunkBoundaries(nearParaHtml, 8_000);
+    assert.ok(bounds && bounds.extractStart < 15_000, `Expected nearest </p> boundary (<15000), got ${bounds?.extractStart}`);
 
     // Oversized HTML uses immutable content-addressed chunk keys <= 64 chars matching KEY_RE.
     const chunkKeys = [];

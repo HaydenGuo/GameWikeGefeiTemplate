@@ -2,6 +2,9 @@
 dist/
 .astro/
 .gefei/
+.template-origin.json
+.template-init-hashes.json
+.template-sync-state.json
 
 # dependencies
 node_modules/
