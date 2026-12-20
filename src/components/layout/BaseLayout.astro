@@ -347,9 +347,9 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
       </>
     )}
     {preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
-    {designStyle && <style is:inline set:html={designStyle} />}
-    <style is:inline set:html={paletteStyle} />
-    {moduleStyle && <style is:inline set:html={moduleStyle} />}
+    {designStyle && <style is:inline data-site-style="design" set:html={designStyle} />}
+    <style is:inline data-site-style="palette" set:html={paletteStyle} />
+    {moduleStyle && <style is:inline data-site-style="modules" set:html={moduleStyle} />}
   </head>
   <body class="min-h-screen text-foreground antialiased">
     <slot />

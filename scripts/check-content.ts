@@ -56,7 +56,7 @@ const ARTICLE_IMAGE_USE_RE = /<ArticleImage\b[^>]*\bsrc\s*=\s*\{\s*[A-Za-z_$][\w
 const FIXED_REGION_HEADING_RE = /^#{2,6}\s+(?:quick\s+answer|sources?)\b/i;
 const FIXED_REGION_COMPONENT_RE = /<(?:QuickAnswer|Sources)\b/i;
 const CALLOUT_TYPE_RE = /<Callout\b[^>]*\btype\s*=\s*["']([^"']+)["']/g;
-const VALID_CALLOUT_TYPES = new Set(['info', 'tip', 'warn', 'danger']);
+const VALID_CALLOUT_TYPES = new Set(['info', 'note', 'tip', 'warn', 'warning', 'danger']);
 
 const files: string[] = [];
 (function walk(dir: string) {

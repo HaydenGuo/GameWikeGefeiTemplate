@@ -1032,7 +1032,10 @@ const exploreModules = configuredExploreModules.map((module: any) =>
       if (status) { status.hidden = true; status.textContent = labels.unavailableHint; }
       statsRoot.querySelector('dl')?.setAttribute('aria-busy', 'false');
     };
-    if (appId) {
+    const isPureEngine = Boolean(document.documentElement?.hasAttribute?.('data-pure-engine'));
+    if (isPureEngine) {
+      unavailable();
+    } else if (appId) {
       fetch(`/api/game-deals?appid=${encodeURIComponent(appId)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) })
         .then((response) => { if (!response.ok) throw new Error('Steam data unavailable'); return response.json(); })
         .then((data) => {
@@ -1284,7 +1287,7 @@ const exploreModules = configuredExploreModules.map((module: any) =>
     // explicitly enabled. Static deployments keep their build-time links.
     const index = articleIndex;
     const items = Array.from(document.querySelectorAll('[data-popular-item]'));
-    if (items.length > 0) {
+    if (items.length > 0 && !document.documentElement?.hasAttribute?.('data-pure-engine')) {
       fetch('/api/popular?days=7&limit=3', { headers: { accept: 'application/json' } })
         .then((response) => (response.ok ? response.json() : null))
         .then((popular) => {

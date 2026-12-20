@@ -14,7 +14,8 @@
  */
 import { Icon } from 'astro-icon/components';
 
-type CalloutType = 'info' | 'tip' | 'warn' | 'danger';
+type CanonicalCalloutType = 'info' | 'tip' | 'warn' | 'danger';
+type CalloutType = CanonicalCalloutType | 'note' | 'warning';
 
 interface Props {
   type?: CalloutType;
@@ -24,7 +25,7 @@ interface Props {
 
 const { type = 'info', title } = Astro.props;
 
-const styles: Record<CalloutType, { icon: string; box: string; iconColor: string }> = {
+const styles: Record<CanonicalCalloutType, { icon: string; box: string; iconColor: string }> = {
   info: {
     icon: 'lucide:info',
     box: 'border-nav/40 bg-nav/5',
@@ -47,12 +48,21 @@ const styles: Record<CalloutType, { icon: string; box: string; iconColor: string
   },
 };
 
-const validTypes = Object.keys(styles) as CalloutType[];
-if (!Object.prototype.hasOwnProperty.call(styles, type)) {
+const typeAliases: Record<CalloutType, CanonicalCalloutType> = {
+  info: 'info',
+  note: 'info',
+  tip: 'tip',
+  warn: 'warn',
+  warning: 'warn',
+  danger: 'danger',
+};
+
+const validTypes = Object.keys(typeAliases) as CalloutType[];
+if (!Object.prototype.hasOwnProperty.call(typeAliases, type)) {
   throw new Error(`Invalid <Callout type="${String(type)}"> — expected one of: ${validTypes.join(', ')}`);
 }
 
-const s = styles[type];
+const s = styles[typeAliases[type]];
 ---
 
 <aside class={`not-prose my-4 flex items-start gap-3 rounded-lg border p-4 text-sm text-foreground ${s.box}`} role="note">

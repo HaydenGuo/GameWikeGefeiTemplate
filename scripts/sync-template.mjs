@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
@@ -115,11 +116,14 @@ function assertNoSymlinkChain(rootReal, relPosix, label) {
   }
 }
 
+const SYNC_STATE_FILENAME = '.template-sync-state.json';
+
 function parseArgs(argv) {
   let from = '';
   let to = '';
   let apply = false;
   let allowPartial = false;
+  let force = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -133,8 +137,10 @@ function parseArgs(argv) {
       apply = true;
     } else if (arg === '--allow-partial') {
       allowPartial = true;
+    } else if (arg === '--force') {
+      force = true;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node scripts/sync-template.mjs --from <templateRoot> --to <siteRoot> [--apply] [--allow-partial]');
+      console.log('Usage: node scripts/sync-template.mjs --from <templateRoot> --to <siteRoot> [--apply] [--allow-partial] [--force]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
@@ -150,7 +156,21 @@ function parseArgs(argv) {
     to: resolve(to),
     apply,
     allowPartial,
+    force,
   };
+}
+
+function readSyncBaseHashes(toReal) {
+  assertNoSymlinkChain(toReal, SYNC_STATE_FILENAME, 'sync state');
+  const statePath = join(toReal, SYNC_STATE_FILENAME);
+  const lst = lstatIfExists(statePath);
+  if (!lst || !lst.isFile()) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
+    return parsed && typeof parsed.base_hashes === 'object' && parsed.base_hashes ? parsed.base_hashes : {};
+  } catch {
+    return {};
+  }
 }
 
 function assertSafeDestination(siteRootReal, relPosix, destAbs) {
@@ -238,7 +258,7 @@ function sha256(filePath) {
 }
 
 function main() {
-  const { from, to, apply, allowPartial } = parseArgs(process.argv.slice(2));
+  const { from, to, apply, allowPartial, force } = parseArgs(process.argv.slice(2));
 
   const fromReal = assertRealDirectory(from, 'Source template');
   const toReal = assertRealDirectory(to, 'Target site');
@@ -288,6 +308,8 @@ function main() {
   }
 
   const uniqueFiles = Array.from(new Set(candidateFiles)).sort((a, b) => a.localeCompare(b));
+  const baseHashes = readSyncBaseHashes(toReal);
+  const nextBaseHashes = { ...baseHashes };
   const pendingCopies = [];
   const plannedOrCopied = [];
   const skippedUnchanged = [];
@@ -305,12 +327,29 @@ function main() {
       throw new Error(`Refused to overwrite non-file destination: ${destAbs}`);
     }
 
-    if (destStat && sha256(srcAbs) === sha256(destAbs)) {
-      skippedUnchanged.push(relPath);
-      continue;
+    const srcHash = sha256(srcAbs);
+    if (destStat) {
+      const destHash = sha256(destAbs);
+      if (srcHash === destHash) {
+        nextBaseHashes[relPath] = srcHash;
+        skippedUnchanged.push(relPath);
+        continue;
+      }
+      const recordedBase = baseHashes[relPath];
+      if (recordedBase && destHash !== recordedBase && !force) {
+        requiresMerge.push({
+          file: relPath,
+          reason: 'local_modified_since_last_sync',
+          base_sha256: recordedBase,
+          local_sha256: destHash,
+          upstream_sha256: srcHash,
+          action: `Local edits detected in ${relPath}; merge manually or pass --force to overwrite with upstream.`,
+        });
+        continue;
+      }
     }
 
-    pendingCopies.push({ relPath, srcAbs, destAbs });
+    pendingCopies.push({ relPath, srcAbs, destAbs, srcHash });
     plannedOrCopied.push(relPath);
   }
 
@@ -319,7 +358,14 @@ function main() {
     for (const item of pendingCopies) {
       mkdirSync(dirname(item.destAbs), { recursive: true });
       copyFileSync(item.srcAbs, item.destAbs);
+      nextBaseHashes[item.relPath] = item.srcHash;
     }
+    const statePath = join(toReal, SYNC_STATE_FILENAME);
+    writeFileSync(
+      statePath,
+      JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), base_hashes: nextBaseHashes }, null, 2) + '\n',
+      'utf8',
+    );
   }
 
   const summary = {

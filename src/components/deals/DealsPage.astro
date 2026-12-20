@@ -115,6 +115,14 @@ const steamUrl = steamAppId ? `https://store.steampowered.com/app/${steamAppId}/
   }
 
   async function loadDeals(force = false) {
+    if (document.documentElement?.hasAttribute?.('data-pure-engine')) {
+      render({ steam: null, offers: [], popularity: { games: [] } });
+      const updated = document.querySelector<HTMLElement>('#deals-updated');
+      if (updated) updated.textContent = copy.unavailable || '';
+      const button = document.querySelector<HTMLButtonElement>('#deals-refresh');
+      if (button) button.disabled = true;
+      return;
+    }
     if (loading || (!force && lastLoadedAt && Date.now() - lastLoadedAt < hour)) return;
     loading = true;
     const updated = document.querySelector<HTMLElement>('#deals-updated');

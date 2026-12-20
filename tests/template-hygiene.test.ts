@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (rel: string) => readFileSync(resolve(root, rel), 'utf8');
@@ -59,5 +61,79 @@ describe('template hygiene, FAQ contract, and validation gates (v1.3.0)', () => 
     const landing = read('src/config/landing.ts');
     expect(pkg.scripts['gefei:ship-fast']).toContain('pnpm check:fast');
     expect(landing).toContain(`export const PROJECT_VERSION = '${pkg.version}';`);
+  });
+});
+
+describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-template protection', () => {
+  it('supports note and warning Callout aliases and eliminates mojibake duplicate requirements file', () => {
+    const callout = read('src/components/mdx/Callout.astro');
+    const checkContent = read('scripts/check-content.ts');
+    expect(callout).toContain("note: 'info'");
+    expect(callout).toContain("warning: 'warn'");
+    expect(checkContent).toContain("'note'");
+    expect(checkContent).toContain("'warning'");
+    expect(existsSync(resolve(root, 'requirements/00浜嬪疄鏉ユ簮.md'))).toBe(false);
+    expect(existsSync(resolve(root, 'requirements/00事实来源.md'))).toBe(true);
+  });
+
+  it('guards pure-engine client scripts against 404 Pagefind/API fetches and marks hoisted site styles', () => {
+    expect(read('src/components/header/SearchButton.astro')).toContain("hasAttribute('data-pure-engine')");
+    expect(read('src/components/home/HomePage.astro')).toContain("hasAttribute?.('data-pure-engine')");
+    expect(read('src/components/deals/DealsPage.astro')).toContain("hasAttribute?.('data-pure-engine')");
+    expect(read('src/components/article/ArticlePage.astro')).toContain("hasAttribute?.('data-pure-engine')");
+    const baseLayout = read('src/components/layout/BaseLayout.astro');
+    expect(baseLayout).toContain('data-site-style="design"');
+    expect(baseLayout).toContain('data-site-style="palette"');
+    expect(baseLayout).toContain('data-site-style="modules"');
+  });
+
+  it('detects 3-way local modifications in scripts/sync-template.mjs instead of blindly overwriting', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'sync-template-3way-'));
+    try {
+      const fromDir = join(scratch, 'template');
+      const toDir = join(scratch, 'site');
+      mkdirSync(join(fromDir, 'src/themes'), { recursive: true });
+      mkdirSync(join(fromDir, 'src/styles/modules'), { recursive: true });
+      writeFileSync(join(fromDir, 'src/themes/design.ts'), 'export const v = 1;\n');
+      writeFileSync(join(fromDir, 'src/styles/modules/base.css'), '.wm{display:block}\n');
+      for (const rel of [
+        'src/lib/home-composition.ts',
+        'src/lib/widget-registry.ts',
+        'src/lib/module-styles.ts',
+        'src/components/home/HeroBlocks.astro',
+        'src/components/home/blocks/HomeModulesPack.astro',
+        'src/components/mdx/ProgressTracker.astro',
+        'src/components/mdx/ItemTooltipCard.astro',
+      ]) {
+        mkdirSync(join(fromDir, rel, '..'), { recursive: true });
+        writeFileSync(join(fromDir, rel), '// v1\n');
+      }
+      cpSync(fromDir, toDir, { recursive: true });
+      // Satisfy consumer contract markers in target site
+      mkdirSync(join(toDir, 'src/components/layout'), { recursive: true });
+      mkdirSync(join(toDir, 'src/components/article'), { recursive: true });
+      writeFileSync(join(toDir, 'src/components/layout/BaseLayout.astro'), 'moduleStylesCss pageKind');
+      writeFileSync(join(toDir, 'src/components/layout/LocaleLayout.astro'), "'pill-dock' 'atlas-index' pageKind");
+      writeFileSync(join(toDir, 'src/components/home/HomePage.astro'), 'optimizeThumb codex-ledger pageKind="home"');
+      writeFileSync(join(toDir, 'src/components/article/ArticlePage.astro'), 'hero-banner db-dossier pageKind="article"');
+      writeFileSync(join(toDir, 'src/components/article/ListPage.astro'), 'pageKind="category"');
+
+      const syncScript = resolve(root, 'scripts/sync-template.mjs');
+      const first = spawnSync(process.execPath, [syncScript, '--from', fromDir, '--to', toDir, '--apply'], { encoding: 'utf8' });
+      expect(first.status).toBe(0);
+      expect(existsSync(join(toDir, '.template-sync-state.json'))).toBe(true);
+
+      // Modify both upstream AND local differently -> 3-way conflict must block overwrite (exit 2)
+      writeFileSync(join(fromDir, 'src/themes/design.ts'), 'export const v = 2;\n');
+      writeFileSync(join(toDir, 'src/themes/design.ts'), 'export const v = "custom-local";\n');
+
+      const conflict = spawnSync(process.execPath, [syncScript, '--from', fromDir, '--to', toDir, '--apply'], { encoding: 'utf8' });
+      expect(conflict.status).toBe(2);
+      expect(readFileSync(join(toDir, 'src/themes/design.ts'), 'utf8')).toContain('custom-local');
+      const report = JSON.parse(conflict.stdout);
+      expect(report.requires_merge.some((r: { file: string; reason?: string }) => r.file === 'src/themes/design.ts' && r.reason === 'local_modified_since_last_sync')).toBe(true);
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 });

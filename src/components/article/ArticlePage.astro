@@ -875,16 +875,18 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
 
 {popularRuntimeEnabled && (
   <script is:inline define:vars={{ articleViewSlug }}>
-    // Cloudflare Pages Functions + Neon are opt-in; static deployments emit no
-    // request to a non-existent API endpoint.
-    void fetch('/api/article-view', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ slug: articleViewSlug }),
-      keepalive: true,
-    }).catch(() => {
-      /* Statistics must never block reading. */
-    });
+    // Cloudflare Pages Functions + Neon are opt-in; pure-engine and static
+    // deployments emit no request to a non-existent API endpoint.
+    if (!document.documentElement?.hasAttribute?.('data-pure-engine')) {
+      void fetch('/api/article-view', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ slug: articleViewSlug }),
+        keepalive: true,
+      }).catch(() => {
+        /* Statistics must never block reading. */
+      });
+    }
   </script>
 )}
 
@@ -927,10 +929,11 @@ const TableOfContents = resolveWidget(widgets, 'TableOfContents', DefaultTableOf
     const buttons = root.querySelector('[data-helpful-buttons]');
     const thanks = root.querySelector('[data-helpful-thanks]');
     if (!buttons || !thanks) return;
-    const KEY = 'aw-feedback-' + location.pathname;
+    const KEY = 'gf-feedback:' + (location.host || 'wiki') + location.pathname;
+    const LEGACY_KEY = 'aw-feedback-' + location.pathname;
     let stored: string | null = null;
     try {
-      stored = localStorage.getItem(KEY);
+      stored = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
     } catch {
       /* ignore */
     }
