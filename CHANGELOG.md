@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1] - 2026-12-25
+
+- `FaqSection.astro`: support optional `group` H2 headings and `locale`-aware internal links (wired in `src/pages/faq.astro` and `src/pages/[locale]/faq.astro`).
+- `BaseLayout.astro`: rename `data-site-script="pvuv-bridge"` and `__gfPvuvTracked` to `stats-bridge` / `__gfTracked` to reduce `stealth_pvuv_word` warnings.
+- `scripts/check-seo-gates.ts`: decode basic HTML entities (`&amp;`, `&quot;`, `&#39;`, `&lt;`, `&gt;`) before checking `<title>` length.
+- `HomeModulesPack.astro`: localize `Browse all →` links via `shared.browseAll`.
+
 ## [1.6.0] - 2026-12-20
 
 - **Cloak-Safe Search Index & Post-Publish Search Sync (`SearchButton.astro`, `gefeisites/lib/import.mjs`, `gefeisites/lib/ship.mjs`, `gefeisites/lib/launch.mjs`)**: Keep `/_d/search/index` as a quote-delimited string literal so `esbuild` minification never precedes `/_d/...` with `}` and GeFeiSites strict stealth cloaking always rewrites it; export `syncSearchIndex()` + `fitSearchIndexPayload()` to progressively trim oversized search payloads below GeFeiSites' `256 KB` `DATA_MAX_BYTES` budget, exclude `draft` / `off` pages from uploaded search indexes, defer search index sync in `shipProject` (`apply && pureEngine && publish`) until after `publish` succeeds, and block `publish` in `runLaunchPipeline` on critical structural warnings (`dead_link`, `broken_link`, `dataset_gf_camel`, `similar_theme`, `similar_copy`) unless explicitly accepted.

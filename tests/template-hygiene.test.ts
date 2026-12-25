@@ -86,7 +86,7 @@ describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-te
     expect(baseLayout).toContain('data-site-style="design"');
     expect(baseLayout).toContain('data-site-style="palette"');
     expect(baseLayout).toContain('data-site-style="modules"');
-    expect(baseLayout).toContain('data-site-script="pvuv-bridge"');
+    expect(baseLayout).toContain('data-site-script="stats-bridge"');
 
     const searchBtn = read('src/components/header/SearchButton.astro');
     expect(searchBtn).toContain('data-site-script="search-ui"');

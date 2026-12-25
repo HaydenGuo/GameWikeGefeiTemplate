@@ -52,7 +52,7 @@ const jsonLd = [
   alternates={alternates}
   jsonLd={jsonLd}
 >
-  <FaqSection title={faq.title} description={faq.description} items={faq.items} />
+  <FaqSection title={faq.title} description={faq.description} items={faq.items} locale={locale} />
   {coreCategories.length > 0 && (
     <section class="section border-t border-border pt-8" aria-label={ui.shared?.quickLinks ?? 'Quick links'}>
       <h2 class="text-lg font-bold tracking-tight" style="font-family: var(--font-heading, var(--font-sans))">
