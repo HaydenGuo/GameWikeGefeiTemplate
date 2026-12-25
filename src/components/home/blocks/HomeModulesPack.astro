@@ -2,6 +2,7 @@
 import { Icon } from 'astro-icon/components';
 import type { Locale } from '~/i18n/routing';
 import type { Surface, SingleType } from '~/lib/home-composition';
+import { getUi } from '~/i18n/ui';
 import { listPath, recentPath, localizePath } from '~/lib/url';
 
 interface NavEntry { key: string; label: string; icon: string; path: string; count: number; description: string; cover?: string; }
@@ -66,6 +67,8 @@ const heading = title ?? {
   'cta-bar': closingCta?.title ?? 'Explore Full Reference',
 }[type] ?? type;
 
+const sharedUi = (getUi(locale).shared ?? {}) as Record<string, any>;
+const browseAllLabel = `${sharedUi.browseAll ?? 'Browse all'} →`;
 const fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const leftRank = entries.slice(0, 5);
 const rightRank = entries.slice(5, 10).length ? entries.slice(5, 10) : entries.slice(0, 5);
@@ -148,7 +151,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
   <section class="section" data-home-module="directory-rows" data-surface={surface}>
     <div class="wm-mod-header">
       <h2>{heading}</h2>
-      <a href={recentPath(locale)}>Browse all →</a>
+      <a href={recentPath(locale)}>{browseAllLabel}</a>
     </div>
     <div class="wm-dir-list">
       {categories.map((cat) => (
@@ -360,7 +363,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
   <section class="section" data-home-module="hub-cards" data-surface={surface}>
     <div class="wm-mod-header">
       <h2>{heading}</h2>
-      <a href={recentPath(locale)}>Browse all →</a>
+      <a href={recentPath(locale)}>{browseAllLabel}</a>
     </div>
     <div class="wm-hub-grid">
       {activeCategories.slice(0, 6).map((cat) => (
@@ -395,7 +398,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
       <div class="wm-desk-main">
         <div class="wm-mod-header">
           <h2>{heading}</h2>
-          <a href={recentPath(locale)}>Browse all →</a>
+          <a href={recentPath(locale)}>{browseAllLabel}</a>
         </div>
         <div class="wm-desk-feed">
           {entries.slice(0, 8).map((entry) => (
