@@ -12,6 +12,7 @@ import {
   extractMetaContent,
   minifyInlineScripts,
   resolveTemplateOrigin,
+  shouldEnableNativeRss,
   splitDocument,
   splitForExport,
 } from '../export.mjs';
@@ -378,5 +379,22 @@ test('v1.6.0 export contracts: unified Article/BlogPosting + author, full ISO ti
   assert.ok(matches.length >= 1, 'SearchButton.astro must reference /_d/search/index');
   for (const m of matches) {
     assert.match(m[1], /^['"]$/, `Expected quote before /_d/search/index after minification, got "${m[1]}"`);
+  }
+});
+
+test('shouldEnableNativeRss enables site.settings.rss only when dist/rss.xml and publishable posts exist', async () => {
+  const tempDist = await mkdtemp(path.join(tmpdir(), 'gefei-rss-export-'));
+  try {
+    const postPage = { path: '/guides/start/', kind: 'post', noindex: false };
+    const noindexPost = { path: '/guides/draft/', kind: 'post', noindex: true };
+    const normalPage = { path: '/about/', kind: 'page', noindex: false };
+
+    assert.equal(await shouldEnableNativeRss(tempDist, [postPage]), false);
+
+    await writeFile(path.join(tempDist, 'rss.xml'), '<rss version="2.0"></rss>', 'utf8');
+    assert.equal(await shouldEnableNativeRss(tempDist, [normalPage, noindexPost]), false);
+    assert.equal(await shouldEnableNativeRss(tempDist, [normalPage, postPage]), true);
+  } finally {
+    await rm(tempDist, { recursive: true, force: true });
   }
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.1] - 2026-12-27
+
+- **Native GeFeiSites `/rss.xml` Opt-In (`gefeisites/export.mjs`, `gefeisites/lib/import.mjs`)**: Export `shouldEnableNativeRss(distDir, pages)` and emit `site.settings.rss: true` automatically when `dist/rss.xml` exists alongside at least one publishable (`kind === 'post' && !noindex`) post so GeFeiSites serves native `/rss.xml`, `/feed.xml` 301 redirect, and `<head>` RSS discovery links; preserve explicit remote `settings.rss === false` opt-outs during `importProject()`.
+
 ## [1.6.0] - 2026-12-20
 
 - **Cloak-Safe Search Index & Post-Publish Search Sync (`SearchButton.astro`, `gefeisites/lib/import.mjs`, `gefeisites/lib/ship.mjs`, `gefeisites/lib/launch.mjs`)**: Keep `/_d/search/index` as a quote-delimited string literal so `esbuild` minification never precedes `/_d/...` with `}` and GeFeiSites strict stealth cloaking always rewrites it; export `syncSearchIndex()` + `fitSearchIndexPayload()` to progressively trim oversized search payloads below GeFeiSites' `256 KB` `DATA_MAX_BYTES` budget, exclude `draft` / `off` pages from uploaded search indexes, defer search index sync in `shipProject` (`apply && pureEngine && publish`) until after `publish` succeeds, and block `publish` in `runLaunchPipeline` on critical structural warnings (`dead_link`, `broken_link`, `dataset_gf_camel`, `similar_theme`, `similar_copy`) unless explicitly accepted.

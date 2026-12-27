@@ -682,6 +682,9 @@ export async function importProject(project, client, site, {
   // data is an entire top-level value in the engine settings merge contract.
   const latestSite = await client.call('get_site', { site });
   const latestSettings = (latestSite.site || latestSite).settings || {};
+  if (settings.rss === true && latestSettings.rss === false) {
+    settings.rss = false;
+  }
   settings.data = { ...latestSettings.data, ...settings.data };
   if (settings.head_html) {
     settings.head_html = mergeHeadHtml(latestSettings.head_html, settings.head_html);
