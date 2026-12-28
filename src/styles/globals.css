@@ -862,3 +862,26 @@ footer {
   content-visibility: auto;
   contain-intrinsic-size: auto 320px;
 }
+
+/* Prevent full-bleed closing CTA from clipping behind fixed sidebar rail at desktop widths. */
+@media (min-width: 1024px) {
+  html body:has(.wm-sidebar-rail) main [data-home-closing-cta-section].section-full-bleed {
+    left: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    transform: none !important;
+  }
+}
+
+/* Remove Tailwind Typography literal backticks around inline code spans. */
+.prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *))::before,
+.prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *))::after {
+  content: none;
+}
+
+/* Contain sr-only table captions inside scrollable wrappers to prevent 390px overflow. */
+.overflow-x-auto {
+  position: relative;
+}

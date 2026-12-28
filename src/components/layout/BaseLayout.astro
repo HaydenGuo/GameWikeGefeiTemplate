@@ -369,7 +369,7 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
         privacyLabel={privacyLabel}
       />
     )}
-    <script is:inline data-site-script="pvuv-bridge">
+    <script is:inline data-site-script="stats-bridge">
       (() => {
         const emit = (name, props) => {
           if (typeof window.pvuv === 'function') {
@@ -382,8 +382,8 @@ const privacyLabel = footerStrings.privacyPolicy ?? 'Privacy Policy';
           if (!(target instanceof Element)) return;
 
           const homeSlot = target.closest('[data-home-slot]');
-          if (homeSlot && !event.__gfPvuvTracked) {
-            event.__gfPvuvTracked = true;
+          if (homeSlot && !event.__gfTracked) {
+            event.__gfTracked = true;
             const href = homeSlot.getAttribute('href') || homeSlot.getAttribute('data-home-target') || '';
             let targetPath = href;
             try {

@@ -260,7 +260,7 @@ html[data-font-pair="clean-mono"] {
 .wm-rail-list { display: grid; gap: 0.25rem; }
 .wm-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.48rem 0.6rem; border-radius: 0.45rem; font-size: 0.86rem; font-weight: 600; color: hsl(var(--foreground)); transition: background .12s ease; }
 .wm-rail-link:hover { background: hsl(var(--brand) / 0.12); }
-.wm-rail-count { font: 700 0.72rem/1 ui-monospace, monospace; padding: 0.22rem 0.5rem; border-radius: 9999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.wm-rail-count { font: 700 0.72rem/1 ui-monospace, monospace; padding: 0.22rem 0.5rem; border-radius: 9999px; background: hsl(var(--muted)); color: hsl(var(--foreground)); font-variant-numeric: tabular-nums; }
 .wm-mod-header { display: flex; align-items: baseline; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--mod-hairline); }
 .wm-mod-header h2 { font: 800 clamp(1.3rem, 2.1vw, 1.75rem)/1.2 var(--font-heading, system-ui); letter-spacing: -0.02em; color: hsl(var(--foreground)); }
 .wm-mod-header a { font-size: 0.84rem; font-weight: 700; color: hsl(var(--brand-text)); }

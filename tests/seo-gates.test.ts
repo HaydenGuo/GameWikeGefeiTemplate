@@ -46,4 +46,22 @@ describe('auditHtmlDocument SEO gates', () => {
     expect(res.warnings.some((w) => w.includes('<title> is'))).toBe(true);
     expect(res.warnings.some((w) => w.includes('hero primary CTA points externally'))).toBe(true);
   });
+
+  it('errors on leaked placeholder copy and warns on external secondary hero CTA or thin homepage body', () => {
+    const placeholderHtml = wrapHtml('', '<h1>Guides</h1><p>Browse Guides guides and reference entries.</p>');
+    expect(auditHtmlDocument(placeholderHtml, '/').errors.some((e) => e.includes('leaked generic category placeholder copy'))).toBe(true);
+
+    const thinHomeHtml = wrapHtml(
+      '',
+      '<h1>Game Wiki</h1><a data-home-slot="hero_secondary" href="https://store.steampowered.com/app/1/">Troubleshooting</a><p>Short intro.</p>',
+    );
+    const thinRes = auditHtmlDocument(thinHomeHtml, '/');
+    expect(thinRes.errors).toEqual([]);
+    expect(thinRes.warnings.some((w) => w.includes('hero secondary CTA points externally'))).toBe(true);
+    expect(thinRes.warnings.some((w) => w.includes('homepage body has only'))).toBe(true);
+
+    const richBody = 'word '.repeat(460);
+    const richHomeHtml = wrapHtml('', `<h1>Game Wiki</h1><p>${richBody}</p>`);
+    expect(auditHtmlDocument(richHomeHtml, '/').warnings.some((w) => w.includes('homepage body has only'))).toBe(false);
+  });
 });

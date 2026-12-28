@@ -159,10 +159,22 @@ async function main() {
                 return img.complete && img.naturalWidth === 0;
               })
               .map((img) => img.getAttribute('src'));
+            const distortedCards = [...document.querySelectorAll('.wiki-entries > .card')]
+              .map((card) => {
+                const rect = card.getBoundingClientRect();
+                const img = card.querySelector('img');
+                const imgRect = img ? img.getBoundingClientRect() : null;
+                if (rect.height > 480 && imgRect && imgRect.height > 0 && imgRect.height / rect.height < 0.25) {
+                  return { height: Math.round(rect.height), width: Math.round(rect.width), imgHeight: Math.round(imgRect.height) };
+                }
+                return null;
+              })
+              .filter(Boolean);
             return {
               overflow: document.documentElement.scrollWidth > window.innerWidth,
               visibleImgs: document.images.length,
               brokenImages,
+              distortedCards,
               hasChunkPlaceholder: document.querySelectorAll('[data-gf-chunks], [data-gf-chunk], [data-page-chunk]').length > 0,
               title: document.title.trim(),
               h1: document.querySelector('h1')?.textContent?.trim() || '',
@@ -192,7 +204,7 @@ async function main() {
 
     const results = perRoute.flat();
     const failedChecks = results.filter(
-      (r) => r.status !== 200 || r.pageErrors.length > 0 || r.failedRequests.length > 0 || r.overflow || r.brokenImages.length > 0 || r.hasChunkPlaceholder,
+      (r) => r.status !== 200 || r.pageErrors.length > 0 || r.failedRequests.length > 0 || r.overflow || r.brokenImages.length > 0 || (r.distortedCards && r.distortedCards.length > 0) || r.hasChunkPlaceholder,
     ).length;
 
     const summary = {
