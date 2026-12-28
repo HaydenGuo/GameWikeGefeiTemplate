@@ -473,6 +473,26 @@
           "key": "maps",
           "description": "Explore locations, routes, and discoveries.",
           "image": "/images/home/reference-card.svg"
+        },
+        {
+          "key": "bosses",
+          "description": "Study boss phases, weaknesses, and counter strategies.",
+          "image": "/images/home/boss-card.svg"
+        },
+        {
+          "key": "tier-list",
+          "description": "Review ranked picks and current meta comparisons.",
+          "image": "/images/home/reference-card.svg"
+        },
+        {
+          "key": "news",
+          "description": "Follow patch notes, balance changes, and announcements.",
+          "image": "/images/home/guide-card.svg"
+        },
+        {
+          "key": "codes",
+          "description": "Track active redeemable codes and reward expirations.",
+          "image": "/images/home/items-card.svg"
         }
       ]
     },
