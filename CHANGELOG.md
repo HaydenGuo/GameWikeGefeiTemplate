@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.6.2] - 2026-12-30
+
+- **Native GeFeiSites `/rss.xml` Opt-In (`gefeisites/export.mjs`, `gefeisites/lib/import.mjs`)**: Export `shouldEnableNativeRss(distDir, pages)` and emit `site.settings.rss: true` automatically when `dist/rss.xml` exists alongside at least one publishable (`kind === 'post' && !noindex`) post so GeFeiSites serves native `/rss.xml`, `/feed.xml` 301 redirect, and `<head>` RSS discovery links; preserve explicit remote `settings.rss === false` opt-outs during `importProject()`.
+
 ## [1.6.1] - 2026-12-30
 
 - **Ink-Brand Header Light & Dark Contrast (`src/styles/modules/header-bars.css`)**: Lock `.wm-brand-pill .game-art-wordmark` to dark ink in Light mode so global `header .game-art-wordmark` never renders white-on-white in `html.dark`; add dedicated `html.dark .wm-header-ink` surface (`#0b192c`) and dark brand pill (`#132a46`); scope header utility icon rules to `#search-trigger`, `#theme-toggle`, and `details > summary` so `#search-modal` dialog controls remain unaffected.
