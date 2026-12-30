@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
+import { access, readdir, readFile, mkdir, writeFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -105,6 +105,18 @@ export function extractMetaContent(htmlFragment = '', targetName = '') {
     if (contentMatch) return decodeText(contentMatch[2]);
   }
   return '';
+}
+
+export async function shouldEnableNativeRss(distDir, pages = []) {
+  const hasPublishablePost = Array.isArray(pages) && pages.some((page) => page?.kind === 'post' && !page?.noindex);
+  if (!hasPublishablePost) return false;
+  try {
+    await access(path.join(distDir, 'rss.xml'));
+    return true;
+  } catch (error) {
+    if (error?.code === 'ENOENT') return false;
+    throw error;
+  }
 }
 
 export async function resolveTemplateOrigin(rootDir) {
@@ -491,11 +503,13 @@ export async function exportSite() {
   const siteLocale = /lang="([^"]*)"/.exec(home.content.html_attributes)?.[1] || 'en';
   const siteLanguages = buildSiteLanguages(pages, siteLocale);
   const defaultPageEnvelope = buildDefaultPageEnvelope(pages, home);
+  const enableRss = await shouldEnableNativeRss(dist, pages);
   const site = {
     name: siteName || home.title, locale: siteLocale,
     type: 'Game wiki and guides', brief: llmsBrief || home.description,
     settings: {
       trailing_slash: true,
+      ...(enableRss ? { rss: true } : {}),
       ...(hasLargeImagePreview ? { head_html: '<meta name="robots" content="max-image-preview:large">' } : {}),
       ...(siteLanguages ? { languages: siteLanguages } : {}),
       data: {
