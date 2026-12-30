@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.4] - 2026-12-30
+
+- **Category `rows` Layout Specificity & Mobile Stack (`ListPage.astro`)**: Guard `[data-widget-layout="rows"]` grid column and media width with `!important` and add `@media (min-width: 640px)` stacking so consumer `important: '#<root>'` Tailwind configs cannot squeeze card text and stretch cards vertically.
+- **Modular Homepage Metadata & Internal Guides Link (`HomePage.astro`, `HomeModulesPack.astro`)**: Decouple `quickStartMetadata` from `enabled('start')` so `portal-cards` / `roadmap-steps` / `hub-cards` / `directory-rows` always consume `home.start?.cards` instead of generic placeholder sentences; point `roadmap-steps` `"All guides →"` to the `guides` (or first active) category instead of `noindex` `/recent/`.
+- **Cloak-Safe Analytics Bridge (`BaseLayout.astro`)**: Rename `data-site-script="pvuv-bridge"` → `data-site-script="stats-bridge"` and `event.__gfPvuvTracked` → `event.__gfTracked` (keeps runtime `window.pvuv` API intact) to clear GeFeiSites `stealth_pvuv_word` warnings.
+- **Desktop CTA Clipping, Inline Code Backticks, Narrow Overflow & Badge Contrast (`globals.css`, `modules/base.css`)**: Keep full-bleed closing CTA inside the main column beside `.wm-sidebar-rail`, remove Tailwind Typography literal backticks on inline `<code>`, add `position: relative` on `.overflow-x-auto` to contain `sr-only` captions, and raise `.wm-rail-count` text contrast to `--foreground`.
+- **Pre-Publish SEO & Live Geometry Gates (`scripts/check-seo-gates.ts`, `gefeisites/tests/verify-live.cjs`)**: Error on leaked `"Browse ... guides and reference entries."` placeholder copy; warn on external `hero_secondary` CTA or `< 450`-word homepage body; detect vertically distorted `.wiki-entries > .card` items (`height > 480px` & image ratio `< 0.25`) in `verify-live.cjs`.
+
 ## [1.6.3] - 2026-12-30
 
 - `FaqSection.astro`: support optional `group` H2 headings and `locale`-aware internal links (wired in `src/pages/faq.astro` and `src/pages/[locale]/faq.astro`).

@@ -256,7 +256,7 @@ const ctaSecondaryExternal = Boolean(closingCta?.secondaryHref && closingCta?.se
   <section class="section" data-home-module="roadmap-steps" data-surface={surface}>
     <div class="wm-mod-header">
       <h2>{heading}</h2>
-      <a href={recentPath(locale)}>All guides →</a>
+      <a href={activeCategories.length > 0 ? listPath((activeCategories.find((c) => c.key === 'guides') ?? activeCategories[0]).key, locale) : recentPath(locale)}>All guides →</a>
     </div>
     <ol class="wm-roadmap">
       {steps.map((cat, idx) => (

@@ -107,10 +107,27 @@ export function auditHtmlDocument(html: string, routePath: string): SeoAuditResu
     errors.push(`${routePath}: FAQ page renders <details> items but lacks FAQPage JSON-LD`);
   }
 
+  if (/Browse\s+[^<]{1,40}\s+guides and reference entries\./i.test(bodyHtml)) {
+    errors.push(`${routePath}: leaked generic category placeholder copy ("Browse ... guides and reference entries.") — populate home.start.cards`);
+  }
+
   if (routePath === '/') {
     const heroPrimaryHref = bodyHtml.match(/<a\b(?=[^>]*data-home-slot=["']hero_primary["'])[^>]*href=["']([^"']+)["']/i)?.[1];
     if (heroPrimaryHref && /^https?:\/\//i.test(heroPrimaryHref)) {
       warnings.push(`${routePath}: hero primary CTA points externally (${heroPrimaryHref}) instead of an internal hub/guide`);
+    }
+    const heroSecondaryHref = bodyHtml.match(/<a\b(?=[^>]*data-home-slot=["']hero_secondary["'])[^>]*href=["']([^"']+)["']/i)?.[1];
+    if (heroSecondaryHref && /^https?:\/\//i.test(heroSecondaryHref)) {
+      warnings.push(`${routePath}: hero secondary CTA points externally (${heroSecondaryHref}) instead of an internal page`);
+    }
+    const homeWords = bodyHtml
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter(Boolean).length;
+    if (homeWords < 450) {
+      warnings.push(`${routePath}: homepage body has only ${homeWords} words (<450) — add editorial overview and FAQ content`);
     }
   }
 

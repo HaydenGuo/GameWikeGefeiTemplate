@@ -240,7 +240,8 @@ function coversForHref(href: string): Array<string | import('astro').ImageMetada
   return [...(exact ? [exact] : []), ...categoryCovers];
 }
 const quickStartMetadata = new Map<string, { description?: string; image?: string }>();
-for (const card of Array.isArray(start.cards) ? start.cards : []) {
+const startCardSource = Array.isArray(home.start?.cards) ? home.start.cards : (Array.isArray(start.cards) ? start.cards : []);
+for (const card of startCardSource) {
   if (!card || typeof card.key !== 'string' || !card.key.trim()) continue;
   if (quickStartMetadata.has(card.key)) {
     throw new Error(`Homepage contract violation: home.start.cards contains duplicate metadata for "${card.key}".`);

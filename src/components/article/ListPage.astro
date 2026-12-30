@@ -341,10 +341,15 @@ const ArticleCover = resolveWidget(widgets, 'ArticleCover', DefaultArticleCover,
 </LocaleLayout>
 
 <style is:global>
-  [data-widget-layout="rows"] .wiki-entries.grid { grid-template-columns: minmax(0, 1fr); }
-  [data-widget-layout="rows"] .wiki-entries > .card { display: flex; align-items: center; overflow-wrap: anywhere; }
-  [data-widget-layout="rows"] .wiki-entries > .card > :first-child { width: clamp(5rem, 26%, 15rem); flex: none; }
-  [data-widget-layout="rows"] .wiki-entries > .card > :last-child { min-width: 0; padding: clamp(.65rem, 2vw, 1.25rem); }
+  [data-widget-layout="rows"] .wiki-entries.grid { grid-template-columns: minmax(0, 1fr) !important; }
+  [data-widget-layout="rows"] .wiki-entries > .card { display: flex; flex-direction: column; align-items: stretch; overflow-wrap: anywhere; }
+  [data-widget-layout="rows"] .wiki-entries > .card > :first-child { width: 100% !important; flex: none; }
+  [data-widget-layout="rows"] .wiki-entries > .card > :last-child { min-width: 0; padding: 1rem 1.25rem; }
+  @media (min-width: 640px) {
+    [data-widget-layout="rows"] .wiki-entries > .card { flex-direction: row; align-items: center; }
+    [data-widget-layout="rows"] .wiki-entries > .card > :first-child { width: clamp(11rem, 28%, 16rem) !important; flex: none; }
+    [data-widget-layout="rows"] .wiki-entries > .card > :last-child { flex: 1 1 0%; min-width: 0; padding: clamp(.65rem, 2vw, 1.25rem); }
+  }
 </style>
 
 <script>

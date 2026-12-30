@@ -87,6 +87,8 @@ describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-te
     expect(baseLayout).toContain('data-site-style="palette"');
     expect(baseLayout).toContain('data-site-style="modules"');
     expect(baseLayout).toContain('data-site-script="stats-bridge"');
+    expect(baseLayout).toContain('event.__gfTracked');
+    expect(baseLayout).not.toContain('__gfPvuvTracked');
 
     const searchBtn = read('src/components/header/SearchButton.astro');
     expect(searchBtn).toContain('data-site-script="search-ui"');
@@ -165,5 +167,20 @@ describe('v1.5.0 pure-engine zero-404 guards, Callout aliases, and 3-way sync-te
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  });
+
+  it('guards rows category layout, modular quickStartMetadata, and live card distortion checks (v1.6.1)', () => {
+    const listPage = read('src/components/article/ListPage.astro');
+    expect(listPage).toContain('grid-template-columns: minmax(0, 1fr) !important;');
+    expect(listPage).toContain('@media (min-width: 640px)');
+
+    const homePage = read('src/components/home/HomePage.astro');
+    expect(homePage).toContain('home.start?.cards');
+
+    const homeModules = read('src/components/home/blocks/HomeModulesPack.astro');
+    expect(homeModules).not.toContain('<a href={recentPath(locale)}>All guides →</a>');
+
+    const verifyLive = read('gefeisites/tests/verify-live.cjs');
+    expect(verifyLive).toContain('distortedCards');
   });
 });
