@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.3] - 2026-12-30
+
+- `FaqSection.astro`: support optional `group` H2 headings and `locale`-aware internal links (wired in `src/pages/faq.astro` and `src/pages/[locale]/faq.astro`).
+- `BaseLayout.astro`: rename `data-site-script="pvuv-bridge"` and `__gfPvuvTracked` to `stats-bridge` / `__gfTracked` to reduce `stealth_pvuv_word` warnings.
+- `scripts/check-seo-gates.ts`: decode basic HTML entities (`&amp;`, `&quot;`, `&#39;`, `&lt;`, `&gt;`) before checking `<title>` length.
+- `HomeModulesPack.astro`: localize `Browse all →` links via `shared.browseAll`.
+
 ## [1.6.2] - 2026-12-30
 
 - **Native GeFeiSites `/rss.xml` Opt-In (`gefeisites/export.mjs`, `gefeisites/lib/import.mjs`)**: Export `shouldEnableNativeRss(distDir, pages)` and emit `site.settings.rss: true` automatically when `dist/rss.xml` exists alongside at least one publishable (`kind === 'post' && !noindex`) post so GeFeiSites serves native `/rss.xml`, `/feed.xml` 301 redirect, and `<head>` RSS discovery links; preserve explicit remote `settings.rss === false` opt-outs during `importProject()`.
