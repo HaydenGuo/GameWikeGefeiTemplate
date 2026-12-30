@@ -613,3 +613,42 @@ test('v1.6.0 pureEngine hoists data-site-script and /scripts/*.js into theme/scr
     await rm(temp, { recursive: true, force: true });
   }
 });
+
+test('importProject forwards settings.rss: true when unset remotely and preserves explicit remote opt-out', async () => {
+  const temp = await mkdtemp(path.join(tmpdir(), 'gefei-rss-import-'));
+  const engine = await mockEngine();
+  try {
+    const base = await loadProject();
+    const home = structuredClone(base.pages.find((p) => p.path === '/'));
+    const mini = {
+      ...base,
+      site: {
+        ...base.site,
+        settings: {
+          ...base.site.settings,
+          rss: true,
+        },
+      },
+      pages: [home],
+      searchIndex: [],
+    };
+
+    await importProject(mini, engine.client, 'fixture.example', {
+      write: true,
+      defaultStatus: 'ready',
+      stateDirectory: path.join(temp, 's1'),
+    });
+    assert.equal(engine.site.settings.rss, true);
+
+    engine.site.settings.rss = false;
+    await importProject(mini, engine.client, 'fixture.example', {
+      write: true,
+      defaultStatus: 'ready',
+      stateDirectory: path.join(temp, 's2'),
+    });
+    assert.equal(engine.site.settings.rss, false);
+  } finally {
+    await engine.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});

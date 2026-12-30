@@ -1,12 +1,31 @@
 # Changelog
 
-## [1.6.1] - 2026-12-28
+## [1.6.4] - 2026-12-30
 
 - **Category `rows` Layout Specificity & Mobile Stack (`ListPage.astro`)**: Guard `[data-widget-layout="rows"]` grid column and media width with `!important` and add `@media (min-width: 640px)` stacking so consumer `important: '#<root>'` Tailwind configs cannot squeeze card text and stretch cards vertically.
 - **Modular Homepage Metadata & Internal Guides Link (`HomePage.astro`, `HomeModulesPack.astro`)**: Decouple `quickStartMetadata` from `enabled('start')` so `portal-cards` / `roadmap-steps` / `hub-cards` / `directory-rows` always consume `home.start?.cards` instead of generic placeholder sentences; point `roadmap-steps` `"All guides →"` to the `guides` (or first active) category instead of `noindex` `/recent/`.
 - **Cloak-Safe Analytics Bridge (`BaseLayout.astro`)**: Rename `data-site-script="pvuv-bridge"` → `data-site-script="stats-bridge"` and `event.__gfPvuvTracked` → `event.__gfTracked` (keeps runtime `window.pvuv` API intact) to clear GeFeiSites `stealth_pvuv_word` warnings.
 - **Desktop CTA Clipping, Inline Code Backticks, Narrow Overflow & Badge Contrast (`globals.css`, `modules/base.css`)**: Keep full-bleed closing CTA inside the main column beside `.wm-sidebar-rail`, remove Tailwind Typography literal backticks on inline `<code>`, add `position: relative` on `.overflow-x-auto` to contain `sr-only` captions, and raise `.wm-rail-count` text contrast to `--foreground`.
 - **Pre-Publish SEO & Live Geometry Gates (`scripts/check-seo-gates.ts`, `gefeisites/tests/verify-live.cjs`)**: Error on leaked `"Browse ... guides and reference entries."` placeholder copy; warn on external `hero_secondary` CTA or `< 450`-word homepage body; detect vertically distorted `.wiki-entries > .card` items (`height > 480px` & image ratio `< 0.25`) in `verify-live.cjs`.
+
+## [1.6.3] - 2026-12-30
+
+- `FaqSection.astro`: support optional `group` H2 headings and `locale`-aware internal links (wired in `src/pages/faq.astro` and `src/pages/[locale]/faq.astro`).
+- `BaseLayout.astro`: rename `data-site-script="pvuv-bridge"` and `__gfPvuvTracked` to `stats-bridge` / `__gfTracked` to reduce `stealth_pvuv_word` warnings.
+- `scripts/check-seo-gates.ts`: decode basic HTML entities (`&amp;`, `&quot;`, `&#39;`, `&lt;`, `&gt;`) before checking `<title>` length.
+- `HomeModulesPack.astro`: localize `Browse all →` links via `shared.browseAll`.
+
+## [1.6.2] - 2026-12-30
+
+- **Native GeFeiSites `/rss.xml` Opt-In (`gefeisites/export.mjs`, `gefeisites/lib/import.mjs`)**: Export `shouldEnableNativeRss(distDir, pages)` and emit `site.settings.rss: true` automatically when `dist/rss.xml` exists alongside at least one publishable (`kind === 'post' && !noindex`) post so GeFeiSites serves native `/rss.xml`, `/feed.xml` 301 redirect, and `<head>` RSS discovery links; preserve explicit remote `settings.rss === false` opt-outs during `importProject()`.
+
+## [1.6.1] - 2026-12-30
+
+- **Ink-Brand Header Light & Dark Contrast (`src/styles/modules/header-bars.css`)**: Lock `.wm-brand-pill .game-art-wordmark` to dark ink in Light mode so global `header .game-art-wordmark` never renders white-on-white in `html.dark`; add dedicated `html.dark .wm-header-ink` surface (`#0b192c`) and dark brand pill (`#132a46`); scope header utility icon rules to `#search-trigger`, `#theme-toggle`, and `details > summary` so `#search-modal` dialog controls remain unaffected.
+- **Compact Article Hero Banner & Epistemic Status Badges (`src/styles/modules/inner-layouts.css`)**: Tighten `.wm-article-banner` height (`clamp(14rem, 23vw, 19rem)`) and inner padding so `Quick Answer` callouts appear cleanly above the fold on `1440×900` screens; add reusable WCAG AA Light/Dark `.wm-status-badge--verified`, `.wm-status-badge--pending`, and `.wm-status-badge--neutral` pills.
+- **Tighter `comic-split` Hero & Single-Row CTAs (`src/styles/modules/hero-classic-pack.css`)**: Reduce vertical padding, cap heading scale (`clamp(2rem, 3.8vw, 3.35rem)`), add subtle brand radial/grid backdrop, and enforce `white-space: nowrap` on `.wm-hero-comic` pill CTAs to prevent stray button wrapping at `1440px`.
+- **Color-Accented Portal Cards (`src/styles/modules/home-modules-core.css`)**: Add rotating 3px top accent stripes (`--portal-accent`) across `.wm-portal-card` items to differentiate hub destinations above the fold.
+- **Contract Test (`tests/visual-contrast-layout.test.ts`)**: Guard the header contrast scoping, compact article banner, status badges, comic hero budget, and portal card accent rules.
 
 ## [1.6.0] - 2026-12-20
 

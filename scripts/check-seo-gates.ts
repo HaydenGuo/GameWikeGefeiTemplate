@@ -40,7 +40,8 @@ export function auditHtmlDocument(html: string, routePath: string): SeoAuditResu
   }
 
   const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const titleText = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+  const rawTitleText = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+  const titleText = rawTitleText.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   const isLandingRoute = /^\/(?:zh\/)?landing(?:\/|$)/i.test(routePath);
   if (titleText && !isLandingRoute && titleText.length > 60) {
     warnings.push(`${routePath}: <title> is ${titleText.length} chars (>60)`);
