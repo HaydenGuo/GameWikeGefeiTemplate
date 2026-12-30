@@ -180,11 +180,21 @@ html[data-polarity="dark"].dark .wm-patch-strip {
 .wm-kpi-cell span { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--muted-foreground)); margin-top: 0.25rem; }
 
 /* comic-split (kotamon) */
-.wm-hero-comic .wm-hero-inner { display: grid; gap: 2rem; align-items: center; }
-@media (min-width: 58rem) { .wm-hero-comic .wm-hero-inner { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); } }
-.wm-hero-comic .wm-hero-title { font-size: clamp(2.3rem, 4.6vw, 4.1rem); text-transform: uppercase; letter-spacing: 0.01em; }
+.wm-hero-comic {
+  padding: clamp(1.35rem, 2.8vw, 2.25rem) clamp(1.25rem, 4vw, 3rem);
+  background-image:
+    radial-gradient(ellipse 65% 80% at 88% 35%, hsl(var(--brand) / 0.14), transparent 62%),
+    linear-gradient(to right, hsl(var(--foreground) / 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--foreground) / 0.03) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+}
+.wm-hero-comic .wm-hero-inner { display: grid; gap: 1.5rem; align-items: center; }
+@media (min-width: 58rem) { .wm-hero-comic .wm-hero-inner { grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr); } }
+.wm-hero-comic .wm-hero-title { font-size: clamp(2rem, 3.8vw, 3.35rem); text-transform: uppercase; letter-spacing: 0.01em; }
+.wm-hero-comic .wm-hero-actions { gap: 0.55rem; margin-top: 1.15rem; }
 .wm-hero-comic .wm-btn-main, .wm-hero-comic .wm-btn-ghost {
   border-radius: 9999px; border: 2px solid hsl(var(--foreground)); box-shadow: 2px 2px 0 hsl(var(--foreground) / 0.85);
+  white-space: nowrap;
 }
 .wm-comic-frame {
   border: 2px solid hsl(var(--foreground)); border-radius: 1rem; overflow: hidden;

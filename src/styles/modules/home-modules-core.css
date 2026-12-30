@@ -106,8 +106,13 @@
 
 /* Portal cards */
 .wm-portal-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); }
-.wm-portal-card { display: flex; flex-direction: column; gap: 0.45rem; border: 1px solid var(--mod-hairline); border-radius: 0.85rem; background: var(--mod-surface-elevated); padding: 1.15rem; color: hsl(var(--foreground)); transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
-.wm-portal-card:hover { border-color: hsl(var(--brand)); transform: translateY(-2px); box-shadow: var(--mod-shadow-soft); }
+.wm-portal-card { display: flex; flex-direction: column; gap: 0.45rem; border: 1px solid var(--mod-hairline); border-top: 3px solid var(--portal-accent, hsl(var(--brand))); border-radius: 0.85rem; background: var(--mod-surface-elevated); padding: 1.15rem; color: hsl(var(--foreground)); transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+.wm-portal-card:nth-child(5n+1) { --portal-accent: hsl(var(--brand)); }
+.wm-portal-card:nth-child(5n+2) { --portal-accent: #047857; }
+.wm-portal-card:nth-child(5n+3) { --portal-accent: #0369a1; }
+.wm-portal-card:nth-child(5n+4) { --portal-accent: #4338ca; }
+.wm-portal-card:nth-child(5n+5) { --portal-accent: #6d28d9; }
+.wm-portal-card:hover { border-color: var(--portal-accent, hsl(var(--brand))); transform: translateY(-2px); box-shadow: var(--mod-shadow-soft); }
 .wm-portal-card h3 { font-weight: 750; font-size: 1.05rem; }
 .wm-portal-card p { font-size: 0.86rem; color: hsl(var(--muted-foreground)); line-height: 1.5; flex: 1; }
 .wm-portal-card > span:last-child { font-size: 0.8rem; font-weight: 700; color: hsl(var(--brand-text)); margin-top: 0.35rem; }
